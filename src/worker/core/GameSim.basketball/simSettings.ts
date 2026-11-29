@@ -132,8 +132,9 @@ export const SIM_FIX_PERF_FACTOR = 0.1;
 // win% SD ~.15 over a league's first five seasons (src/test/parity). Who scores within a team is unchanged (a star's shot share and
 // his edge over his teammates), and the league averages too (the two teams' deltas cancel). Mutable only so the parity scripts can
 // sweep it
-// (sim audit rec 2: 0.0023 -> 0.0035, with the score effects and the trailing stars kept in, win% SD rose to ~.18)
-export const SIM_FIX_STRENGTH_GAP = { k: 0.0035 };
+// (sim audit rec 2: 0.0023 -> 0.0015 with the score effects, the trailing stars kept in and the stars' attention by ovr gap, which
+// together flattened the team spread: win% SD .15, MOV SD ~5)
+export const SIM_FIX_STRENGTH_GAP = { k: 0.0015 };
 
 // Injury rate multiplier from strength and endurance: exp(-K (avg(stre, endu) - center) / 10), centered on the minutes-weighted
 // league average so the league injury rate stays the same
@@ -389,7 +390,7 @@ export const SIM_FIX_FOULS = { defender: 0.6, at4: 0.4, at5: 0.2 };
 // Score effects (sim audit rec 2): a team leading by more than from points eases up and the trailing team presses: the leader's make
 // probability - make × min(1, (lead - from) / span), the trailer's + the same (in the second half and overtime). And the minutes-by-score
 // rule (SIM_FIX_FATIGUE.blowout) only rests the leading team's stars: the trailing team keeps its stars on plan until garbage time
-export const SIM_FIX_SCORE = { from: 3, span: 10, make: 0.06 };
+export const SIM_FIX_SCORE = { from: 3, span: 10, make: 0.035 };
 
 // And-ones (sim audit rec 7: ~3.4 a team game vs the NBA's ~1.5-2): with Game Sim Fixes the and-one chance of a made drive or putback
 // is × rim, of a post-up × post, and the free throws come back as two-shot fouls on misses (probMissAndFoul × missFoul at the rim and in

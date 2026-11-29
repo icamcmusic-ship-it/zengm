@@ -10,7 +10,7 @@ import { ALL_STAR_MINUTES } from "./allStarSim.ts";
 // bench trimmed) so the league's top scorers play ~34-35 minutes per game (they played ~33, NBA ~35). Sim audit rec 10: the top three +1.5 and the 4th/5th +1
 // again (bench -6.5), since 2.7 players a season averaged 36+ minutes (NBA ~8-12) and the bench played 89 minutes a team game (NBA ~80)
 const REGULAR_SEASON_TARGETS = [
-	41.5, 39.5, 36.5, 32.5, 29.5, 20, 16.5, 12.5, 9, 2.5,
+	40.5, 38.5, 35.5, 32, 29, 21, 17.5, 13.5, 9.5, 3,
 ];
 // Playoffs: an 8-man rotation, stars play 38-42 (about 40 in close games, less in blowouts)
 const PLAYOFF_TARGETS = [43, 41, 38, 36, 34, 24, 15, 9];

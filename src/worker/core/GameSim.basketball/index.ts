@@ -3812,7 +3812,9 @@ class GameSim extends GameSimBase {
 						if (q === p) {
 							this.attentionGapMult = gm;
 						}
-						load += share * (share - STAR.ref) * gm;
+						// (the give-back counts his attention without the gap multiplier: with it the give-back ran above the penalty taken, since
+						// only the drawn shooter's own shots pay it, and raised league scoring)
+						load += share * (share - STAR.ref);
 					}
 				}
 				this.starGive = STAR.give * STAR.make * load;
