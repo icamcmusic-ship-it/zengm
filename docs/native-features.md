@@ -3220,8 +3220,9 @@ every stats row before every game; the rest is saving players with longer histor
 - Measured (CPU, node, same seed, base and change alternately): a fresh league's season, playoffs, draft, re-signing, free agency and
   preseason are unchanged within noise (the season 41.3-42.5 s → 41.8-42.6 s; the node harness has no UI and no real IndexedDB).
   Long league (one 30-season run before, one after, shared machine): regular season and playoffs at season 8-11 70.5-77.8 s → 62.8-65.0 s
-  of CPU. Browser (built app, new league, shared machine, see the report): "One month" 16-17 s → 6.5-12.5 s, "Until playoffs" from
-  there 70.6 s → 26-38 s.
+  of CPU. Browser (built app, Playwright, new league, the base build and this one alternately, 2 runs each, wall time): "Until
+  playoffs" from a month in 35.5-35.7 s → 23.9-27.8 s (−27%), the playoffs 3.6-3.8 s → 3.2-3.3 s, a new league 13.8-14.3 s →
+  12.9 s, opening the league again 2.24-2.26 s → 1.7-2.2 s; the worker's heap after opening it 90 MB → 69-71 MB (after a GC).
 - Cost of the heavy League Extras (sim benchmark, node CPU, one run each, `SIM_BENCH=off SIM_BENCH_FEATURE=<id>`: everything off
   plus that one; noise about ±1 s). All off: new league 4.0 s, regular season + playoffs 11.6 s, offseason 2.0 s; all on: 16-18 s,
   47-50 s, 13-15 s (more than the sum of the single features: the sim layers cost more together). Season cost added by one feature:
