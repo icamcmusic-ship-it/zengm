@@ -32,9 +32,11 @@ const steps = (...pieces: [number, number][]) => {
 	return out;
 };
 
+// (ratings audit 2 D1: skills +0.4 a year at 26-28, was +0.1 for shooting and 0 for handle and passing, so every skill peaked at 25
+// and ovr at 25; speed's decline starts at 28, was -0.2 at 26-27)
 const shooting = steps(
 	[25, 0.5],
-	[28, 0.1],
+	[28, 0.4],
 	[31, -0.2],
 	[33, -1.5],
 	[35, -2],
@@ -50,7 +52,7 @@ const iq = steps(
 	[35, -2],
 	[40, -3],
 );
-const skill = steps([25, 0.5], [28, 0], [31, -0.6], [34, -1.5], [40, -2.4]);
+const skill = steps([25, 0.5], [28, 0.4], [31, -0.6], [34, -1.5], [40, -2.4]);
 
 export const REALISTIC_AGING_TARGETS: Record<
 	Exclude<RatingKey, "hgt">,
@@ -62,7 +64,7 @@ export const REALISTIC_AGING_TARGETS: Record<
 	spd: {
 		byAge: steps(
 			[25, 1.3],
-			[27, -0.2],
+			[27, 0],
 			[29, -2],
 			[31, -3.3],
 			[33, -4.5],
@@ -98,7 +100,7 @@ export const REALISTIC_AGING_TARGETS: Record<
 	dnk: {
 		byAge: steps(
 			[25, 0.6],
-			[27, -0.1],
+			[28, 0.4],
 			[29, -0.8],
 			[31, -1.9],
 			[33, -2.8],
