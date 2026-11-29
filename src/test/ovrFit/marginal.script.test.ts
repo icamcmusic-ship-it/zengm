@@ -10,6 +10,10 @@
 // RA_GROUPS=1: separate slopes for guards (hgt < 40), wings (40-54) and bigs (55+). RA_TRAITS=1: the trait study instead (docs/ratings-audit.md
 // M2): player traits on, every player gets trait seeds, and each game his 23 trait seeds are perturbed by +-10/12 (+-10 score points)
 // instead of his ratings; the slopes are per +10 trait score (written to RA_FIT_OUT, default marginal-traits.json, not read by the fit).
+// RA_FULL=1 (ratings audit 2): the ratings study in the whole game as a league plays it: player traits on (every player gets trait seeds,
+// fixed, not perturbed) and 2K badges assigned from the base ratings (player.updateTieredBadges, fixed for the roster, with their sim
+// effects on), so trait x rating and badge x rating interactions and the traits + badges make cap are in the measurement. RA_BADGES=1
+// adds the badges alone (traits off), and with RA_TRAITS=1 the trait study is played with badges assigned.
 // Also prints corr(ovr, +/- per 48) over player records with 500+ minutes, for the stored ovr and the current ovr v2 formula.
 import { test } from "vitest";
 import { writeFileSync } from "node:fs";
@@ -32,6 +36,7 @@ import {
 } from "../../common/playerTraits/index.ts";
 import { OVR_V2_WEIGHTS } from "../../worker/core/player/ovrWeights.basketball.ts";
 import { SUB_DEFS } from "../../common/subRatings.ts";
+import { updateTieredBadges } from "../../worker/core/player/tieredBadges.ts";
 
 // Sub-ratings move with their base rating: a player +10 in a rating is +10 in its sub-ratings too (they develop together, and with
 // Sub-Ratings in Sim a composite reads base + w (sub - base), so perturbing the base alone measured almost nothing for ratings whose subs
@@ -205,6 +210,9 @@ test.skipIf(!env.RA_MODE)(
 	async () => {
 		const expanded = env.RA_MODE === "on";
 		const traitStudy = Boolean(env.RA_TRAITS);
+		// (RA_FULL: traits on and fixed in the ratings study; RA_FULL or RA_BADGES: 2K badges assigned)
+		const fullGame = Boolean(env.RA_FULL) && !traitStudy;
+		const withBadges = Boolean(env.RA_FULL) || Boolean(env.RA_BADGES);
 		const ratingKeys = expanded ? [...STOCK, ...EXP] : STOCK;
 		const keys = traitStudy ? [...TRAIT_KEYS] : ratingKeys;
 		const SUBS = subsOf(expanded);
@@ -246,7 +254,7 @@ test.skipIf(!env.RA_MODE)(
 				async () => {
 					await genLeague(expanded);
 					g.setWithoutSavingToDB("expandedRatings", expanded);
-					g.setWithoutSavingToDB("playerTraits", traitStudy);
+					g.setWithoutSavingToDB("playerTraits", traitStudy || fullGame);
 					g.setWithoutSavingToDB("playerTraitsSeed", 12345);
 					g.setWithoutSavingToDB("ovrV2", false);
 					// Game sim settings: the new-league defaults (RA_SIM=defaults, the default) or the stock sim (RA_SIM=off)
@@ -269,9 +277,18 @@ test.skipIf(!env.RA_MODE)(
 							p.pid,
 							Object.fromEntries(ratingKeys.map((k) => [k, r[k]])),
 						);
-						if (traitStudy) {
+						if (traitStudy || fullGame) {
 							p.traits = generateTraitSeeds(12345, p.pid);
 							baseSeeds.set(p.pid, { ...p.traits });
+						}
+					}
+					if (withBadges) {
+						g.setWithoutSavingToDB("featureTwoKBadges" as any, true);
+						await updateTieredBadges();
+						if (ro === 0) {
+							(globalThis as any).process.stdout.write(
+								`2K badges: ${players.filter((p) => (p.badges2k ?? []).length > 0).length} of ${players.length} players have an entry\n`,
+							);
 						}
 					}
 					for (let i = 0; i < gamesPerRoster; i++) {
