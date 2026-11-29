@@ -252,7 +252,7 @@ describe("in the game sim", () => {
 		{ timeout: 300_000 },
 		async () => {
 			const seeds = range(
-				Number((globalThis as any).process.env.SS_N ?? 64),
+				Number((globalThis as any).process.env.SS_N ?? 256),
 			).map((i) => 300 + i * 53);
 			const totals = async (on: boolean) => {
 				const sum = { pts: 0, fga: 0, fg: 0, tpa: 0, tov: 0, fta: 0, n: 0 };

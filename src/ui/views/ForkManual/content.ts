@@ -1141,9 +1141,10 @@ export const MANUAL_SECTIONS: ManualSection[] = [
 				toggle: CORE,
 				body: [
 					"Ovr weighs every rating by how much it actually helps a team win in this sim, instead of the old formula that overrated basketball IQ, strength and endurance and underrated height, speed, ball handling and three-point shooting.",
+					"Re-measured on the whole current game sim (spacing, shot creation, matchups, play types...): three-point and catch-and-shoot shooting count much more than before, height, free throws, ball security and dribbling less; shooters gain 2–4 ovr, non-shooting athletes lose a little.",
 				],
 				how: [
-					"The league's ovr scale stays the same; bigs gain a little and small guards lose a little. Player value leans a little less on PER. An older league's ovr (and pot, by the same amount) was recomputed once when it was converted.",
+					"The league's ovr scale stays the same; bigs gain a little and small guards lose a little. Player value leans a little less on PER. An older league's ovr (and pot, by the same amount) was recomputed once when it was converted, and again once on load after the re-fit.",
 				],
 			},
 			{
@@ -1156,7 +1157,7 @@ export const MANUAL_SECTIONS: ManualSection[] = [
 				],
 				how: [
 					"50 is exactly neutral. Levels: Elite 80+, Strong 65–79, Average 36–64, Weak 21–35, Poor 20 and below; each reading has a For him line with what the trait does to him in numbers. Trait badges in player tables mark the notable ones (70+ or 30 and below).",
-					"Many traits come partly from ratings (clutch from IQ and shooting, durability from endurance and strength) plus a random part; personality traits (work ethic, big-game, ego, temper, loyalty, role acceptance, money vs. winning) are pure personality. All drift slowly: clutch, late-game IQ, leadership and the disciplines grow with experience; durability, recovery and motor fade with age; temper calms after 27.",
+					"Many traits come partly from ratings (clutch from IQ and shooting, recovery from endurance) plus a bigger random part, so a trait is mostly personality and the ratings only tilt it (durability only reads size: strength and endurance already lower the injury rate by themselves); personality traits (work ethic, big-game, ego, temper, loyalty, role acceptance, money vs. winning) are pure personality. All drift slowly: clutch, late-game IQ, leadership and the disciplines grow with experience; durability, recovery and motor fade with age; temper calms after 27.",
 					"Work ethic changes yearly development (more for players 24 and under) and softens bad-roll drops; big-game changes makes and turnovers in every playoff game; ego feeds the locker room mood of every teammate (weighted by how important he is, so a diva star hurts far more than a diva 15th man); loyalty lowers his asking price to stay; role acceptance softens the playing-time mood penalty; money vs. winning pulls him toward contenders or the biggest offer.",
 					"A secret aging curve (early bloomer 20%, late bloomer 20%, ages gracefully 15%, normal 45%) is hidden everywhere until the player retires.",
 					'Visible vs. hidden: visible traits (shot discipline, off-ball, screens, hustle, foul discipline, handle, veteran savvy, temper, motor, defensive versatility) are exact from a player\'s rookie season; hidden ones (clutch, competitiveness, consistency, durability, late-game IQ, leadership, big-game, work ethic, ego...) are shown as scout ranges ("Scouts think he...", or "Unknown: the scouts can\'t read this yet") until known, at the latest after about 3 pro seasons.',
@@ -1241,7 +1242,7 @@ export const MANUAL_SECTIONS: ManualSection[] = [
 				how: [
 					"Each badge has a score from the ratings, sub-ratings and known traits that drive it, and some have minimum gates (Catch & Shoot needs a three-point rating of 50+). Tiers are league-relative: Bronze from the 85th percentile of rotation players, Silver 93rd, Gold 97.5th, Hall of Fame 99.3rd, Legend 99.9th, recomputed every preseason.",
 					"Badge points (Bronze 1 ... Legend 5) are capped by ovr: 16 at 70+, 8–14 for 60–69, 3–7 for 50–59, 1–3 below, so role players can't carry a wall of Golds. Then the best 6 are kept (within a tier, the ones he is furthest into).",
-					"In the sim (effects scaled Bronze 0.3, Silver 0.55, Gold 0.8, Hall of Fame 1, Legend 1.15): at Hall of Fame, Catch & Shoot adds 1.2 points of make probability on assisted threes, Deadeye 1.0 on self-created threes, Post Control 2.2 on post-ups, Putback Boss 3.0 on putbacks; on defense Clamps takes 2.0 off his man's jumpers and Rim Protector 1.6 off shots at the rim. A shot's total is capped at ±4.5 points. League averages stay the same.",
+					"In the sim (effects scaled Bronze 0.3, Silver 0.55, Gold 0.8, Hall of Fame 1, Legend 1.15): at Hall of Fame, Catch & Shoot adds 1.2 points of make probability on assisted threes, Deadeye 1.0 on self-created threes, Post Control 2.2 on post-ups, Putback Boss 3.0 on putbacks; on defense Clamps takes 2.0 off his man's jumpers and Rim Protector 1.6 off shots at the rim. A shot's total is capped at ±4.5 points (Clutch Gene, +1.0 in clutch time, is inside the cap), and badges plus player traits together at ±8 points. League averages stay the same.",
 					"Hidden traits only feed a badge once your scouts know them exactly, so badges never leak them.",
 				],
 				examples: [
