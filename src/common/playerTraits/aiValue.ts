@@ -8,29 +8,35 @@ import type { TraitKey, TraitRatings, TraitScores } from "./types.ts";
 // what player value already sees. That part averages 50 across the league, so the factor averages ~1 and league-wide value/contract levels do not move.
 
 // How much each trait matters to a GM. Durability (injury proneness / iron man) matters most. Sums to 1.
+// Re-weighted by the ratings audit (recommendation 8) toward each trait's measured game value: the traits whose value is off the court or
+// outside the regular-season study keep their weights (durability, work ethic, ego, temper, loyalty, role acceptance, big game: 0.37
+// together), and the other 0.63 is shared in proportion to the trait's margin per +10 score in the perturbation study on the final sim
+// (src/test/ovrFit/marginal.script.test.ts RA_TRAITS=1, two runs of 12,000 games, docs/ratings-audit.md M2), plus 0.02 each so a trait
+// within noise of zero keeps a little weight. Screens and shot discipline went up, clutch, consistency and late-game IQ down. Veteran savvy
+// keeps a little more than its sim value for mentoring and retirement.
 export const AI_TRAIT_WEIGHTS: Record<TraitKey, number> = {
 	durability: 0.17,
-	veteranSavvy: 0.07,
-	leadership: 0.07,
-	clutch: 0.055,
-	shotDiscipline: 0.055,
-	consistency: 0.04,
-	offBall: 0.045,
-	hustle: 0.045,
-	lateGameIq: 0.03,
-	screen: 0.03,
-	foulDiscipline: 0.03,
-	recovery: 0.03,
-	handle: 0.03,
+	veteranSavvy: 0.043,
+	leadership: 0.052,
+	clutch: 0.021,
+	shotDiscipline: 0.072,
+	consistency: 0.025,
+	offBall: 0.043,
+	hustle: 0.011,
+	lateGameIq: 0.024,
+	screen: 0.1,
+	foulDiscipline: 0.045,
+	recovery: 0.057,
+	handle: 0.04,
 	// Work ethic is about future development: worth more for young players (see aiTraitSumFromZs)
 	workEthic: 0.065,
 	bigGame: 0.025,
 	ego: 0.03,
 	temper: 0.02,
-	motor: 0.04,
-	defensiveVersatility: 0.04,
+	motor: 0.028,
+	defensiveVersatility: 0.022,
 	// Competes in close games, all game long
-	competitiveness: 0.02,
+	competitiveness: 0.047,
 	// A team that keeps him pays less and hears fewer trade requests
 	loyalty: 0.03,
 	roleAcceptance: 0.03,
