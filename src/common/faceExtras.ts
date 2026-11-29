@@ -271,7 +271,7 @@ const flatCopy = (
 			/fill:\s*none/.test(style) ? ' fill="none"' : ` fill="${fill}"`,
 		)
 		// Not the scalp under braids (skin-coloured): it isn't hair
-		.replace(/<path [^>]*fill="\$\[skinColor\]"[^>]*\/>/g, "")
+		.replace(/<path [^>]*fill="\$\[skinColor]"[^>]*\/>/g, "")
 		.replace(/\s(fill|stroke)-opacity="[^"]*"/g, "")
 		.replace(/\sopacity="[^"]*"/g, "")
 		.replace(/\sstroke="[^"]*"/g, ` stroke="${cover ? fill : "none"}"`)

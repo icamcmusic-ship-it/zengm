@@ -50,7 +50,6 @@ const shine = (d: string) =>
 // A braid along a path (black edge, hair colour, plait bars)
 const plait = (d: string, w: number) =>
 	`<path fill="none" stroke="#000" stroke-width="${w + 4}" stroke-linecap="round" stroke-linejoin="round" d="${d}"/><path fill="none" stroke="$[hairColor]" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" d="${d}"/><path fill="none" stroke="#000" stroke-opacity=".4" stroke-width="${w - 2}" stroke-dasharray="3 7" d="${d}"/>`;
-("M58 306H48c0-150 52-212 152-212s152 62 152 212h-10c-2-14-10-28-18-34-6-14-6-48-14-64-34-8-72-10-110-10s-76 2-110 10c-8 16-8 50-14 64-8 6-16 20-18 34Z");
 // A top that stops at the temples (short sides faded under it)
 const TOP =
 	"M70 222c-4-82 46-128 130-128s134 46 130 128c-10-8-16-18-22-28-34-8-70-10-108-10s-74 2-108 10c-6 10-12 20-22 28Z";

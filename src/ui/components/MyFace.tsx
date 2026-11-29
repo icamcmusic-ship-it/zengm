@@ -28,31 +28,6 @@ export const MyFace = ({
 	jersey?: string;
 	lazy?: boolean;
 }) => {
-	let overrides;
-	if (__SPORT === "baseball") {
-		const [jerseyId, accessoryId] = jersey.split(":");
-		overrides = {
-			teamColors: colors,
-			jersey: {
-				id: jerseyId!,
-			},
-			accessories: {
-				id: accessoryId!,
-			},
-		};
-	} else {
-		overrides = {
-			teamColors: colors,
-			jersey: {
-				id: jersey,
-			},
-		};
-	}
-
-	if (isChristmas()) {
-		overrides.accessories = { id: "santa-hat" };
-	}
-
 	// Facial hair fitted to the head's jaw (common/faceFit.ts) with League Extras "New Face Styles" or "Face Aging" on
 	const forkFacesOn = useFeatureOn("forkFaces");
 	const faceAgingOn = useFeatureOn("faceAging");
@@ -63,17 +38,40 @@ export const MyFace = ({
 	);
 
 	// His build (neck, shoulders: face.fork.build) warps the body and the jersey alike, so every jersey fits
+	const [teamJersey, accessory] =
+		__SPORT === "baseball" ? jersey.split(":") : [jersey, undefined];
 	const ids = useMemo(
-		() => buildIds(displayFace, overrides.jersey.id),
-		[displayFace, overrides.jersey.id],
+		() => buildIds(displayFace, teamJersey!),
+		[displayFace, teamJersey],
 	);
-	if (ids.jersey !== overrides.jersey.id) {
-		overrides.jersey = { id: ids.jersey };
-	}
 	const drawnFace =
 		ids.body === displayFace.body.id
 			? displayFace
 			: { ...displayFace, body: { ...displayFace.body, id: ids.body } };
+
+	let overrides;
+	if (__SPORT === "baseball") {
+		overrides = {
+			teamColors: colors,
+			jersey: {
+				id: ids.jersey,
+			},
+			accessories: {
+				id: accessory!,
+			},
+		};
+	} else {
+		overrides = {
+			teamColors: colors,
+			jersey: {
+				id: ids.jersey,
+			},
+		};
+	}
+
+	if (isChristmas()) {
+		overrides.accessories = { id: "santa-hat" };
+	}
 
 	return (
 		<Face

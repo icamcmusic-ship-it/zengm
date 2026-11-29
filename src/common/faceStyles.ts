@@ -799,7 +799,7 @@ const pickExtras = (
 	const skin: string[] = [];
 	const light = SKIN_WHITE.includes(face.body.color);
 
-	const redOrBlond = /^#(b[0-9a-f]|[c-f][0-9a-f])/i.test(face.hair.color);
+	const redOrBlond = /^#(b[\da-f]|[c-f][\da-f])/i.test(face.hair.color);
 
 	// Freckles: light skin, likelier with red or blond hair; three densities
 	const u1 = random();
