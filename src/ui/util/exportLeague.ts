@@ -3,3 +3,4 @@
 
 export { default as makeExportStream } from "./makeExportStream.ts";
 export { default as downloadFileStream } from "./downloadFileStream.ts";
+export { gzipTextStream } from "./gzipTextStream.ts";

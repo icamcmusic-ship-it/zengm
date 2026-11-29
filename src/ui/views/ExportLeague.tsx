@@ -556,7 +556,7 @@ const ExportLeague = ({ stats }: View<"exportLeague">) => {
 
 			const { stores, filter, forEach, map } = getExportInfo(stats, checked);
 
-			const { downloadFileStream, makeExportStream } =
+			const { downloadFileStream, gzipTextStream, makeExportStream } =
 				await import("../util/exportLeague.ts");
 
 			abortController.current = new AbortController();
@@ -639,15 +639,23 @@ const ExportLeague = ({ stats }: View<"exportLeague">) => {
 				});
 			}
 
-			let tempStream = readableStream.pipeThrough(new TextEncoderStream());
-
+			let tempStream;
+			let cleanupGzip: (() => void) | undefined;
 			if (gzip && typeof CompressionStream !== "undefined") {
-				tempStream = tempStream.pipeThrough(new CompressionStream("gzip"));
+				const gzipped = await gzipTextStream(readableStream);
+				tempStream = gzipped.stream;
+				cleanupGzip = gzipped.cleanup;
+			} else {
+				tempStream = readableStream.pipeThrough(new TextEncoderStream());
 			}
 
-			await tempStream.pipeTo(fileStream, {
-				signal: abortController.current?.signal,
-			});
+			try {
+				await tempStream.pipeTo(fileStream, {
+					signal: abortController.current?.signal,
+				});
+			} finally {
+				cleanupGzip?.();
+			}
 
 			cleanupAfterStream(status);
 		} catch (error) {
