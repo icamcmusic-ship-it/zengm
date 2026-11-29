@@ -85,6 +85,7 @@ import { nativeFeatureEnabled } from "../../../common/nativeFeatures.ts";
 import { advStats } from "../../util/advStats.ts";
 import { afterDay as rumorsAfterDay } from "../rumors/index.ts";
 import { hotSeatNewsMidSeason } from "../gm/index.ts";
+import { pruneOldPbp } from "./pruneOldPbp.ts";
 import { afterDay as staffDepthAfterDay } from "../staffDepth/index.ts";
 import { getDayTicks, scheduleDaysSpread } from "../season/scheduleDayScale.ts";
 import { grantDisabledPlayerExceptions } from "../contract/capExceptions.ts";
@@ -292,6 +293,20 @@ const play = async (
 		// Delete finished games from schedule
 		for (const { gid } of results) {
 			await idb.cache.schedule.delete(gid);
+		}
+
+		// Save Play-By-Play "recent": older games of the other teams lose their play-by-play (pruneOldPbp.ts)
+		if (dayOver) {
+			let today: number | undefined;
+			for (const result of results) {
+				if (
+					typeof result.day === "number" &&
+					(today === undefined || result.day > today)
+				) {
+					today = result.day;
+				}
+			}
+			await pruneOldPbp(today);
 		}
 
 		// Invalidate leaders cache, if it exists

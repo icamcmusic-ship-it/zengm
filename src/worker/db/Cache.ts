@@ -573,6 +573,14 @@ class Cache {
 	// in an index's arrays after _refreshIndexes) is ascending primary key order
 	_intPks: Set<Store>;
 
+	// perf6: stores where a put moved a row in the indexes since they were last made whole. The old code rebuilt every index at the
+	// next query then, so a row changed in place but not put yet (sign.ts sets tid and reads the roster before putting him) was
+	// indexed by its new keys. To give the same answers, that query first checks every row's keys against the indexes and moves the
+	// few that changed (_reconcileIndexes), which is much cheaper than a rebuild
+	_reconcile: Set<Store>;
+
+	_moved: boolean;
+
 	_maxIds: Record<Store, number>;
 
 	newLeague: boolean;
@@ -675,6 +683,8 @@ class Cache {
 		this._multiEntryKeys = {};
 		this._rowKeys = {};
 		this._intPks = new Set();
+		this._reconcile = new Set();
+		this._moved = false;
 		this._maxIds = {} as Record<Store, number>;
 		this.newLeague = false;
 		this._requestQueue = new Map();
@@ -759,9 +769,50 @@ class Cache {
 			return;
 		}
 
+		if (this._reconcile.has(store) && row && prevRow === row) {
+			// (the reconcile at the next query sees this row's keys anyway)
+			return;
+		}
+
+		this._moved = prevRow !== row;
 		if (!row || !this._updateIndexesIncremental(store, row, prevRow)) {
 			this._dirtyIndexes.add(store);
+			this._reconcile.delete(store);
+		} else if (this._moved) {
+			this._reconcile.add(store);
 		}
+	}
+
+	// See _reconcile. Returns false if the indexes need a full rebuild
+	_reconcileIndexes(store: Store): boolean {
+		const storeInfo = storeInfos[store];
+		const indexes = storeInfo.indexes!;
+		for (const row of Object.values(this._data[store]) as any[]) {
+			let changed = false;
+			for (const index of indexes) {
+				if (index.multiEntry) {
+					const prevKeys = this._multiEntryKeys[index.name]?.get(row) ?? [];
+					const newKeys =
+						index.filter && !index.filter(row) ? [] : getIndexKeys(index, row);
+					if (!sameKeys(prevKeys, newKeys)) {
+						return false;
+					}
+					continue;
+				}
+				const newKey =
+					index.filter && !index.filter(row)
+						? FILTERED
+						: String(getIndexKey(index, row));
+				if (this._rowKeys[index.name]?.get(row) !== newKey) {
+					changed = true;
+					break;
+				}
+			}
+			if (changed && !this._updateIndexesIncremental(store, row, row)) {
+				return false;
+			}
+		}
+		return true;
 	}
 
 	// perf6: a put of one row moves just that row in the store's indexes, leaving them exactly as _refreshIndexes would make them (the
@@ -846,6 +897,9 @@ class Cache {
 						}
 						reorder ||= i === 0 && !isIndexLike(oldKey);
 					}
+				}
+				if (oldKey !== newKey) {
+					this._moved = true;
 				}
 				if (newKey !== FILTERED && newKey !== oldKey) {
 					let arr = values[newKey];
@@ -956,6 +1010,7 @@ class Cache {
 			}
 
 			this._dirtyIndexes.delete(store);
+			this._reconcile.delete(store);
 		}
 	}
 
@@ -1240,6 +1295,14 @@ class Cache {
 	_checkIndexFreshness(index: Index) {
 		const store = index2store[index];
 
+		if (
+			!this._dirtyIndexes.has(store) &&
+			this._reconcile.has(store) &&
+			!this._reconcileIndexes(store)
+		) {
+			this._dirtyIndexes.add(store);
+		}
+		this._reconcile.delete(store);
 		if (this._dirtyIndexes.has(store)) {
 			this._refreshIndexes(store);
 		}

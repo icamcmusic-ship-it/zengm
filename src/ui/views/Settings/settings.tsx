@@ -2922,6 +2922,27 @@ export const settings: Setting[] = (
 			description:
 				"Off (faster): when you play a day or a few days at a time, the game saves at most every few seconds, so simming doesn't get slower as your league gets older. If the browser crashes or the tab is closed within a few seconds of a sim, the last day may be lost. On: save after every request to play games, like older versions did.",
 		},
+		...(__SPORT === "basketball"
+			? [
+					{
+						category: "General",
+						key: "pbpStore",
+						name: "Save Play-By-Play",
+						type: "string",
+						values: [
+							{ key: "all", value: "All games" },
+							{
+								key: "recent",
+								value: "My team's games, other games for a week",
+							},
+							{ key: "user", value: "My team's games only" },
+							{ key: "none", value: "None" },
+						],
+						description:
+							"Play-by-play is the biggest part of a saved box score. \"My team's games, other games for a week\" (the default for new leagues) keeps it for good for your team's games, playoff games and games with a note or a statistical feat, and drops it from other regular season games a week after they are played: less memory and disk, faster saving and loading. Box scores, clutch plays and stats are always kept. Best Games and top plays of older games fall back to their clutch plays.",
+					} as const,
+				]
+			: []),
 		{
 			category: "General",
 			key: "saveOldBoxScores",
