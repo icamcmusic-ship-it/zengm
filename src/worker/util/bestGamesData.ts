@@ -18,6 +18,7 @@ import { idb } from "../db/index.ts";
 import { hypeForGids } from "./hypeData.ts";
 import { g } from "./index.ts";
 import { loadPage, savePage } from "./pagePersist.ts";
+import { withForegroundWaiting, yieldToForeground } from "./foreground.ts";
 
 export type BestGame = HypeLite & { rating: number };
 
@@ -157,9 +158,9 @@ const computeSeasonBest = async (
 	const sig = persistSig();
 	for (const gm of pbpGames) {
 		plays.push(...playsOfGameMemo(gm, sig));
-		// In the background, let the worker answer other messages now and then
+		// In the background, let the worker answer other messages now and then, and wait while the UI is waiting for something
 		if (yieldEvery !== undefined && performance.now() - last > yieldEvery) {
-			await new Promise((resolve) => setTimeout(resolve, 0));
+			await yieldToForeground();
 			last = performance.now();
 		}
 	}
@@ -201,7 +202,8 @@ const pastSeasonBest = async (
 	// The background warm-up and the page can ask at the same time
 	const pending = inflight.get(key);
 	if (pending) {
-		return pending;
+		// (the page waiting for the warm-up's result: it must not wait for the page)
+		return yieldEvery === undefined ? withForegroundWaiting(pending) : pending;
 	}
 	const p = pastSeasonBestUncached(season, yieldEvery, lid, count, sig, key);
 	inflight.set(key, p);

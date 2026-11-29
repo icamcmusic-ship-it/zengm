@@ -45,7 +45,7 @@ import type {
 } from "../../common/types.ts";
 import type { IDBPTransaction } from "@dumbmatter/idb";
 import type { LeagueDB } from "./connectLeague.ts";
-import getAll from "../../common/getAll.ts";
+import { getAllChunked } from "../../common/getAll.ts";
 import { league } from "../core/index.ts";
 
 export const NUM_SEASON_LEADERS_CACHE = 50;
@@ -253,7 +253,7 @@ export const storeInfos: Record<Store, StoreInfo> = {
 		autoIncrement: false,
 		// Current season
 		getData: (tx, season) =>
-			getAll(tx.objectStore("games").index("season"), season),
+			getAllChunked(tx.objectStore("games").index("season"), season),
 	},
 	headToHeads: {
 		pk: "season",

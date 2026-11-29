@@ -1806,8 +1806,20 @@ export type NativeFeatureGameAttributes = {
 
 const allDefs: readonly NativeFeatureDef[] = NATIVE_FEATURES;
 
-export const getNativeFeature = (id: NativeFeatureId) =>
-	allDefs.find((f) => f.id === id)!;
+// (looked up on every render of components that read League extras switches, so not a search of the whole list each time)
+let defsById: Map<string, NativeFeatureDef> | undefined;
+export const getNativeFeature = (id: NativeFeatureId) => {
+	if (!defsById) {
+		defsById = new Map();
+		for (const f of allDefs) {
+			// The first one wins, like find
+			if (!defsById.has(f.id)) {
+				defsById.set(f.id, f);
+			}
+		}
+	}
+	return defsById.get(id)!;
+};
 
 export const nativeFeatureAvailableInSport = (
 	feature: NativeFeatureDef,
@@ -1932,6 +1944,16 @@ export const nativeFeatureEnabledForSport = (
 	return typeof value === "boolean" ? value : f.default;
 };
 
+let optionsByKey:
+	| Map<
+			string,
+			{
+				f: NativeFeatureDef;
+				o: NonNullable<NativeFeatureDef["options"]>[number];
+			}
+	  >
+	| undefined;
+
 // A feature option, falling back to its default. Bool options of a feature that is off read as false.
 export const nativeFeatureOptionForSport = <
 	T extends boolean | number | string,
@@ -1940,20 +1962,30 @@ export const nativeFeatureOptionForSport = <
 	get: (key: string) => unknown,
 	sport: string,
 ): T => {
-	for (const f of allDefs) {
-		const o = f.options?.find((o) => o.key === key);
-		if (o) {
-			const value = get(key);
-			const out =
-				typeof value === typeof o.default ? (value as T) : (o.default as T);
-			if (
-				o.type === "bool" &&
-				!nativeFeatureEnabledForSport(f.id as NativeFeatureId, get, sport)
-			) {
-				return false as T;
+	if (!optionsByKey) {
+		optionsByKey = new Map();
+		for (const f of allDefs) {
+			for (const o of f.options ?? []) {
+				// The first one wins, like the search it replaces
+				if (!optionsByKey.has(o.key)) {
+					optionsByKey.set(o.key, { f, o });
+				}
 			}
-			return out;
 		}
+	}
+	const found = optionsByKey.get(key);
+	if (found) {
+		const { f, o } = found;
+		const value = get(key);
+		const out =
+			typeof value === typeof o.default ? (value as T) : (o.default as T);
+		if (
+			o.type === "bool" &&
+			!nativeFeatureEnabledForSport(f.id as NativeFeatureId, get, sport)
+		) {
+			return false as T;
+		}
+		return out;
 	}
 	throw new Error(`Unknown native feature option ${key}`);
 };

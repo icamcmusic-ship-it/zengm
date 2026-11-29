@@ -23,6 +23,7 @@ import {
 	getProStats,
 } from "../../common/preDraft.ts";
 import type { RouteParams } from "../../ui/router/types.ts";
+import { iterateBatched } from "../db/merged/engine.ts";
 
 const processInputs = (params: RouteParams<"most">) => {
 	return {
@@ -69,10 +70,10 @@ const getMostXPlayers = async ({
 	const LIMIT = 100;
 	let playersAll: PlayersAll = [];
 
-	for await (const { value: pRaw } of idb.league
-		.transaction("players")
-		.store.index("draft.year, retiredYear")
-		.iterate(IDBKeyRange.bound([-Infinity], [g.get("season") - 1, Infinity]))) {
+	for await (const { value: pRaw } of iterateBatched(
+		idb.league.transaction("players").store.index("draft.year, retiredYear"),
+		IDBKeyRange.bound([-Infinity], [g.get("season") - 1, Infinity]),
+	)) {
 		// Pre-draft (college) rows and honors are not part of a pro career, so none of the "most" lists can see them. See common/preDraft.ts
 		const p = withoutPreDraft(pRaw);
 

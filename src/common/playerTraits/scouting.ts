@@ -4,6 +4,7 @@ import {
 	levelToEffect,
 } from "../budgetLevels.ts";
 import { Rng } from "../ratingsBuilds/rng.ts";
+import { getLeagueSalt } from "../leagueSalt.ts";
 import { TRAIT_DEFINITIONS } from "./definitions.ts";
 import type { TraitKey } from "./types.ts";
 
@@ -59,6 +60,23 @@ export type ScoutedTrait = {
 
 const clamp100 = (x: number) => Math.max(0, Math.min(100, Math.round(x)));
 
+// A seeded draw is a pure function of its seed and the league salt, and pages like Draft Scouting read every trait of hundreds of
+// prospects (several times each) on every load, so the draws are kept
+const unitMemo = new Map<string, number>();
+const MAX_UNIT_MEMO = 50_000;
+const scoutUnit = (seed: string) => {
+	const memoKey = `${getLeagueSalt()}|${seed}`;
+	let unit = unitMemo.get(memoKey);
+	if (unit === undefined) {
+		unit = Math.max(-2, Math.min(2, new Rng(seed).normal(0, 1)));
+		if (unitMemo.size >= MAX_UNIT_MEMO) {
+			unitMemo.clear();
+		}
+		unitMemo.set(memoKey, unit);
+	}
+	return unit;
+};
+
 export const scoutTrait = ({
 	key,
 	trueScore,
@@ -83,10 +101,7 @@ export const scoutTrait = ({
 		};
 	}
 	// Error unit is fixed per (league, player, trait), limited to +-2 sd
-	const unit = Math.max(
-		-2,
-		Math.min(2, new Rng(`traitScout|${leagueSeed}|${pid}|${key}`).normal(0, 1)),
-	);
+	const unit = scoutUnit(`traitScout|${leagueSeed}|${pid}|${key}`);
 	const estimate = clamp100(trueScore + unit * sd);
 	return {
 		key,

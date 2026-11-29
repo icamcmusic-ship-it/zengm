@@ -41,6 +41,7 @@ import { g, helpers } from "./index.ts";
 import { featureOn } from "./nativeFeatures.ts";
 import { loadRivalries } from "./rivalries.ts";
 import { pairGames, rivalryStoriesOn } from "./rivalryStories.ts";
+import { iterateBatched } from "../db/merged/engine.ts";
 
 export const fullProfileOn = () => featureOn("profileExportFull");
 
@@ -1308,10 +1309,10 @@ const goatValues = async () => {
 		return goatCache.values;
 	}
 	const values: { pid: number; value: number }[] = [];
-	for await (const { value: pRaw } of idb.league
-		.transaction("players")
-		.store.index("draft.year, retiredYear")
-		.iterate(IDBKeyRange.bound([-Infinity], [g.get("season") - 1, Infinity]))) {
+	for await (const { value: pRaw } of iterateBatched(
+		idb.league.transaction("players").store.index("draft.year, retiredYear"),
+		IDBKeyRange.bound([-Infinity], [g.get("season") - 1, Infinity]),
+	)) {
 		try {
 			values.push({
 				pid: pRaw.pid,

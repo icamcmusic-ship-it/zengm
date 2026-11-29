@@ -124,8 +124,11 @@ const drive = async <T>(it: Generator<unknown, T>): Promise<T> => {
 };
 
 // The engine's result for the league as it is now. Events (trades, signings) aren't in the signature: they come with player writes, which change the snapshot.
-export const getLeagueAchievements = async (): Promise<Computed> => {
-	const built = await getWrapped();
+// background: called by a warm-up rather than for a page (see wrappedData.ts yieldInBuild)
+export const getLeagueAchievements = async (
+	background = false,
+): Promise<Computed> => {
+	const built = await getWrapped(background);
 	const sig = [
 		changeLog.store("awards"),
 		changeLog.store("allStars"),
