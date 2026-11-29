@@ -22,6 +22,7 @@ import { idb } from "../../db/index.ts";
 import { getDefaultSettings } from "../../views/newLeague.ts";
 import { getPlayer } from "../../views/player.ts";
 import { g, helpers } from "../index.ts";
+import { buildAwardRaces } from "./extras.ts";
 import { buildGameExport } from "./index.ts";
 import { seriesWinProb } from "./odds.ts";
 
@@ -214,6 +215,48 @@ describe("game export", () => {
 			);
 		}
 
+		// Starters (schema 3): five per team, flagged on the player entries too
+		assert.strictEqual(file.starters.length, 2);
+		for (const [i, t] of file.starters.entries()) {
+			assert.strictEqual(t.starters.length, 5);
+			for (const st of t.starters) {
+				const pc = file.playerContext.find((p) => p.pid === st.pid)!;
+				assert.isTrue(pc.starter);
+				assert.strictEqual(pc.t, i);
+			}
+		}
+		// Streaks: the team's streak going in matches the stakes, and the one after adds this game
+		assert.strictEqual(file.streaks.teams.length, 2);
+		for (const [i, t] of file.streaks.teams.entries()) {
+			assert.strictEqual(t.before, file.pregame.stakes.teams[i]!.streak);
+			assert.match(t.after, /^[WL]\d+$/);
+			assert.strictEqual(t.after[0], t.result === "W" ? "W" : "L");
+			assert.oneOf(t.venue, ["home", "road"]);
+			assert.match(t.venueAfter!, /^[WL]\d+$/);
+		}
+		for (const p of file.streaks.players) {
+			for (const st of p.streaks) {
+				assert.isTrue(st.after >= 2 || st.before >= 2);
+				assert.strictEqual(st.ended, st.after === 0);
+			}
+		}
+		// Season over: no live award races, with the reason
+		assert.isNull(file.awardRaces);
+		assert.isTrue(file.unavailable.some((u) => u.path === "awardRaces"));
+		// Expectations, timeouts, shot zones, final shots
+		assert.strictEqual(
+			file.expectations.actualHomeMargin,
+			regular.teams[0].pts - regular.teams[1].pts,
+		);
+		assert.isNotNull(file.shotZones);
+		const zoneFga = file.shotZones!.teams.reduce(
+			(sum, t) => sum + Object.values(t.zones).reduce((x, z) => x + z!.fga, 0),
+			0,
+		);
+		assert.strictEqual(zoneFga, regular.teams[0].fga + regular.teams[1].fga);
+		assert.strictEqual(file.finalShots!.length, 2);
+		assert.isArray(file.timeouts);
+
 		// Analytics
 		const a = file.analytics!;
 		assert.isNotNull(a.winProbability);
@@ -278,9 +321,22 @@ describe("game export", () => {
 			"shot_chart.csv",
 			"lineups.csv",
 			"on_off.csv",
+			"starters.csv",
+			"team_streaks.csv",
+			"player_streaks.csv",
+			"shot_zones.csv",
 		]) {
 			assert.include(names, name);
 		}
+		const startersCsv = csv.find((f) => f.name === "starters.csv")!.text;
+		assert.strictEqual(startersCsv.trim().split("\n").length, 11);
+		assert.match(
+			csv
+				.find((f) => f.name === "box_score.csv")!
+				.text.split("\n")[0]!
+				.trim(),
+			/,starter$/,
+		);
 		const shotCsv = csv.find((f) => f.name === "shot_chart.csv")!.text;
 		assert.strictEqual(shotCsv.split("\n").length, boxFga + 1);
 
@@ -294,6 +350,37 @@ describe("game export", () => {
 		const size = JSON.stringify(file).length;
 		console.log(`game export: ${Math.round(size / 1024)} KB (compact JSON)`);
 		assert.isBelow(size, 5_000_000);
+	});
+
+	test("award races: the game's players in a top 10", async () => {
+		// (as if the playoffs were still going, so the races are live)
+		const realPhase = g.get("phase");
+		g.setWithoutSavingToDB("phase", PHASE.PLAYOFFS);
+		try {
+			const pids = new Set(
+				regular.teams.flatMap((t) => (t.players as any[]).map((p) => p.pid)),
+			);
+			const unavailable: { path: string; reason: string }[] = [];
+			const races = await buildAwardRaces(regular, pids, unavailable);
+			assert.isNotNull(races);
+			assert.isAbove(races!.races.length, 2);
+			assert.include(
+				races!.races.map((r) => r.award),
+				"MVP",
+			);
+			for (const r of races!.races) {
+				assert.isAtMost(r.leaders.length, 3);
+			}
+			for (const p of races!.players) {
+				assert.isTrue(pids.has(p.pid));
+				for (const r of p.races) {
+					assert.isAtLeast(r.rank, 1);
+					assert.isAtMost(r.rank, 10);
+				}
+			}
+		} finally {
+			g.setWithoutSavingToDB("phase", realPhase);
+		}
 	});
 
 	test("playoff game: series", { timeout: 60_000 }, async () => {

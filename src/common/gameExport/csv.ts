@@ -51,6 +51,59 @@ export const gameExportCsvFiles = (file: {
 		t: number;
 		shotChart?: any[] | null;
 	}[];
+	starters?: {
+		starters: { pid: number; name: string; pos: string | null }[];
+	}[];
+	streaks?: {
+		teams: {
+			t: number;
+			result: string;
+			before: string;
+			after: string;
+			venue: string | null;
+			venueBefore: string | null;
+			venueAfter: string | null;
+		}[];
+		players: {
+			pid: number;
+			name: string;
+			t: number;
+			streaks: {
+				name: string;
+				before: number;
+				after: number;
+				ended: boolean;
+			}[];
+			featLedgerRunning?: { name: string; n: number }[];
+		}[];
+	};
+	awardRaces?: {
+		races: {
+			award: string;
+			name: string;
+			leaders: { rank: number; name: string; score: number | null }[];
+		}[];
+		players: {
+			pid: number;
+			races: {
+				award: string;
+				name: string;
+				rank: number;
+				score: number | null;
+			}[];
+		}[];
+	} | null;
+	shotZones?: {
+		teams: {
+			t: number;
+			zones: Record<string, { fga: number; fgm: number; pts: number }>;
+		}[];
+		players: {
+			pid: number;
+			t: number;
+			zones: Record<string, { fga: number; fgm: number; pts: number }>;
+		}[];
+	} | null;
 }) => {
 	const { teams } = file;
 	const names = new Map<number, string>();
@@ -68,7 +121,8 @@ export const gameExportCsvFiles = (file: {
 	const keys = BOX_KEYS.filter((k) =>
 		file.game.teams.some((t) => t.players.some((p) => p[k] !== undefined)),
 	);
-	const box: unknown[][] = [["team", "pid", "name", "pos", ...keys]];
+	// (starter: added at the end so the earlier columns keep their places)
+	const box: unknown[][] = [["team", "pid", "name", "pos", ...keys, "starter"]];
 	for (const [i, t] of file.game.teams.entries()) {
 		for (const p of t.players) {
 			box.push([
@@ -81,6 +135,7 @@ export const gameExportCsvFiles = (file: {
 						? Math.round(p.min * 10) / 10
 						: p[k],
 				),
+				(p.gs ?? 0) > 0 ? 1 : 0,
 			]);
 		}
 	}
@@ -228,6 +283,134 @@ export const gameExportCsvFiles = (file: {
 			{ name: "lineups.csv", text: toCSV(groups) },
 			{ name: "on_off.csv", text: toCSV(onOff) },
 		);
+	}
+
+	// Starters
+	if (file.starters) {
+		const rows: unknown[][] = [["team", "slot", "pid", "name", "pos"]];
+		for (const [i, t] of file.starters.entries()) {
+			for (const [k, p] of t.starters.entries()) {
+				rows.push([teamAbbrev(teams, i), k + 1, p.pid, p.name, p.pos ?? ""]);
+			}
+		}
+		files.push({ name: "starters.csv", text: toCSV(rows) });
+	}
+
+	// Streaks: teams, then players
+	if (file.streaks) {
+		const rows: unknown[][] = [
+			[
+				"team",
+				"result",
+				"streak_before",
+				"streak_after",
+				"venue",
+				"venue_streak_before",
+				"venue_streak_after",
+			],
+		];
+		for (const t of file.streaks.teams) {
+			rows.push([
+				teamAbbrev(teams, t.t),
+				t.result,
+				t.before,
+				t.after,
+				t.venue ?? "",
+				t.venueBefore ?? "",
+				t.venueAfter ?? "",
+			]);
+		}
+		files.push({ name: "team_streaks.csv", text: toCSV(rows) });
+		const prow: unknown[][] = [
+			["team", "pid", "name", "streak", "before", "after", "ended", "source"],
+		];
+		for (const p of file.streaks.players) {
+			for (const s of p.streaks) {
+				prow.push([
+					teamAbbrev(teams, p.t),
+					p.pid,
+					p.name,
+					s.name,
+					s.before,
+					s.after,
+					s.ended ? 1 : 0,
+					"season",
+				]);
+			}
+			for (const s of p.featLedgerRunning ?? []) {
+				prow.push([
+					teamAbbrev(teams, p.t),
+					p.pid,
+					p.name,
+					s.name,
+					"",
+					s.n,
+					0,
+					"career (as of export)",
+				]);
+			}
+		}
+		files.push({ name: "player_streaks.csv", text: toCSV(prow) });
+	}
+
+	// Award races: this game's players in a top 10, then each race's leaders
+	if (file.awardRaces) {
+		const rows: unknown[][] = [
+			["pid", "name", "award", "award_name", "rank", "score"],
+		];
+		for (const p of file.awardRaces.players) {
+			for (const r of p.races) {
+				rows.push([
+					p.pid,
+					nameOf(p.pid),
+					r.award,
+					r.name,
+					r.rank,
+					r.score ?? "",
+				]);
+			}
+		}
+		files.push({ name: "award_races.csv", text: toCSV(rows) });
+		const lrows: unknown[][] = [
+			["award", "award_name", "rank", "name", "score"],
+		];
+		for (const r of file.awardRaces.races) {
+			for (const l of r.leaders) {
+				lrows.push([r.award, r.name, l.rank, l.name, l.score ?? ""]);
+			}
+		}
+		files.push({ name: "award_race_leaders.csv", text: toCSV(lrows) });
+	}
+
+	// Shot zones
+	if (file.shotZones) {
+		const rows: unknown[][] = [
+			["team", "pid", "name", "zone", "fga", "fgm", "pts"],
+		];
+		const add = (
+			t: number,
+			pid: number | null,
+			zones: Record<string, { fga: number; fgm: number; pts: number }>,
+		) => {
+			for (const [z, v] of Object.entries(zones)) {
+				rows.push([
+					teamAbbrev(teams, t),
+					pid ?? "",
+					pid === null ? "TEAM" : nameOf(pid),
+					z,
+					v.fga,
+					v.fgm,
+					v.pts,
+				]);
+			}
+		};
+		for (const t of file.shotZones.teams) {
+			add(t.t, null, t.zones);
+		}
+		for (const p of file.shotZones.players) {
+			add(p.t, p.pid, p.zones);
+		}
+		files.push({ name: "shot_zones.csv", text: toCSV(rows) });
 	}
 
 	return files;

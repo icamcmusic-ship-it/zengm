@@ -5,7 +5,7 @@
 export const GAME_DATA_DICTIONARY: Record<string, string> = {
 	format: 'Always "zengm-game".',
 	schemaVersion:
-		"Version of this layout. 1: box score and play-by-play only. 2: adds pregame, teamContext, playerContext, analytics, unavailable and this dictionary.",
+		"Version of this layout. 1: box score and play-by-play only. 2: adds pregame, teamContext, playerContext, analytics, unavailable and this dictionary. 3: adds starters, streaks, awardRaces, expectations, timeouts, shotZones, finalShots and playerContext[].starter, streaks, awardRaces, archetypeLabel.",
 	sport:
 		"basketball, football, hockey or baseball. Other sports get the box score, stakes, schedule load, head-to-head, venue, front office, availability and player profiles.",
 	exported: "When the file was made (ISO time).",
@@ -66,6 +66,28 @@ export const GAME_DATA_DICTIONARY: Record<string, string> = {
 		"Last 5 minutes of the 4th period or overtime with the margin within 5: seconds, team and player lines (+/- too).",
 	"analytics.splits":
 		"Points in the paint, second chance, off turnovers, fast break (within 8 seconds of a steal or defensive rebound), transition (within 8 seconds of a change of possession), half court, free throws, bench.",
+	starters:
+		"Per team, home first: the starting lineup (box score gs) with position, and the bench (played: whether he got minutes).",
+	streaks:
+		"teams: win/loss streak going into the game (before) and after it, same season type (regular season, or this postseason), ties end a streak; venue (home or road; null at a neutral site) with the streak in those games before and after. players: notable streaks (2+ going on, or 2+ that this game ended) through his games this season of the same type: dd double-doubles, td triple-doubles, p30 / p20 30- and 20-point games, p10 double-figure scoring, tp a made three; cutoffs scaled for overtime like the feats. featLedgerRunning: Feat Rarity & Streaks' career running streaks (regular season), as of export.",
+	awardRaces:
+		"Current award races (the Award Races page's scoring; current season only, until the awards are given; asOf export): each individual race's top 3 (leaders), and for every player in this game who is in the top 10 of a race, the award and his rank. Null otherwise (unavailable says why).",
+	expectations:
+		"Pregame prediction vs the result: predicted winner (Season Odds' strength), predicted home margin and win probability, actual home margin, whether the favorite won, vsSpread (actual minus predicted home margin), each team's record after the game. The Games to Watch hype is in pregame.venue (homeHype).",
+	timeouts:
+		"Per team: timeouts called (period, clock in seconds left, timeouts left after), from the stored play-by-play. Null without it.",
+	shotZones:
+		"Field goals by zone per team and player: rim, paint (post-ups, floaters), mid (long twos), corner3 and ab3 (above the break) with Shot Zones on, three otherwise; fga, fgm, pts. From the shot chart; null without the play-by-play.",
+	finalShots:
+		"Each team's last 3 field goal attempts of the game (who, period, clock, points, made). Null without the play-by-play.",
+	"playerContext[].archetypeLabel":
+		"His archetype label for the game's season, as the player popup shows it (Archetype Label Source setting).",
+	"playerContext[].starter": "He started (box score gs).",
+	"playerContext[].streaks": "His notable streaks (see streaks).",
+	"playerContext[].awardRaces":
+		"The races where he is in the top 10 now: award, name, rank, score (see awardRaces).",
+	profiles:
+		"Not in this file: when the download includes player profiles, the zip's profiles/ folder has each player's Export profile file (JSON and/or PDFs), with the same hidden-information rules as the player page.",
 	unavailable: "Sections left out or null, each with the reason.",
 	dataDictionary: "This list.",
 };

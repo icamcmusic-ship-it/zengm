@@ -33,6 +33,19 @@ import {
 	teamIdentity,
 	teamLineups,
 } from "./context.ts";
+import {
+	buildAwardRaces,
+	buildExpectations,
+	buildFinalShots,
+	buildShotZones,
+	buildStarters,
+	buildStreaks,
+	buildTimeouts,
+} from "./extras.ts";
+import {
+	archetypeLabelAt,
+	getLeagueNorms,
+} from "../../core/player/archetype.ts";
 import { buildOdds } from "./odds.ts";
 import {
 	buildHeadToHead,
@@ -330,6 +343,22 @@ export const buildGameExport = async (gid: number) => {
 	}
 	await breathe();
 
+	// ---- starters, streaks, award races (schema 3) ----
+	const starters = buildStarters(game);
+	const streaks = buildStreaks(ctx, unavailable);
+	const awardRaces = await buildAwardRaces(game, new Set(pids), unavailable);
+	const streaksOf = new Map(streaks.players.map((p) => [p.pid, p]));
+	const racesOf = new Map(
+		(awardRaces?.players ?? []).map((p) => [p.pid, p.races]),
+	);
+	let norms: Awaited<ReturnType<typeof getLeagueNorms>> | undefined;
+	try {
+		norms = await getLeagueNorms();
+	} catch (error) {
+		console.error(error);
+	}
+	await breathe();
+
 	// ---- players ----
 	const playerContext = [];
 	let anyEnergy = false;
@@ -403,6 +432,22 @@ export const buildGameExport = async (gid: number) => {
 				name: line.name,
 				tid: game.teams[i].tid,
 				t: i,
+				starter: n(line.gs) > 0,
+				streaks: streaksOf.get(pid)?.streaks ?? [],
+				...(streaksOf.get(pid)?.featLedgerRunning
+					? { featLedgerRunning: streaksOf.get(pid)!.featLedgerRunning }
+					: {}),
+				awardRaces: racesOf.get(pid) ?? [],
+				// (the label the player popup shows for that season, Archetype Label Source setting)
+				archetypeLabel: (() => {
+					try {
+						return pRaw && norms
+							? (archetypeLabelAt(pRaw, game.season, norms) ?? null)
+							: null;
+					} catch {
+						return null;
+					}
+				})(),
 				profile: profiles.get(pid) ?? null,
 				seasonBaseline: baseline,
 				role,
@@ -535,6 +580,14 @@ export const buildGameExport = async (gid: number) => {
 		);
 	}
 
+	if (basketball && !analysis) {
+		skip("timeouts, shotZones, finalShots", NO_PBP_REASON);
+	}
+	skip(
+		"badge and trait moments",
+		"The sim does not record which badges or traits changed a play; recording it would mean new bookkeeping inside the sim, so it is left out rather than risk the game results.",
+	);
+
 	return {
 		format: GAME_EXPORT_FORMAT,
 		schemaVersion: GAME_EXPORT_SCHEMA_VERSION,
@@ -545,6 +598,13 @@ export const buildGameExport = async (gid: number) => {
 		teamContext,
 		playerContext,
 		analytics,
+		starters,
+		streaks,
+		awardRaces,
+		expectations: buildExpectations(game, strength),
+		timeouts: basketball ? buildTimeouts(decoded?.events as any) : null,
+		shotZones: basketball ? buildShotZones(playerContext) : null,
+		finalShots: basketball ? buildFinalShots(analysis?.shots, names) : null,
 		unavailable,
 		dataDictionary: GAME_DATA_DICTIONARY,
 		// (players' current state where a field says asOf: "export")

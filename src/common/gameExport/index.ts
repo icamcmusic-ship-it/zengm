@@ -11,8 +11,9 @@ export { GAME_DATA_DICTIONARY } from "./dictionary.ts";
 export { gameExportCsvFiles } from "./csv.ts";
 
 export const GAME_EXPORT_FORMAT = "zengm-game";
-// 1: box score and play-by-play. 2: pregame, teamContext, playerContext, analytics, unavailable, dataDictionary
-export const GAME_EXPORT_SCHEMA_VERSION = 2;
+// 1: box score and play-by-play. 2: pregame, teamContext, playerContext, analytics, unavailable, dataDictionary. 3: starters, streaks,
+// awardRaces (and playerContext[].starter, streaks, awardRaces); the UI can bundle player profiles
+export const GAME_EXPORT_SCHEMA_VERSION = 3;
 
 export { gameCtxOf, type GameCtx } from "./gameCtx.ts";
 

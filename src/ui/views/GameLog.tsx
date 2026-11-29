@@ -7,6 +7,10 @@ import type { View, Game } from "../../common/types.ts";
 import { bySport } from "../../common/sportFunctions.ts";
 import getWinner from "../../common/getWinner.ts";
 import formatScoreWithShootout from "../../common/formatScoreWithShootout.ts";
+import {
+	profileExportFiles,
+	type ProfileExportFormat,
+} from "../components/ExportProfile.tsx";
 import { BoxScoreWrapper } from "../components/BoxScoreWrapper.tsx";
 import { GameHype } from "../components/GameHype.tsx";
 import { BoxScoreRow } from "../components/BoxScoreRow.tsx";
@@ -68,8 +72,15 @@ const DownloadGame = ({ boxScore }: { boxScore: any }) => {
 		"idle" | "working" | "done" | "noPbp" | "error"
 	>("idle");
 	const [format, setFormat] = useState<"json" | "csv">("json");
+	// Optional: every player's Export profile file in the same zip (default off)
+	const [withProfiles, setWithProfiles] = useState(false);
+	const [profileScope, setProfileScope] = useState<"played" | "all">("played");
+	const [profileFormat, setProfileFormat] =
+		useState<ProfileExportFormat>("json");
+	const [progress, setProgress] = useState<string | undefined>();
 	const download = async () => {
 		setStatus("working");
+		setProgress(undefined);
 		try {
 			// (let "Preparing..." show before the work)
 			await nextFrame();
@@ -141,17 +152,53 @@ const DownloadGame = ({ boxScore }: { boxScore: any }) => {
 					/[^\w.-]/g,
 					"_",
 				);
-			if (format === "csv") {
+			if (format === "csv" || withProfiles) {
 				const [{ gameExportCsvFiles }, { makeZip }] = await Promise.all([
 					import("../../common/gameExport/csv.ts"),
 					import("../util/zip.ts"),
 				]);
 				const encoder = new TextEncoder();
-				const files = gameExportCsvFiles(file).map((f) => ({
-					name: `${base}/${f.name}`,
-					bytes: encoder.encode(f.text),
-				}));
-				downloadFile(`${base}.zip`, [makeZip(files)], "application/zip");
+				const files: { name: string; bytes: Uint8Array }[] =
+					format === "csv"
+						? gameExportCsvFiles(file).map((f) => ({
+								name: `${base}/${f.name}`,
+								bytes: encoder.encode(f.text),
+							}))
+						: [
+								{
+									name: `${base}/${base}.json`,
+									bytes: jsonFileBytes(file)[0] as Uint8Array,
+								},
+							];
+				if (withProfiles) {
+					const players = boxScore.teams.flatMap((t: any) =>
+						(t.players as any[]).filter(
+							(p) => profileScope === "all" || (p.min ?? 0) > 0,
+						),
+					);
+					for (const [k, p] of players.entries()) {
+						setProgress(`Profile ${k + 1} of ${players.length}: ${p.name}`);
+						await nextFrame();
+						try {
+							const out = await profileExportFiles({
+								pid: p.pid,
+								name: p.name,
+								format: profileFormat,
+							});
+							for (const f of out.files) {
+								files.push({
+									name: `${base}/profiles/${f.name}`,
+									bytes: f.bytes,
+								});
+							}
+						} catch (error) {
+							console.error(error);
+						}
+					}
+					setProgress("Zipping");
+					await nextFrame();
+				}
+				downloadFile(`${base}.zip`, [makeZip(files as any)], "application/zip");
 			} else {
 				downloadFile(`${base}.json`, jsonFileBytes(file), "application/json");
 			}
@@ -180,11 +227,55 @@ const DownloadGame = ({ boxScore }: { boxScore: any }) => {
 				<option value="json">JSON (everything)</option>
 				<option value="csv">CSV (zip)</option>
 			</select>
+			<div className="form-check mb-0">
+				<input
+					className="form-check-input"
+					type="checkbox"
+					id="game-download-profiles"
+					checked={withProfiles}
+					onChange={(event) => setWithProfiles(event.target.checked)}
+				/>
+				<label
+					className="form-check-label small"
+					htmlFor="game-download-profiles"
+				>
+					Include player profiles
+				</label>
+			</div>
+			{withProfiles ? (
+				<>
+					<select
+						className="form-select form-select-sm w-auto"
+						aria-label="Which players"
+						value={profileScope}
+						onChange={(event) =>
+							setProfileScope(event.target.value as "played" | "all")
+						}
+					>
+						<option value="played">Players who played</option>
+						<option value="all">Everyone in the box score</option>
+					</select>
+					<select
+						className="form-select form-select-sm w-auto"
+						aria-label="Profile format"
+						value={profileFormat}
+						onChange={(event) =>
+							setProfileFormat(event.target.value as ProfileExportFormat)
+						}
+					>
+						<option value="json">Profiles as JSON</option>
+						<option value="pdf">Profiles as PDFs</option>
+						<option value="both">Profiles as JSON and PDFs</option>
+					</select>
+				</>
+			) : null}
 			<span className="small text-body-secondary" role="status">
 				{status === "working"
-					? "Preparing..."
+					? (progress ?? "Preparing...")
 					: status === "done"
-						? "Downloaded: box score, play-by-play, context and analytics."
+						? withProfiles
+							? "Downloaded (zip): game data and the player profiles."
+							: "Downloaded: box score, play-by-play, context and analytics."
 						: status === "noPbp"
 							? "Downloaded. No play-by-play was stored for this game, so the sections that need it are empty (the file says why)."
 							: status === "error"

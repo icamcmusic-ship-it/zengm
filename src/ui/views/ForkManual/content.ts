@@ -2227,6 +2227,7 @@ export const MANUAL_SECTIONS: ManualSection[] = [
 				where: "Game Log → Download game data; team pages",
 				body: [
 					"Download a game's pregame context, team and player context and analytics as a CSV zip, a season data pack, or a team season export.",
+					"The game file also lists each team's starters, team and player streaks, award race standings of the game's players, the pregame prediction vs the result, timeouts, shot zones and the final shots; tick Include player profiles to add every player's Export profile to the zip.",
 				],
 			},
 			{

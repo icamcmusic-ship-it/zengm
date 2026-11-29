@@ -12,7 +12,58 @@ import { toWorker } from "../util/toWorker.ts";
 export type ProfileExportFormat = "json" | "pdf" | "both";
 
 // Export profile: the worker gathers what his pages show, then the UI writes a JSON file, a zip of PDFs (one per page), or a zip
-// with both. The PDF and zip writers are lazy loaded. See common/playerProfileExport.ts.
+// with both. The PDF and zip writers are lazy loaded. See common/playerProfileExport.ts. profileExportFiles makes the files without
+// saving them (the game download bundles them for every player in the game).
+export const profileExportFiles = async ({
+	pid,
+	name,
+	format,
+	sections,
+	onProgress,
+}: {
+	pid: number;
+	name: string;
+	format: ProfileExportFormat;
+	sections?: ProfileSectionKey[];
+	onProgress?: (text: string, fraction: number) => void;
+}) => {
+	onProgress?.("Gathering his profile", 0.05);
+	const profile = await toWorker("main", "getPlayerProfileExport", {
+		pid,
+		sections,
+	});
+	if (!profile) {
+		throw new Error("Player not found.");
+	}
+	const base = `${pid}_${fileSafeName(name)}_profile`;
+	const jsonBytes = () => new TextEncoder().encode(profileToJSON(profile));
+	if (format === "json") {
+		return {
+			profile,
+			base,
+			files: [{ name: `${base}.json`, bytes: jsonBytes() }],
+		};
+	}
+	onProgress?.("Loading PDF writer", 0.2);
+	const { profileToPdfFiles } = await import("../util/profilePdf.ts");
+	const pdfs = await profileToPdfFiles(profile, (done, total) => {
+		onProgress?.(
+			`Drawing page ${done} of ${total}`,
+			0.2 + (0.75 * done) / total,
+		);
+	});
+	return {
+		profile,
+		base,
+		files: [
+			...(format === "both"
+				? [{ name: `${base}.json`, bytes: jsonBytes() }]
+				: []),
+			...pdfs.map((f) => ({ name: `${base}/${f.name}`, bytes: f.bytes })),
+		],
+	};
+};
+
 export const exportProfile = async ({
 	pid,
 	name,
@@ -26,44 +77,24 @@ export const exportProfile = async ({
 	sections: ProfileSectionKey[];
 	onProgress?: (text: string, fraction: number) => void;
 }) => {
-	onProgress?.("Gathering his profile", 0.05);
-	const profile = await toWorker("main", "getPlayerProfileExport", {
+	const { profile, base, files } = await profileExportFiles({
 		pid,
+		name,
+		format,
 		sections,
+		onProgress,
 	});
-	if (!profile) {
-		throw new Error("Player not found.");
-	}
-	const base = `${pid}_${fileSafeName(name)}_profile`;
-	const json = profileToJSON(profile);
 	if (format === "json") {
 		// Bytes, not a string: downloadFile would add a byte order mark, which strict JSON parsers reject
 		downloadFile(
-			`${base}.json`,
-			[new TextEncoder().encode(json)],
+			files[0]!.name,
+			[files[0]!.bytes as Uint8Array<ArrayBuffer>],
 			"application/json",
 		);
 		onProgress?.("Done", 1);
-		return { profile, files: [`${base}.json`] };
+		return { profile, files: [files[0]!.name] };
 	}
-
-	onProgress?.("Loading PDF writer", 0.2);
-	const [{ profileToPdfFiles }, { makeZip }] = await Promise.all([
-		import("../util/profilePdf.ts"),
-		import("../util/zip.ts"),
-	]);
-	const pdfs = await profileToPdfFiles(profile, (done, total) => {
-		onProgress?.(
-			`Drawing page ${done} of ${total}`,
-			0.2 + (0.75 * done) / total,
-		);
-	});
-	const files = [
-		...(format === "both"
-			? [{ name: `${base}.json`, bytes: new TextEncoder().encode(json) }]
-			: []),
-		...pdfs.map((f) => ({ name: `${base}/${f.name}`, bytes: f.bytes })),
-	];
+	const { makeZip } = await import("../util/zip.ts");
 	downloadFile(`${base}.zip`, [makeZip(files)], "application/zip");
 	onProgress?.("Done", 1);
 	return { profile, files: files.map((f) => f.name) };

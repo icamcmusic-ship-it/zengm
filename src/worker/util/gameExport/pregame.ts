@@ -25,7 +25,7 @@ export const isBefore = (a: Game, b: Game) => {
 	return da !== db ? da < db : a.gid < b.gid;
 };
 
-const sideOf = (game: Game, tid: number) =>
+export const sideOf = (game: Game, tid: number) =>
 	game.teams[0].tid === tid ? 0 : game.teams[1].tid === tid ? 1 : undefined;
 
 type Rec = { won: number; lost: number; tied: number; otl: number };
@@ -38,7 +38,7 @@ const recText = (r: Rec) =>
 	`${r.won}-${r.lost}${r.tied > 0 ? `-${r.tied}` : ""}${r.otl > 0 ? `-${r.otl}` : ""}`;
 
 // The result of a game for one of its teams: "W", "L", "T" or "OTL"
-const resultFor = (game: Game, side: 0 | 1, otlOn: boolean) => {
+export const resultFor = (game: Game, side: 0 | 1, otlOn: boolean) => {
 	const w = getWinner(game.teams);
 	if (w === -1) {
 		return "T";
