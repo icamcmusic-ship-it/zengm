@@ -241,6 +241,11 @@ export const RatingsStatsPopover = ({
 			}}
 		>
 			<div className="mb-2">{nameBlock}</div>
+			{archetype ? (
+				<div className="mb-2 text-wrap">
+					<span className="fw-bold">Archetype:</span> {archetype}
+				</div>
+			) : null}
 			<RatingsStats ratings={ratings} stats={stats} type={type} />
 			{note ? <PlayerNote className="mt-2" note={note} /> : null}
 		</div>
