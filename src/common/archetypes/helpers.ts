@@ -76,7 +76,10 @@ const POS_SIZE: Record<string, ArchetypeGroup> = {
 // his skill's plain noun, a player with no real skill by his best one or two; twelve new skills: foul drawing, cutting,
 // help defense, post defense, offensive rebounding, length, ball security, switchability, rim running, screen and roll,
 // transition, motor)
-export const ARCHETYPE_READING_VERSION = 29;
+// ratings audit 2: 30 (2-Way from the perimeter-D and rim-protection families at the 80th percentile; rim-protection words need a
+// league standing in the blocking composite; finishing words read the at-rim make composite; low-ovr skill names kept by the same
+// stickiness; the runner-up written as shown)
+export const ARCHETYPE_READING_VERSION = 30;
 
 export const toStored = (
 	season: number,

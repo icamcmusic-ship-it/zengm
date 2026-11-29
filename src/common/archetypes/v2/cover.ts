@@ -36,6 +36,7 @@ import {
 	composedId,
 	composeName,
 	DESC_BY_KEY,
+	displayName,
 	GROUP_OF,
 	ROLE_BY_KEY,
 	type PosGroup,
@@ -146,8 +147,12 @@ export const GAP_EDGE = 0.35;
 // archfam: 2-Way: his best defensive skill and his best offensive skill both at this standing
 export const TWO_WAY_BAR = 0.8;
 // archaudit 2059: 2-Way also needs real defense, perimeter or interior D itself at this standing (steals, help, post or
-// switch D alone gave the prefix to players whose best perimeter/interior D sat near the league median)
-export const TWO_WAY_CORE = 0.7;
+// switch D alone gave the prefix to players whose best perimeter/interior D sat near the league median). Ratings audit 2 A1:
+// 0.70 -> 0.80 (2-Way was on 26% of players)
+export const TWO_WAY_CORE = 0.8;
+// Ratings audit 2 A1: the defensive side of 2-Way reads only the perimeter-D and rim-protection families (perimeter D, steals; rim
+// D), not post D, help D or switchability (strong or tall players passed through post D without being defenders)
+const TWO_WAY_DEF: readonly NounKey[] = ["perimD", "steal", "rimD"];
 // archaudit 2059: a skill name names his second skill too when it is at this standing (lower of league and position; the
 // audit flagged 62nd+, and a name's word promises top 35%),
 // so a low-ovr player with two real skills isn't reduced to one noun
@@ -333,7 +338,7 @@ const pickCoverOnce = (x: NounInput): NounPick => {
 	const isElite = (k: NounKey) =>
 		eliteOvr && pct[k] >= ELITE_PCT && (k !== "perimD" || isMobile);
 	// archfam: 2-Way: his best defensive and best offensive skill both at TWO_WAY_BAR
-	const bestD = Math.max(...[...DEF_NOUNS].map((n) => pct[n]));
+	const bestD = Math.max(...TWO_WAY_DEF.map((n) => pct[n]));
 	const bestO = Math.max(...[...OFFENSE].map((n) => pct[n]));
 	const twoWay =
 		bestD >= TWO_WAY_BAR &&
@@ -1394,7 +1399,8 @@ const pickCoverOnce = (x: NounInput): NounPick => {
 	debugHook?.(cands, scores);
 	// ---- archcov stickiness: last season's label, re-checked ----
 	const prevMain = prevMainOf(x, pos);
-	if (!prevMain || skillPicked) {
+	// (ratings audit 2 A3: a skill pick, a low-ovr name, is kept by the same stickiness, so low-ovr labels don't flip every season)
+	if (!prevMain) {
 		return settle(fresh);
 	}
 	const freshCand = cands.find((c) => c.pick === fresh) ?? bestOf(cands);
@@ -1430,7 +1436,7 @@ const pickCoverOnce = (x: NounInput): NounPick => {
 	const kept = cands.length > before ? cands.at(-1) : undefined;
 	if (
 		kept &&
-		kept.top2 &&
+		(kept.top2 || skillPicked) &&
 		freshCand &&
 		kept.score >= freshCand.score - STICK_COVER
 	) {
@@ -1510,13 +1516,14 @@ const pickCoverOnce = (x: NounInput): NounPick => {
 			},
 		};
 	}
-	// (a pick's display name, for the reason)
+	// (a pick's display name, for the reason: as shown (displayName), so the runner-up never reads the same as the label after
+	// compaction; ratings audit 2 A3)
 	function pickName(p: NounPick): string {
 		return p.kind === "special" || p.kind === "trait"
 			? p.name
 			: p.kind === "composed"
 				? (p.keepId && archetypeNameOf(p.keepId)) ||
-					composeName(
+					displayName(
 						ROLE_BY_KEY.get(p.role)!,
 						p.descs.map((k) => DESC_BY_KEY.get(k)!),
 						GROUP_OF[pos],

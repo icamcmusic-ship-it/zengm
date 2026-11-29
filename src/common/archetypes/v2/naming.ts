@@ -546,8 +546,15 @@ export const describeDynamic = (
 	conceptPhrase: (d: DescDef) => string | undefined,
 	fallback: (r: RoleDef) => string,
 	headOverride?: string,
+	// The shown name dropped the role word (compactName's pair noun): a role with its own clause ("A workhorse who logs heavy minutes")
+	// isn't cited, so the description doesn't say what the name doesn't (ratings audit 2 A3)
+	roleDropped = false,
 ): string => {
 	let [head, own] = roleParts(role, group, fallback);
+	if (roleDropped && ROLE_PARTS[role.key]?.[1] !== undefined) {
+		head = `A ${GROUP_NOUN[group]}`;
+		own = undefined;
+	}
 	if (headOverride) head = headOverride;
 	const clauses: { idea?: string; text: string }[] = [];
 	if (own) clauses.push({ idea: ideasOf(role.key)[0], text: own });

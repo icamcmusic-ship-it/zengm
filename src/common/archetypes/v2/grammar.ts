@@ -3212,13 +3212,20 @@ export const composedArchetype = (
 			group: GROUP_TO_ARCH[group],
 			family: FAMILY_TO_OLD[fam],
 			// archnaming: every word of the name says something in the description
-			desc: describeDynamic(
-				role,
-				dedupeDescs(role, orderDescs(descs)).descs,
-				group,
-				(d) => CUSTOM_PHRASE[d.concept] ?? CONCEPT_PHRASE.get(d.concept),
-				(r) => describe(r, []),
-			),
+			desc: (() => {
+				const dd = dedupeDescs(role, orderDescs(descs)).descs;
+				// (ratings audit 2 A3: the shown name may have dropped the role word for a pair noun; then its clause goes too)
+				const rw = roleWord(role, group, shortForm(role, dd), pick);
+				return describeDynamic(
+					role,
+					dd,
+					group,
+					(d) => CUSTOM_PHRASE[d.concept] ?? CONCEPT_PHRASE.get(d.concept),
+					(r) => describe(r, []),
+					undefined,
+					!name.includes(rw),
+				);
+			})(),
 			w,
 			hgt: [0, 100],
 			positions,

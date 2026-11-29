@@ -30,6 +30,10 @@ export const GATE_SCALE_KEYS = [
 	"ovr",
 	// (the rim-protection noun's own value, nouns.ts: its standing is read against its own table, not defensive IQ's)
 	"rimD",
+	// (ratings audit 2 A2: what the game sim reads. The blocking composite, who blocks shots: rim-protection words need a league
+	// standing in it. The at-rim make composite, how well he finishes: the finishing noun's value)
+	"blkC",
+	"rimMake",
 ] as const;
 export type GateScaleKey = (typeof GATE_SCALE_KEYS)[number];
 export type RatingQuantiles = Partial<Record<GateScaleKey, number[]>>;
@@ -53,6 +57,10 @@ export const gateScaleValue = (
 			return ovr;
 		case "rimD":
 			return rimDValue(r);
+		case "blkC":
+			return blockingValue(r);
+		case "rimMake":
+			return rimMakeValue(r);
 		default: {
 			const v = r[k];
 			return typeof v === "number" ? v : undefined;
@@ -72,6 +80,40 @@ export const rimDValue = (r: ArchetypeRatings): number => {
 	}
 	const xs = [...(hasBlk ? [blk] : []), r.idef ?? r.diq, r.hgt, r.jmp];
 	return xs.reduce((x, y) => x + y, 0) / xs.length;
+};
+
+const subOr = (r: ArchetypeRatings, key: string, base: number): number => {
+	const v = r.sub?.[SUB_INDEX[key as keyof typeof SUB_INDEX]!];
+	return typeof v === "number" && v > 0 ? v : base;
+};
+
+// Ratings audit 2 A2: the game sim's blocking composite (who gets the blocks, to the 10th power: common/expandedRatings.ts, with
+// Sub-Ratings in Sim's shot blocking and standing vertical; the stock composite without wingspan), 0-100
+export const blockingValue = (r: ArchetypeRatings): number => {
+	const jmp = subOr(r, "stj", r.jmp);
+	if (typeof r.wng === "number" && typeof r.idef === "number") {
+		const idef = subOr(r, "blk", r.idef);
+		return (1.5 * r.hgt + 1.25 * r.wng + 1.5 * jmp + 0.75 * idef) / 5;
+	}
+	const diq = subOr(r, "blk", r.diq);
+	return (2.5 * r.hgt + 1.5 * jmp + 0.5 * diq) / 4.5;
+};
+
+// ... and its at-rim make composite (drives and putbacks; expanded weights, with Sub-Ratings in Sim's finesse and max vertical in
+// place of dnk), 0-100: what the finishing words promise
+export const rimMakeValue = (r: ArchetypeRatings): number => {
+	// (as GameSim.basketball/subRatingsSim.ts folds them in: dnk + (fns - dnk) + 0.5 (mxv - dnk), within ±15)
+	const lean =
+		subOr(r, "fns", r.dnk) - r.dnk + 0.5 * (subOr(r, "mxv", r.dnk) - r.dnk);
+	const dnk = r.dnk + Math.max(-15, Math.min(15, lean));
+	return (
+		(1.1 * r.hgt +
+			0.4 * (r.wng ?? r.hgt) +
+			0.3 * r.stre +
+			0.8 * dnk +
+			0.2 * r.oiq) /
+		2.8
+	);
 };
 
 // The quantiles of each gate key among some players (ratings with their ovr)

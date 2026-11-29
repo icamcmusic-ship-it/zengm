@@ -21,8 +21,10 @@ import { SUB_INDEX } from "../../subRatings.ts";
 import { GATE_REF } from "./gateScale.data.ts";
 import { NOUN_GROUP_REF } from "./nounGroups.data.ts";
 import {
+	blockingValue,
 	percentileIn,
 	rimDValue,
+	rimMakeValue,
 	RQ_POINTS,
 	type RatingQuantiles,
 } from "./gateScale.ts";
@@ -196,6 +198,10 @@ const mean = (xs: (number | undefined)[]) => {
 // point from 50 (a nudge: the league's tables are read from ratings alone); the traits the skills read, all of them visible
 // traits (classify.ts VISIBLE_TRAITS: a hidden trait never names a player)
 export const TRAIT_NUDGE = 0.15;
+// Ratings audit 2 A2: rim-protection words need this league standing in the sim's blocking composite (gateScale.ts blockingValue);
+// below it his rim-protection standing is held at RIM_BLOCK_HOLD (under the skill ramp, cover.ts RAMP_LO)
+export const RIM_BLOCK_PCT = 0.7;
+export const RIM_BLOCK_HOLD = 0.55;
 export const SKILL_TRAITS = [
 	"offBall",
 	"handle",
@@ -226,7 +232,9 @@ const NOUN_VALUE: Record<
 	three: { value: (r) => r.tp, table: () => "tp" },
 	mid: { value: (r) => r.fg, table: () => "fg" },
 	post: { value: (r) => r.ins, table: () => "ins" },
-	finish: { value: (r) => r.dnk, table: () => "dnk" },
+	// (ratings audit 2 A2: the at-rim make composite the game sim reads, not dnk alone: finishing words promise how well he finishes,
+	// where height counts too)
+	finish: { value: rimMakeValue, table: () => "rimMake" },
 	rimD: {
 		// (defensive IQ alone would make every smart defender a rim protector, and the block sub-rating a small guard who
 		// blocks well: without the expanded interior-defense rating, his size and leaping count too, sub-ratings or not.
@@ -456,7 +464,8 @@ const tableOf = (k: string, rq?: RatingQuantiles) =>
 	(rq as Record<string, number[] | undefined> | undefined)?.[k] ??
 	(GATE_REF as Record<string, number[] | undefined>)[k] ??
 	// (rim protection's reference table: its values among the reference leagues' players, nounGroups.data.ts)
-	(k === "rimD" ? NOUN_GROUP_REF.all?.rimD : undefined);
+	(k === "rimD" ? NOUN_GROUP_REF.all?.rimD : undefined) ??
+	(k === "rimMake" ? NOUN_GROUP_REF.all?.finish : undefined);
 
 export const pctOf = (k: string, v: number, rq?: RatingQuantiles): number => {
 	const t = tableOf(k, rq);
@@ -3317,8 +3326,18 @@ const coverScoresOf = (
 			const l = gv ?? (lt ? percentileIn(lt, s.value) : s.pct);
 			const t = groupTable(group, s.key, ng);
 			const g0 = gv ?? (t ? percentileIn(t, s.value) : l);
-			const league = Math.max(0, Math.min(1, l + shift));
+			let league = Math.max(0, Math.min(1, l + shift));
 			const g = Math.max(0, Math.min(1, g0 + shift));
+			// Ratings audit 2 A2: rim protection needs a league standing (not his group's) in the sim's blocking composite: below
+			// RIM_BLOCK_PCT his rim-protection standing is held under the skill ramp, so no rim word names a wing who blocks no more than
+			// an average wing
+			if (
+				s.key === "rimD" &&
+				gv === undefined &&
+				pctOf("blkC", blockingValue(r), rq) + shift < RIM_BLOCK_PCT
+			) {
+				league = Math.min(league, RIM_BLOCK_HOLD);
+			}
 			return { ...s, league, group: g, pct: Math.min(league, g) };
 		})
 		.sort(byCover());
