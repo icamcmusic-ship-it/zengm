@@ -387,10 +387,12 @@ export const TIERED_BADGES: readonly TieredBadgeDef[] = [
 		"playmaking",
 		"Finds the outlet when he's trapped or stuck in the air.",
 		[
+			// (no handle trait: its own effect is the same channel, turnovers under pressure, so a badge reading it paid twice. Ratings
+			// audit 2 T2)
 			["acc", 1],
 			["sec", 0.8],
 			["hgt", 0.6],
-			["tr_handle", 0.5],
+			["pss", 0.5],
 		],
 		[{ key: "pss", min: 45 }],
 	),
@@ -733,10 +735,11 @@ export const TIERED_BADGES: readonly TieredBadgeDef[] = [
 		"playmaking",
 		"Crossovers and hesitations that send defenders to the floor.",
 		[
+			// (no handle trait, as Bail Out. Ratings audit 2 T2)
 			["hnd", 1],
 			["lat", 1],
 			["small", 0.6],
-			["tr_handle", 0.4],
+			["spd", 0.4],
 		],
 		[{ key: "drb", min: 55 }],
 	),
@@ -819,9 +822,10 @@ export const TIERED_BADGES: readonly TieredBadgeDef[] = [
 		"playmaking",
 		"Strong with the ball: pickpockets and swipes come up empty.",
 		[
+			// (no handle trait, as Bail Out. Ratings audit 2 T2)
 			["sec", 1],
 			["stre", 1],
-			["tr_handle", 0.8],
+			["hnd", 0.8],
 		],
 		[{ key: "drb", min: 45 }],
 	),
@@ -1043,10 +1047,12 @@ export const TIERED_BADGES: readonly TieredBadgeDef[] = [
 			["oiq", 0.5],
 		],
 	),
+	// (competitiveness, hustle and endurance, not motor: motor already cuts his fatigue, the channel of this badge's make under fatigue.
+	// Ratings audit 2 T2)
 	b("relentless", "Rlnt", "Relentless", "mental", "Never takes a play off.", [
-		["tr_motor", 1.2],
 		["tr_competitiveness", 1],
-		["endu", 0.4],
+		["tr_hustle", 0.6],
+		["endu", 0.5],
 	]),
 	b(
 		"steadyHand",
@@ -1078,9 +1084,12 @@ export const TIERED_BADGES: readonly TieredBadgeDef[] = [
 		"Big Stage",
 		"mental",
 		"Raises his level in the biggest games.",
+		// (competitiveness and leadership, not the big game trait: big game is already a playoff make bonus, the same channel as this
+		// badge's. Ratings
+		// audit 2 T2)
 		[
-			["tr_bigGame", 1.5],
-			["tr_competitiveness", 0.6],
+			["tr_competitiveness", 1.2],
+			["tr_leadership", 0.5],
 			["oiq", 0.3],
 		],
 	),

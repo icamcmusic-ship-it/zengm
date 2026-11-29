@@ -412,15 +412,24 @@ const EXPANDED_ORB_FACTOR = 1.004;
 // audit R2: rebounding ratings were worth about nothing); base 1 doubles the lever, k keeps the league's offensive rebound rate
 export const EXPANDED_REB = { base: 1, k: 0.748 };
 // Intercept of the at-rim make (drives and putbacks: intercept + 0.41 x composite; stock 0.54). With expanded ratings the at-rim
-// composite reads finishing (dnk) more and height less (ratings audit R3, EXPANDED_COMPOSITE_WEIGHTS.shootingAtRim), which moves its
-// league mean a little; this keeps the league's rim FG%
-export const EXPANDED_RIM_MAKE = { intercept: 0.531 };
+// composite reads finishing (dnk 0.8) more and height (1.1) less than the stock one (EXPANDED_COMPOSITE_WEIGHTS.shootingAtRim). The
+// first ratings audit's rec 4 described that change but it was only made in ratings audit 2 (R1, until then hgt 1.65, dnk 0.3);
+// this intercept keeps the league's rim FG% (0.531 -> 0.526 then, with ratings audit 2's other sim changes)
+export const EXPANDED_RIM_MAKE = { intercept: 0.526 };
 // Share of the turnover denominator that is ball security (the rest is dribbling and passing, as with the setting off)
 const EXPANDED_BSC_SHARE = 0.6;
 const EXPANDED_TOV_FACTOR = 1.048;
-// How much of the catch-and-shoot / off-the-dribble gap a jumper's make probability gets (assisted: + gap / 2, unassisted: - gap / 2)
+// How much of the catch-and-shoot / off-the-dribble gap a jumper's make probability gets. Ratings audit 2 R2: centered on his own shot
+// mix, so a lean only pays when it matches how he gets his jumpers: off a pass + STYLE x gap x (1 - a), self-created - STYLE x gap x a,
+// a his share of jumpers off a pass (this game, starting from the league's share with JUMPER_PRIOR jumpers' weight). His expected make
+// over his own mix is then unchanged by the lean (it was + STYLE / 2 x gap x (2a - 1) for everyone: about +0.6 points a game per 10
+// points of catch-and-shoot lean whatever his role)
 const EXPANDED_JUMPER_STYLE = 0.32;
 const EXPANDED_JUMPER_OFFSET = 0.003;
+const JUMPER_ASSISTED_LEAGUE = 0.75;
+const JUMPER_PRIOR = 6;
+// Player traits x 2K Badges: the most their turnover multipliers move a possession's turnover chance together
+const TOV_STACK_CAP = 0.15;
 
 type PlayerGameSim = {
 	id: number;
@@ -465,6 +474,9 @@ type PlayerGameSim = {
 	shotProfile?: ShotProfile;
 	// Game Sim Fixes (loadTeams): whether he shoots left-handed (common/shootingHand.ts). Undefined when off
 	lefty?: boolean;
+	// Expanded Ratings / Sub-Ratings in Sim: his jumpers this game and how many came off a pass (jumpShotStyleDelta)
+	jumpers?: number;
+	jumpersOffPass?: number;
 	// Matchup Defense (loadTeams): height, speed and lateral quickness (Sub-Ratings in Sim) ratings
 	simHgt?: number;
 	simSpd?: number;
@@ -6084,7 +6096,7 @@ class GameSim extends GameSimBase {
 	 * @return {number} Probability from 0 to 1.
 	 */
 	// Expanded ratings: a jumper off a pass leans on catch-and-shoot, a self-created one on off-the-dribble shooting. csh and dsh average
-	// the player's fg/tp level, so this is plus or minus half their gap
+	// the player's fg/tp level; the gap is weighted by his own mix of jumpers off a pass (see EXPANDED_JUMPER_STYLE)
 	// Sub-Ratings in Sim: the gap by shot type (jumperGap3/jumperGapMid from loadTeams, see subRatingsSim.ts), also without Expanded
 	// Ratings (then with no offset)
 	jumpShotStyleDelta(
@@ -6094,8 +6106,17 @@ class GameSim extends GameSimBase {
 	) {
 		const gap =
 			subGap ?? p.compositeRating.catchShoot - p.compositeRating.offDribble;
+		const n = p.jumpers ?? 0;
+		const a =
+			(JUMPER_ASSISTED_LEAGUE * JUMPER_PRIOR + (p.jumpersOffPass ?? 0)) /
+			(JUMPER_PRIOR + n);
+		p.jumpers = n + 1;
+		if (passer !== undefined) {
+			p.jumpersOffPass = (p.jumpersOffPass ?? 0) + 1;
+		}
 		return (
-			EXPANDED_JUMPER_STYLE * (passer !== undefined ? gap : -gap) * 0.5 +
+			EXPANDED_JUMPER_STYLE *
+				(passer !== undefined ? gap * (1 - a) : -gap * a) +
 			(this.expandedRatings2 ? EXPANDED_JUMPER_OFFSET : 0)
 		);
 	}
@@ -6122,6 +6143,7 @@ class GameSim extends GameSimBase {
 			prob2 *= ALL_STAR_SIM.tov;
 		}
 		// 2K Badges: the offense's Handles, Ball Security, Unpluckable and Bail Out on the floor (centered)
+		let badgeMult = 1;
 		if (this.badgeSim) {
 			const o = this.playersOnCourt[this.o];
 			const x =
@@ -6133,15 +6155,27 @@ class GameSim extends GameSimBase {
 			if (BADGE_DIAG.on) {
 				badgeDiag("tov", x);
 			}
-			prob2 *= x / BADGE_CAL.tov;
+			badgeMult = x / BADGE_CAL.tov;
+			prob2 *= badgeMult;
 		}
 		// Shot Profiles & Defensive Schemes: the blitz forces turnovers
 		if (this.shotProfiles) {
 			prob2 *= SCHEME_EFFECTS[this.team[this.d].defScheme ?? "standard"].tov;
 		}
-		return boundProb(
-			this.traitsOn ? prob2 * this.traitTurnoverMult(this.o) : prob2,
-		);
+		if (!this.traitsOn) {
+			return boundProb(prob2);
+		}
+		let traitMult = this.traitTurnoverMult(this.o);
+		// Player traits and 2K Badges: their turnover multipliers stack (handle under pressure, Bail Out, Unpluckable...), so their product
+		// stays within ±TOV_STACK_CAP (ratings audit 2 T2)
+		if (this.badgeSim) {
+			const both = badgeMult * traitMult;
+			if (both > 1 + TOV_STACK_CAP || both < 1 - TOV_STACK_CAP) {
+				traitMult =
+					helpers.bound(both, 1 - TOV_STACK_CAP, 1 + TOV_STACK_CAP) / badgeMult;
+			}
+		}
+		return boundProb(prob2 * traitMult);
 	}
 
 	/**

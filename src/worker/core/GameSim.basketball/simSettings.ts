@@ -14,10 +14,12 @@ export const SIM_FIX_COMPOSITE_WEIGHTS: CompositeWeights<string> = {
 	// How often he takes a mid-range jumper (stock: shootingMidRange, oiq -0.5, fg 1, stre 0.2). Mid-range shooting (fg) leads, so a
 	// better mid-range shooter takes more of them (with the old 0.4 fg / -0.5 oiq, and the better shooters also taking more threes, the
 	// best mid-range shooters took the smallest share of their shots from mid-range); offensive IQ still steers players away from it a
-	// little. The constant keeps the league's mid-range rate the same
+	// little. The constant keeps the league's mid-range rate the same. (Ratings audit 2 R3: fg 1 -> 0.6, the constant 51 -> 50.5: at 1 a
+	// +10 fg raised how often he took them as much as their make, and the extra mid-range shots replaced better ones, so mid-range
+	// shooting was worth nothing; its make slope is up instead, SIM_FIX_MID_RANGE)
 	shootingMidRangeSelect: {
-		ratings: [51, "fg", "stre", "oiq"],
-		weights: [0.2, 1, 0.2, -0.25],
+		ratings: [50.5, "fg", "stre", "oiq"],
+		weights: [0.2, 0.6, 0.2, -0.25],
 	},
 	// How often he posts up (stock: shootingLowPost): inside scoring counts less here and more in the make below
 	shootingLowPostSelect: {
@@ -63,7 +65,9 @@ export const SIM_FIX_EXPANDED_COMPOSITE_WEIGHTS: CompositeWeights<string> = {
 
 // Make probability = intercept + slope * composite. Stock: mid-range 0.42 + 0.32 c, post 0.34 + 0.32 c. Steeper slopes so the skill
 // matters more, intercepts so the league percentages stay the same
-export const SIM_FIX_MID_RANGE = { intercept: 0.327, slope: 0.5 };
+// (Ratings audit 2 R3: slope 0.5 -> 0.6 and intercept 0.327 -> 0.272 (the same league mid-range FG%), so a good
+// mid-range shooter is efficient rather than only busier)
+export const SIM_FIX_MID_RANGE = { intercept: 0.272, slope: 0.6 };
 // Post-ups: slope 0.6 (was 0.5, ratings audit R4) so an elite post scorer is efficient enough to feed, the intercept cut to keep the
 // league's post FG%
 export const SIM_FIX_LOW_POST = { intercept: 0.193, slope: 0.6 };

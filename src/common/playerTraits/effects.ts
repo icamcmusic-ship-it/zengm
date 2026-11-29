@@ -23,7 +23,9 @@ export const EFFECT_AMPLITUDES = {
 	// Additive to team offensive synergy (synergy.off units) per player on the court. 0.03 (was 0.06, ratings audit T1): the synergy is
 	// added to the make of every team shot, so at 0.06 a +10 in either trait was worth as much as a +10 passing or dribbling rating
 	spacing: 0.03,
-	screenSynergy: 0.03,
+	// Screen setting 0.015 (ratings audit 2 T1: at 0.03 it was still the most valuable trait, +0.20 per +10 score, as much as +10 passing;
+	// its own assisted-shot bonus below stays)
+	screenSynergy: 0.015,
 	// Additive make probability on his own shots off a screen/roll/pop
 	screenShot: 0.02,
 	// Fractional change to the weight in loose ball, deflection, off-ball steal and charge events

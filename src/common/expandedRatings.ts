@@ -312,9 +312,12 @@ export const wingspanInches = (
 export const EXPANDED_COMPOSITE_WEIGHTS: CompositeWeights<
 	RatingKey | ExpandedRatingKey
 > = {
+	// The at-rim composite (how well he finishes drives and putbacks): ratings audit 2 R1 (the first audit's rec 4, never applied until
+	// then): height 1.65 -> 1.1, finishing (dnk) 0.3 -> 0.8, so +10 dnk is about +1.2 points of FG% on a drive and +10 hgt +1.6 (were +0.4
+	// and +2.4). The selection (how often he drives) is Game Sim Fixes' shootingAtRimSelect
 	shootingAtRim: {
 		ratings: ["hgt", "wng", "stre", "dnk", "oiq"],
-		weights: [1.65, 0.4, 0.3, 0.3, 0.2],
+		weights: [1.1, 0.4, 0.3, 0.8, 0.2],
 	},
 	rebounding: {
 		ratings: ["hgt", "wng", "stre", "jmp", "reb", "oiq", "idef"],
