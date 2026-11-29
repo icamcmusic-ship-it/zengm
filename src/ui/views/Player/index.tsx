@@ -61,6 +61,7 @@ const Player2 = ({
 	bestPos,
 	customMenu,
 	events,
+	faceDisplay,
 	faceHistory,
 	feats,
 	jerseyNumberInfos,
@@ -149,6 +150,7 @@ const Player2 = ({
 			<TopStuff
 				bestPos={bestPos}
 				currentSeason={currentSeason}
+				faceDisplay={faceDisplay}
 				jerseyNumberInfos={jerseyNumberInfos}
 				player={player}
 				randomDebutsForeverPids={randomDebutsForeverPids}

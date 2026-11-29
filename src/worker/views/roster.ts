@@ -4,7 +4,9 @@ import { finances, player, season, team } from "../core/index.ts";
 import { idb } from "../db/index.ts";
 import { g, helpers } from "../util/index.ts";
 import type { Player, TeamSeasonAttr } from "../../common/types.ts";
-import { faceAtSeason } from "../util/faceAging.ts";
+import { faceAtSeason, playoffBeardState } from "../util/faceAging.ts";
+import { playoffBeard } from "../../common/faceEvents.ts";
+import { featureOption } from "../util/nativeFeatures.ts";
 import { getTeamInfoBySeason } from "../util/getTeamInfoBySeason.ts";
 import { defineView } from "../util/defineView.ts";
 import { addMood } from "./freeAgents.ts";
@@ -512,6 +514,11 @@ export default defineView({
 			const rawByPid = new Map(rawPlayers.map((p) => [p.pid, p]));
 			const stripTeam = await getTeamInfoBySeason(inputs.tid, inputs.season);
 			const current = inputs.season === g.get("season");
+			// Playoff beards (drawn only, common/faceEvents.ts) on this season's strip
+			const beardState =
+				current && featureOption<boolean>("faceAgingStyleEvents")
+					? await playoffBeardState(inputs.tid)
+					: undefined;
 			const faceStrip = {
 				colors: stripTeam?.colors,
 				jersey: stripTeam?.jersey,
@@ -527,7 +534,19 @@ export default defineView({
 							imgURL: raw.imgURL,
 							face:
 								raw.imgURL || current || !raw.faceAging
-									? raw.face
+									? beardState && raw.face?.facialHair
+										? {
+												...raw.face,
+												facialHair: {
+													...raw.face.facialHair,
+													id: playoffBeard(
+														raw.face.facialHair.id,
+														raw.pid,
+														beardState,
+													),
+												},
+											}
+										: raw.face
 									: faceAtSeason(raw, inputs.season),
 						},
 					];

@@ -1,7 +1,7 @@
 // Worker side of League Extras "Face Aging" (common/faceAging.ts): when faces are aged, and which ones.
 // Faces are aged once a season at the preseason (and caught up when a league is created or a draft class is generated),
 // seeded from pid and season. Nothing here uses Math.random or the game's random stream.
-import { DEFAULT_JERSEY, PLAYER } from "../../common/constants.ts";
+import { DEFAULT_JERSEY, PHASE, PLAYER } from "../../common/constants.ts";
 import {
 	ageFaceForSeason,
 	agedFields,
@@ -24,8 +24,12 @@ const FACIAL_SCAR_INJURIES = new Set([
 ]);
 import {
 	EYE_INJURIES,
+	expressionFor,
 	HAIR_NEIGHBOURS,
 	offCourtFace,
+	playoffBeard,
+	type Expression,
+	type PlayoffBeardState,
 	splitStyleKey,
 	styleKey,
 	textureOf,
@@ -657,4 +661,100 @@ export const primeFace = async (p: HistoryAgingPlayer) => {
 		face: p.faceAging && !p.imgURL ? faceAtSeason(p, season) : p.face,
 		...(await jerseyGetter(p)(season)),
 	};
+};
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Display-only face changes (never stored): the playoff beard and the player page's expression
+
+// His team's playoff run this season, for the playoff beard (common/faceEvents.ts playoffBeard): playing in a round (1 the
+// first), done (eliminated, or the title won) until the next preseason, or not in the playoffs
+export const playoffBeardState = async (
+	tid: number,
+): Promise<PlayoffBeardState> => {
+	const phase = g.get("phase");
+	if (tid < 0 || phase < PHASE.PLAYOFFS) {
+		return undefined;
+	}
+	const playoffSeries = await idb.cache.playoffSeries.get(g.get("season"));
+	if (!playoffSeries) {
+		return undefined;
+	}
+	const numGames = g.get("numGamesPlayoffSeries", g.get("season"));
+	let rounds = 0;
+	for (const [i, round] of playoffSeries.series.entries()) {
+		const series = round.find(
+			(row) => row.home.tid === tid || row.away?.tid === tid,
+		);
+		if (!series) {
+			break;
+		}
+		rounds = i + 1;
+		const needed = Math.ceil((numGames[i] ?? 1) / 2);
+		const mine = series.home.tid === tid ? series.home : series.away!;
+		const theirs = series.home.tid === tid ? series.away : series.home;
+		if ((theirs?.won ?? 0) >= needed) {
+			return { kind: "done" };
+		}
+		if (i === numGames.length - 1 && mine.won >= needed) {
+			return { kind: "done" };
+		}
+	}
+	if (rounds === 0) {
+		return undefined;
+	}
+	return phase === PHASE.PLAYOFFS
+		? { kind: "playing", rounds }
+		: { kind: "done" };
+};
+
+// The player page's face, as drawn today: his playoff beard, and (League Extras "New Face Styles", option Expressions) a
+// grimace while he's hurt, a smile after an award this season or a five-game winning streak
+export const playerFaceDisplay = async (p: {
+	pid: number;
+	tid: number;
+	face?: { facialHair?: { id: string } };
+	imgURL?: string;
+	injury: { gamesRemaining: number };
+	awards: { season: number }[];
+	born: { year: number };
+}): Promise<{
+	facialHair?: string;
+	expression?: Expression;
+	age: number;
+}> => {
+	const season = g.get("season");
+	const out: { facialHair?: string; expression?: Expression; age: number } = {
+		age: season - p.born.year,
+	};
+	if (p.imgURL || !p.face?.facialHair) {
+		return out;
+	}
+	if (featureOption<boolean>("faceAgingStyleEvents") && p.tid >= 0) {
+		const state = await playoffBeardState(p.tid);
+		const fh = playoffBeard(p.face.facialHair.id, p.pid, state);
+		if (fh !== p.face.facialHair.id) {
+			out.facialHair = fh;
+		}
+	}
+	if (featureOption<boolean>("faceExpressions")) {
+		let winStreak = 0;
+		if (p.tid >= 0) {
+			const ts = await idb.cache.teamSeasons.indexGet(
+				"teamSeasonsBySeasonTid",
+				[season, p.tid],
+			);
+			for (const result of [...(ts?.lastTen ?? [])].reverse()) {
+				if (result !== 1) {
+					break;
+				}
+				winStreak += 1;
+			}
+		}
+		out.expression = expressionFor({
+			injured: p.injury.gamesRemaining > 0,
+			winStreak,
+			award: p.awards.some((award) => award.season === season),
+		});
+	}
+	return out;
 };

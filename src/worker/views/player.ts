@@ -50,7 +50,7 @@ import { getExpectedReturnDayFinder } from "../core/player/injuryRecovery.ts";
 import type { RouteParams } from "../../ui/router/types.ts";
 import { ratingsKeysForView } from "../core/player/expandedRatings.ts";
 import { getRealComps } from "../core/draft/realComps.ts";
-import { playerFaceHistory } from "../util/faceAging.ts";
+import { playerFaceDisplay, playerFaceHistory } from "../util/faceAging.ts";
 import {
 	ADV_STAT_TYPES,
 	careerAdv,
@@ -887,8 +887,12 @@ export default defineView({
 				? { ...hofWatchRaw, ballotOn: hofBallotOn() }
 				: undefined;
 
+			// Display-only face changes: playoff beard, expression (never stored)
+			const faceDisplay = await playerFaceDisplay(topStuff.pRaw);
+
 			return {
 				...topStuffForUI,
+				faceDisplay,
 				rankings,
 				hofWatch,
 				advSeasons,

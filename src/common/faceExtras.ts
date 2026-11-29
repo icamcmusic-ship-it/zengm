@@ -32,7 +32,12 @@ import {
 	type Point,
 } from "./facePath.ts";
 import { hashFaceKey } from "./faceSeed.ts";
-import { hairlineApplies } from "./faceEvents.ts";
+import {
+	EXPRESSIONS,
+	expressionFor,
+	hairlineApplies,
+	type Expression,
+} from "./faceEvents.ts";
 import { SKIN_DETAIL_SVG } from "./faceSkin.ts";
 
 const table = svgs as unknown as Record<string, Record<string, string>>;
@@ -46,14 +51,7 @@ export const HAIRLINE_SHAPES: readonly HairlineShape[] = [
 	"high",
 ];
 export type GreyPattern = "temples" | "salt";
-export type Expression = "smile" | "grimace" | "focused" | "stoic" | "laugh";
-export const EXPRESSIONS: readonly Expression[] = [
-	"smile",
-	"grimace",
-	"focused",
-	"stoic",
-	"laugh",
-];
+export { EXPRESSIONS, expressionFor, type Expression };
 
 const r2 = (x: number) => Math.round(x * 100) / 100;
 const clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x));
@@ -554,18 +552,6 @@ export const applyExpression = (
 			return { ...face, mouth: mouth("closed") };
 	}
 };
-
-// Which expression a context calls for (player page): a grimace while hurt, a smile after a win streak or an award
-export const expressionFor = ({
-	injured,
-	winStreak = 0,
-	award,
-}: {
-	injured?: boolean;
-	winStreak?: number;
-	award?: boolean;
-}): Expression | undefined =>
-	injured ? "grimace" : award || winStreak >= 5 ? "smile" : undefined;
 
 // ---------------------------------------------------------------------------------------------------------------------
 

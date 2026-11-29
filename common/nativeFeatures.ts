@@ -828,6 +828,16 @@ export const NATIVE_FEATURES = [
 		default: false,
 		defaultNewLeague: true,
 		sports: BBGM,
+		options: [
+			{
+				key: "faceExpressions",
+				name: "Expressions",
+				description:
+					"The player page draws a subtle expression for the moment: a grimace while he's injured, a smile after an award this season or a five-game winning streak. Drawn only, never saved to his face.",
+				type: "bool",
+				default: false,
+			},
+		],
 	},
 	{
 		id: "faceAging",

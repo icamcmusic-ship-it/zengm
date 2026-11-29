@@ -2,6 +2,7 @@ import type { FaceConfig } from "facesjs";
 import { Face } from "facesjs/react";
 import { useMemo } from "react";
 import { prepareFaceForDisplay } from "../../common/faceRender.ts";
+import { buildIds, type Expression } from "../../common/faceExtras.ts";
 import { DEFAULT_JERSEY, DEFAULT_TEAM_COLORS } from "../../common/constants.ts";
 import { useFeatureOn } from "../util/nativeFeatures.ts";
 
@@ -11,12 +12,18 @@ const isChristmas = () => {
 };
 
 export const MyFace = ({
+	age,
 	colors = DEFAULT_TEAM_COLORS,
+	expression,
 	face,
 	jersey = DEFAULT_JERSEY,
 	lazy,
 }: {
+	// His age, when known (a beard shadow isn't drawn on young faces from before that rule)
+	age?: number;
 	colors?: [string, string, string];
+	// A display-only expression (common/faceExtras.ts)
+	expression?: Expression;
 	face: FaceConfig;
 	jersey?: string;
 	lazy?: boolean;
@@ -51,13 +58,26 @@ export const MyFace = ({
 	const faceAgingOn = useFeatureOn("faceAging");
 	const fitFacialHair = forkFacesOn || faceAgingOn;
 	const displayFace = useMemo(
-		() => prepareFaceForDisplay(face, { fitFacialHair }),
-		[face, fitFacialHair],
+		() => prepareFaceForDisplay(face, { fitFacialHair, expression, age }),
+		[face, fitFacialHair, expression, age],
 	);
+
+	// His build (neck, shoulders: face.fork.build) warps the body and the jersey alike, so every jersey fits
+	const ids = useMemo(
+		() => buildIds(displayFace, overrides.jersey.id),
+		[displayFace, overrides.jersey.id],
+	);
+	if (ids.jersey !== overrides.jersey.id) {
+		overrides.jersey = { id: ids.jersey };
+	}
+	const drawnFace =
+		ids.body === displayFace.body.id
+			? displayFace
+			: { ...displayFace, body: { ...displayFace.body, id: ids.body } };
 
 	return (
 		<Face
-			face={displayFace}
+			face={drawnFace}
 			ignoreDisplayErrors
 			lazy={lazy}
 			overrides={overrides}

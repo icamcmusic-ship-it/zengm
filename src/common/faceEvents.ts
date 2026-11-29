@@ -899,3 +899,27 @@ export const playoffBeard = (
 				: "fork-full-beard";
 	return facialHairTier(grown) > tier ? grown : facialHair;
 };
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Expressions (display only, never stored; drawn by common/faceExtras.ts applyExpression)
+
+export type Expression = "smile" | "grimace" | "focused" | "stoic" | "laugh";
+export const EXPRESSIONS: readonly Expression[] = [
+	"smile",
+	"grimace",
+	"focused",
+	"stoic",
+	"laugh",
+];
+
+// Which expression a context calls for (player page): a grimace while hurt, a smile after a win streak or an award
+export const expressionFor = ({
+	injured,
+	winStreak = 0,
+	award,
+}: {
+	injured?: boolean;
+	winStreak?: number;
+	award?: boolean;
+}): Expression | undefined =>
+	injured ? "grimace" : award || winStreak >= 5 ? "smile" : undefined;

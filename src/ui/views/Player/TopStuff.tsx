@@ -329,9 +329,19 @@ const injuryGearFace = (
 	return face;
 };
 
+// The playoff beard (worker/util/faceAging.ts playerFaceDisplay): drawn only, never stored
+const withPlayoffBeard = (
+	face: View<"player">["player"]["face"],
+	facialHair: string | undefined,
+) =>
+	face && facialHair !== undefined
+		? { ...face, facialHair: { ...face.facialHair, id: facialHair } }
+		: face;
+
 const TopStuff = ({
 	bestPos,
 	currentSeason,
+	faceDisplay,
 	jerseyNumberInfos,
 	player,
 	randomDebutsForeverPids,
@@ -357,11 +367,12 @@ const TopStuff = ({
 	| "teamName"
 	| "teamURL"
 	| "willingToSign"
-> & {
-	currentSeason: number;
-	season?: number;
-	showRatings: boolean;
-}) => {
+> &
+	Partial<Pick<View<"player">, "faceDisplay">> & {
+		currentSeason: number;
+		season?: number;
+		showRatings: boolean;
+	}) => {
 	const { gender, godMode, phase, spectator, userTid } = useLocal([
 		"gender",
 		"godMode",
@@ -603,11 +614,16 @@ const TopStuff = ({
 							}}
 						>
 							<PlayerPicture
-								face={injuryGearFace(
-									player,
-									currentSeason,
-									faceAgingOn,
-									forkFacesOn,
+								age={faceDisplay?.age}
+								expression={faceDisplay?.expression}
+								face={withPlayoffBeard(
+									injuryGearFace(
+										player,
+										currentSeason,
+										faceAgingOn,
+										forkFacesOn,
+									),
+									faceDisplay?.facialHair,
 								)}
 								imgURL={player.imgURL}
 								colors={teamColors}
