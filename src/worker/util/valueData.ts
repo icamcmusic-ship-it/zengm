@@ -25,6 +25,7 @@ import type {
 } from "../../common/valueGrades/types.ts";
 import { getPlayerFromPick } from "./formatEventText.ts";
 import { iterateBatched } from "../db/merged/engine.ts";
+import { loadPage, savePage } from "./pagePersist.ts";
 
 // The league snapshot behind the Trade grader and Contract value pages (basketball only). Reading every player is slow in a big league, so converted players are kept between page loads and only players written to since (found through the change log, see db/changeLog.ts) are converted again. Retired players are read from IndexedDB once. Trade events of seasons that are no longer in the cache are read once too.
 
@@ -335,7 +336,56 @@ export const tradeGradesOf = (
 	});
 
 export const contractValueOf = (snap: Snapshot) =>
-	memo(snap, "contracts", () => computeContractValue(snap.L));
+	memo(snap, "contracts", () => {
+		const cv = computeContractValue(snap.L);
+		saveRates(cv);
+		return cv;
+	});
+
+// The league rate of every completed season, kept across sessions (pagePersist.ts) so the player page can show a player's
+// value index without the whole-league snapshot. Saved whenever the snapshot's contract value is computed, so an edit
+// to an old season is picked up the next time it is.
+const RATE_META = { v: 1, count: 0, sig: "" };
+const saveRates = (cv: ContractValue) => {
+	if (__NODE_ENV === "test") {
+		return;
+	}
+	const lid = g.get("lid");
+	for (const [season, rate] of cv.rate) {
+		if (season <= cv.lastDone) {
+			void savePage(lid, "cvrate", season, RATE_META, rate);
+		}
+	}
+};
+
+// A player's value index from his own record and the persisted league rates, or undefined if a rate he needs isn't kept.
+// The same numbers as the snapshot's: his rows only depend on him, and index = ws / (amount in $M * rate).
+const valueIndexFromRates = async (pid: number) => {
+	const p = await idb.merged.players.get(pid);
+	if (!p) {
+		return undefined;
+	}
+	const cv = computeContractValue({
+		season: g.get("season"),
+		phase: g.get("phase"),
+		players: [toVPlayer(p)],
+		trades: [],
+		teamSeasons: [],
+	});
+	const lid = g.get("lid");
+	const out: Record<number, number> = {};
+	for (const r of cv.rows) {
+		const rate = await loadPage<number>(lid, "cvrate", r.season, RATE_META);
+		if (typeof rate !== "number") {
+			return undefined;
+		}
+		const expected = (r.amount / 1000) * rate;
+		if (expected > 0) {
+			out[r.season] = r.ws / expected;
+		}
+	}
+	return out;
+};
 
 export const getTradeGrades = async (
 	opts: GradeOptions = DEFAULT_GRADE_OPTIONS,
@@ -374,6 +424,13 @@ export const valueSnapshotWithin = async (ms: number) => {
 
 // A player's value index by completed season
 export const playerValueIndex = async (pid: number) => {
+	// Not built yet this session (the first player page in a big league would wait for it): the persisted rates
+	if (__SPORT === "basketball" && !peekValueSnapshot()) {
+		const fast = await valueIndexFromRates(pid);
+		if (fast) {
+			return fast;
+		}
+	}
 	const snap = await valueSnapshotWithin(1000);
 	if (!snap) {
 		return undefined;
