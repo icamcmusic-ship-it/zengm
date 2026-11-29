@@ -25,6 +25,9 @@ import {
 	thirdsByTrait,
 } from "./traitsMetrics.ts";
 import getInjuryRate from "./getInjuryRate.ts";
+import { BADGE_SIM } from "./tieredBadgesSim.ts";
+
+const TRAIT_BADGE_CAP = BADGE_SIM.traitBadgeCap;
 
 /*
  * Player traits in the game sim (the playerTraits setting, docs/player-traits.md, part 2). Hard requirements checked here:
@@ -38,6 +41,7 @@ const env = (globalThis as any).process?.env ?? {};
 
 afterEach(() => {
 	vi.restoreAllMocks();
+	BADGE_SIM.traitBadgeCap = TRAIT_BADGE_CAP;
 	setSimDay(undefined);
 });
 
@@ -246,6 +250,10 @@ const makeSimInner = async () => {
 		neutralSite: false,
 	}) as any;
 	sim.traitsOn = true;
+	// (the trait hooks alone, each at its designed size: no badges, and no traits plus badges make cap, BADGE_SIM.traitBadgeCap, which
+	// a hook added on top of the others' deltas could reach; restored after each test)
+	sim.badgeSim = false;
+	BADGE_SIM.traitBadgeCap = Infinity;
 	sim.o = 0;
 	sim.d = 1;
 	sim.updateTeamCompositeRatings();

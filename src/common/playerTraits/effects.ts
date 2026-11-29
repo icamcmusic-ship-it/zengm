@@ -20,9 +20,10 @@ export const EFFECT_AMPLITUDES = {
 	// Gunner/discipline: fractional change to shot attempt weight at usage 1, additive make probability at usage 1
 	shotAttemptWeight: 0.4,
 	shotQuality: 0.06,
-	// Additive to team offensive synergy (synergy.off units) per player on the court
-	spacing: 0.06,
-	screenSynergy: 0.06,
+	// Additive to team offensive synergy (synergy.off units) per player on the court. 0.03 (was 0.06, ratings audit T1): the synergy is
+	// added to the make of every team shot, so at 0.06 a +10 in either trait was worth as much as a +10 passing or dribbling rating
+	spacing: 0.03,
+	screenSynergy: 0.03,
 	// Additive make probability on his own shots off a screen/roll/pop
 	screenShot: 0.02,
 	// Fractional change to the weight in loose ball, deflection, off-ball steal and charge events
@@ -39,13 +40,15 @@ export const EFFECT_AMPLITUDES = {
 	// Maximum team chemistry bonus (a fraction added to every team composite rating)
 	chemistryTeam: 0.015,
 	// Veteran savvy: small extra amounts added on top of the hooks above (same units)
-	veteranLateGame: 0.04,
+	// (0: late-game decisions are the late-game IQ trait's, whose rating part correlated 0.99 with savvy's; ratings audit T2)
+	veteranLateGame: 0,
 	veteranClutchShot: 0.012,
 	veteranClutchFt: 0.015,
 	veteranClutchTurnover: 0.05,
 	veteranPressureTurnover: 0.05,
 	veteranFoul: 0.06,
-	veteranChemistry: 0.35,
+	// (0.2, was 0.35: leadership is the chemistry trait; ratings audit T2)
+	veteranChemistry: 0.2,
 	// Big-game: in every playoff game (the whole game, not just clutch time), additive make probability on his shots and free throws, and
 	// fractional change to his turnover probability
 	bigGameShot: 0.025,

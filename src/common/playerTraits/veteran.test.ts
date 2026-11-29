@@ -99,8 +99,9 @@ describe("veteran savvy", () => {
 		const vet = traitEffects({ ...NEUTRAL_SCORES, veteranSavvy: 90 });
 		const green = traitEffects({ ...NEUTRAL_SCORES, veteranSavvy: 10 });
 		assert.strictEqual(neutral.foulProneness, NEUTRAL_EFFECTS.foulProneness);
-		assert.isAbove(vet.lateGameDecisionQuality(sit), 0);
-		assert.isBelow(green.lateGameDecisionQuality(sit), 0);
+		// (late-game decisions are the late-game IQ trait's alone since the ratings audit, T2)
+		assert.strictEqual(vet.lateGameDecisionQuality(sit), 0);
+		assert.strictEqual(green.lateGameDecisionQuality(sit), 0);
 		assert.isBelow(vet.clutchTurnoverMult(sit), 1);
 		assert.isBelow(vet.pressureTurnoverMult(1), 1);
 		assert.isAbove(vet.clutchShotModifier(sit), 0);
