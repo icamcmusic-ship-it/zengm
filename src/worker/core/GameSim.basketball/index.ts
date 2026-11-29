@@ -33,6 +33,9 @@ import {
 	SIM_FIX_ADJUST,
 	SIM_FIX_FATIGUE,
 	SIM_FIX_GARBAGE,
+	SIM_FIX_FOULS,
+	SIM_FIX_SCORE,
+	SIM_FIX_AND_ONE,
 } from "./simSettings.ts";
 import {
 	CLOSER_FACTOR,
@@ -178,7 +181,7 @@ import {
 	TOV_SCALE,
 } from "./possessionModel.ts";
 import { TURNOVERS } from "./realisticTurnovers.ts";
-import { CLUTCH, STAR } from "./starClutch.ts";
+import { CLUTCH, STAR, starGapMult } from "./starClutch.ts";
 import { PLAY_TYPES } from "./realisticPlayTypes.ts";
 import {
 	type EmphasisSim,
@@ -840,6 +843,8 @@ class GameSim extends GameSimBase {
 	attentionShares: number[] = [];
 	attentionShooter: PlayerGameSim | undefined;
 	attentionShooterShare = 0;
+	// Star & Clutch Calibration: the shooter's attention multiplier from his ovr over the defense's (starGapMult)
+	attentionGapMult = 1;
 	// Matchup Defense, help on elite finishers: what the help takes from a team's best finishers goes to all its two-point shots
 	helpGive: [number, number] = [0, 0];
 	// Game Sim Fixes: each team's predicted margin minus its opponent's (SIM_FIX_STRENGTH_GAP)
@@ -852,6 +857,8 @@ class GameSim extends GameSimBase {
 	teamVersatility: [number, number] = [0, 0];
 	// The matchup of the last shot (for the calibration script)
 	lastMatchup = { delta: 0, post: 0, drive: 0, fitRel: 0 };
+	// The shooter's defender on the last shot (Matchup Defense), for who is charged with a shooting foul (SIM_FIX_FOULS)
+	lastShotDefender: PlayerGameSim | undefined;
 	// End-of-Game Intelligence (League extras, see endgame.ts): run-stopping timeouts (each team's extra timeouts and the opponent's
 	// unanswered points), offense/defense substitutions in the last minute, who gets fouled on purpose, fouling when up 3, last shots and
 	// 2-for-1s in the stock possession model. Off: nothing here is used and no extra random numbers are drawn
@@ -2693,7 +2700,23 @@ class GameSim extends GameSimBase {
 		return x > 0 ? x : 0;
 	}
 
-	// In the second half, the stars' minutes plan by the score: more in a close game, fewer in a lopsided one
+	// The mean (true) ovr of a team's five on the court
+	meanOvrOnCourt(t: TeamNum) {
+		let s = 0;
+		for (let i = 0; i < this.numPlayersOnCourt; i++) {
+			s += this.playersOnCourt[t][i]!.ovr ?? 50;
+		}
+		return s / this.numPlayersOnCourt;
+	}
+
+	// Whether his team leads (Game Sim Fixes, the minutes-by-score rule)
+	leadingTeamOf(p: PlayerGameSim) {
+		const t = this.team[0].player.includes(p) ? 0 : 1;
+		return this.team[t].stat.pts > this.team[1 - t]!.stat.pts;
+	}
+
+	// In the second half, the stars' minutes plan by the score: more in a close game, fewer in a lopsided one (only the leader's: sim
+	// audit rec 2)
 	scoreMinutesScale(p: PlayerGameSim, elapsed: number) {
 		const F = SIM_FIX_FATIGUE;
 		if (elapsed < (this.numPeriods * this.rotationQuarterSeconds) / 2) {
@@ -2708,7 +2731,8 @@ class GameSim extends GameSimBase {
 		if (margin <= F.closeMargin) {
 			return 1 + w * F.close;
 		}
-		if (margin > F.blowoutFrom) {
+		// (sim audit rec 2: only the leading team rests its stars; the trailing team keeps them on plan until garbage time)
+		if (margin > F.blowoutFrom && this.leadingTeamOf(p)) {
 			return (
 				1 -
 				w * F.blowout * Math.min(1, (margin - F.blowoutFrom) / F.blowoutSpan)
@@ -3775,12 +3799,20 @@ class GameSim extends GameSimBase {
 			this.attentionShooterShare =
 				this.attentionShares[this.playersOnCourt[this.o].indexOf(p)] ?? 0;
 			if (this.starClutchCal) {
-				// Star & Clutch Calibration: the five's expected attention loss per shot, given back to all of its shots
+				// Star & Clutch Calibration: the five's expected attention loss per shot, given back to all of its shots. The attention grows
+				// with how much better than the defense he is (sim audit rec 5: starGapMult)
+				const defOvr = this.meanOvrOnCourt(this.d);
 				let load = 0;
+				this.attentionGapMult = 1;
 				for (let i = 0; i < this.numPlayersOnCourt; i++) {
 					const share = this.attentionShares[i] ?? 0;
 					if (share > STAR.ref) {
-						load += share * (share - STAR.ref);
+						const q = this.playersOnCourt[this.o][i]!;
+						const gm = starGapMult(q.ovr ?? 50, defOvr);
+						if (q === p) {
+							this.attentionGapMult = gm;
+						}
+						load += share * (share - STAR.ref) * gm;
 					}
 				}
 				this.starGive = STAR.give * STAR.make * load;
@@ -4238,6 +4270,70 @@ class GameSim extends GameSimBase {
 			0,
 			1,
 		);
+	}
+
+	// Realistic Play Types (sim audit rec 4): the make by play context, on top of make2. A finish off a pass (cuts, lobs, the roll man) and
+	// a transition finish are easier shots than a self-created drive, a post-up a little better than it was
+	playTypeMake(type: ShotType, passer: PlayerGameSim | undefined) {
+		if (type === "atRim") {
+			return Math.max(
+				passer !== undefined ? PLAY_TYPES.makeRimAssisted : 0,
+				this.advTransition ? PLAY_TYPES.makeTransition : 0,
+			);
+		}
+		if (type === "lowPost") {
+			return PLAY_TYPES.makePost;
+		}
+		return 0;
+	}
+
+	// Game Sim Fixes (sim audit rec 3): a player one or two fouls from fouling out fouls less (careful)
+	foulCareful(p: PlayerGameSim) {
+		const F = this.ga.foulsNeededToFoulOut;
+		if (F <= 0) {
+			return 1;
+		}
+		const pf = p.stat.pf;
+		return pf >= F - 1
+			? SIM_FIX_FOULS.at5
+			: pf === F - 2
+				? SIM_FIX_FOULS.at4
+				: 1;
+	}
+
+	// Game Sim Fixes with Matchup Defense (sim audit rec 3): who is charged with a shooting foul. His own defender with SIM_FIX_FOULS.defender
+	// (less when that defender is in foul trouble), else undefined (the usual draw on the fouling composite). One random number, only with
+	// both settings on
+	shootingFouler(): PlayerGameSim | undefined {
+		if (!this.simFixes || !this.matchupDefense) {
+			return undefined;
+		}
+		const d = this.lastShotDefender;
+		if (!d || !this.playersOnCourt[this.d].includes(d)) {
+			return undefined;
+		}
+		return Math.random() < SIM_FIX_FOULS.defender * this.foulCareful(d)
+			? d
+			: undefined;
+	}
+
+	// Game Sim Fixes (sim audit rec 2): the score effect on the make probability of the team on offense. In the second half and overtime a
+	// team up more than SIM_FIX_SCORE.from eases up (minus), the trailing team presses (plus the same)
+	scoreMakeDelta() {
+		const S = SIM_FIX_SCORE;
+		if (
+			this.overtimes === 0 &&
+			this.team[0].stat.ptsQtrs.length <= this.numPeriods / 2
+		) {
+			return 0;
+		}
+		const lead = this.team[this.o].stat.pts - this.team[this.d].stat.pts;
+		const abs = lead < 0 ? -lead : lead;
+		if (abs <= S.from) {
+			return 0;
+		}
+		const x = S.make * Math.min(1, (abs - S.from) / S.span);
+		return lead > 0 ? -x : x;
 	}
 
 	// The offense's turnover probability, scaled: clutch (in clutch time) and handling under pressure, averaged over the players on the court
@@ -6419,12 +6515,14 @@ class GameSim extends GameSimBase {
 			: 0;
 		// Matchup Defense: his defender, and the size and speed mismatches (relieved by switching and versatility)
 		const md = this.matchupDefense;
+		this.lastShotDefender = undefined;
 		let defender: PlayerGameSim | undefined;
 		let mismatchRelief = 1;
 		let postTilt = 1;
 		let driveTilt = 1;
 		let pullUpTilt = 1;
 		if (md) {
+			this.lastShotDefender = defender;
 			defender = this.defenderOf(p);
 			if (defender) {
 				mismatchRelief = mismatchScale(
@@ -6538,6 +6636,10 @@ class GameSim extends GameSimBase {
 				(p.compositeRating.shootingPutBack ?? p.compositeRating.shootingAtRim) *
 					0.41 +
 				(this.expandedRatings ? EXPANDED_RIM_MAKE.intercept : 0.54);
+			// Realistic Play Types: a putback is a contested tip in traffic (sim audit rec 4)
+			if (this.playTypes) {
+				probMake += PLAY_TYPES.makePutBack;
+			}
 			probAndOne = 0.25;
 
 			if (lateGamePutBack) {
@@ -6804,7 +6906,7 @@ class GameSim extends GameSimBase {
 			}
 
 			if (this.playTypes) {
-				probMake += PLAY_TYPES.make2;
+				probMake += PLAY_TYPES.make2 + this.playTypeMake(type, passer);
 			}
 			// Matchup Defense with Realistic Play Types (the drive-and-kick model): the help on a team's elite finishers leaves its other
 			// shots a little more open (league totals stay the same)
@@ -6889,6 +6991,16 @@ class GameSim extends GameSimBase {
 			if (this.playTypes && type !== "threePointer") {
 				probMissAndFoul *= PLAY_TYPES.foul2;
 			}
+			// Game Sim Fixes: fewer and-ones at the rim and in the post, the free throws back as two-shot fouls on misses (sim audit rec 7)
+			if (this.simFixes) {
+				if (type === "atRim" || type === "putBack") {
+					probAndOne *= SIM_FIX_AND_ONE.rim;
+					probMissAndFoul *= SIM_FIX_AND_ONE.missFoul;
+				} else if (type === "lowPost") {
+					probAndOne *= SIM_FIX_AND_ONE.post;
+					probMissAndFoul *= SIM_FIX_AND_ONE.missFoul;
+				}
+			}
 			probAndOne *= foulFactor;
 			const teamDefense = this.expandedRatings
 				? this.shotDefenseExpanded(type)
@@ -6924,8 +7036,9 @@ class GameSim extends GameSimBase {
 			if (this.coachSys) {
 				probMake += this.coachMakeDelta();
 			}
-			// Game Sim Fixes: the team strength gap
+			// Game Sim Fixes: the team strength gap, and the score (a big lead eases up, the trailing team presses)
 			if (this.simFixes) {
+				probMake += this.scoreMakeDelta();
 				probMake -= SIM_FIX_STRENGTH_GAP.k * this.strengthGap[this.o];
 			}
 			// Offensive Emphasis: how well the team's play-type dials fit its roster
@@ -6983,6 +7096,7 @@ class GameSim extends GameSimBase {
 				) {
 					probMake -=
 						STAR.make *
+						this.attentionGapMult *
 						(this.attentionShooterShare - STAR.ref) *
 						(type === "threePointer" || type === "midRange"
 							? STAR.makeJumper
@@ -7384,6 +7498,7 @@ class GameSim extends GameSimBase {
 			this.doPf({
 				t: this.d,
 				type: threePointer ? "pfTP" : "pfFG",
+				fouler: this.shootingFouler(),
 				shooter: p,
 			});
 
@@ -7917,7 +8032,7 @@ class GameSim extends GameSimBase {
 
 		let fouler;
 		if (andOne) {
-			fouler = this.pickPlayer("fouling", this.d, 1);
+			fouler = this.shootingFouler() ?? this.pickPlayer("fouling", this.d, 1);
 		}
 
 		let fgMakeLogType: FgMakeType | undefined;
@@ -8625,6 +8740,8 @@ class GameSim extends GameSimBase {
 		if (this.badgeSim) {
 			prob *= this.badgeOffFoulMult(defender);
 		}
+		// (sim audit rec 3: a driver in foul trouble is careful too)
+		prob *= this.foulCareful(p);
 		if (Math.random() >= prob) {
 			return;
 		}
@@ -9033,6 +9150,10 @@ class GameSim extends GameSimBase {
 					compositeRating *= 0.5;
 				} else if (pf > foulLimit) {
 					compositeRating *= 0.25;
+				}
+				// Game Sim Fixes: a player one or two fouls from fouling out plays careful (sim audit rec 3)
+				if (this.simFixes && !this.pickingTechFoul) {
+					compositeRating *= this.foulCareful(p);
 				}
 			}
 

@@ -1017,3 +1017,8 @@ registerGlobal({ defaultGameAttributes });
 // recent NBA seasons; this gives about 0.37 and 150, and AI hardship signings about 10 a season. See docs/native-features.md
 // "Injury rate".
 export const NEW_LEAGUE_INJURY_RATE = 0.25 / 10 / 100;
+
+// The home court advantage of a new basketball league (the New League page's default; existing leagues keep theirs, and
+// defaultGameAttributes.homeCourtAdvantage stays the stock 1). Sim audit rec 9: at 1 home teams won 56.5-58.5% with a +3.3-4.1 margin, the
+// NBA about 54-55% and +2-2.5 in recent seasons
+export const NEW_LEAGUE_HOME_COURT = 0.7;

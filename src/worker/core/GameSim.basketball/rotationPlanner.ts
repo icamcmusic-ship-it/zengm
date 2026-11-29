@@ -7,9 +7,10 @@ import { ALL_STAR_MINUTES } from "./allStarSim.ts";
 // Minutes per regulation game (48) planned by rank in value among the healthy players, regular season. Sums to 240. Planned a little
 // above what the top of the rotation ends up playing, since blowouts and foul trouble take minutes from them (calibrated so the
 // league minutes by rank stay about the same as with the setting off, see docs/native-features.md). The top three were raised (and the
-// bench trimmed) so the league's top scorers play ~34-35 minutes per game (they played ~33, NBA ~35)
+// bench trimmed) so the league's top scorers play ~34-35 minutes per game (they played ~33, NBA ~35). Sim audit rec 10: the top three +1.5 and the 4th/5th +1
+// again (bench -6.5), since 2.7 players a season averaged 36+ minutes (NBA ~8-12) and the bench played 89 minutes a team game (NBA ~80)
 const REGULAR_SEASON_TARGETS = [
-	40, 38, 35, 31.5, 28.5, 21.5, 18.5, 14.5, 10, 2.5,
+	41.5, 39.5, 36.5, 32.5, 29.5, 20, 16.5, 12.5, 9, 2.5,
 ];
 // Playoffs: an 8-man rotation, stars play 38-42 (about 40 in close games, less in blowouts)
 const PLAYOFF_TARGETS = [43, 41, 38, 36, 34, 24, 15, 9];

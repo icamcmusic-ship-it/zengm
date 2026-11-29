@@ -30,9 +30,10 @@ export const SZ = {
 	cutAssisted: 0.22,
 	cutMover: 0.18,
 	cutSelf: 0.03,
-	dunkMake: 0.14,
+	// (sim audit rec 4/A4: 0.14 -> 0.30, so a dunk is a better shot, ~90% as in the NBA, not a relabeled layup; rimRef re-centered)
+	dunkMake: 0.3,
 	cutMake: 0.06,
-	rimRef: 0.045,
+	rimRef: 0.08,
 	// Expected FG% by sub-zone (league average on an average defense, unassisted), and its adjustments: team and on-ball defense, an
 	// assist, spacing, a rushed shot
 	xfgBase: [0.71, 0.58, 0.63, 0.66, 0.39, 0.413, 0.413, 0.368, 0.333],

@@ -5,9 +5,11 @@
 // setting off nothing here is used and the same random numbers are drawn.
 export const TURNOVERS = {
 	// The turnover chance of a possession
-	tovMult: 0.875,
+	// (sim audit rec 6: 0.875 -> 0.78, TOV% 15.2 -> the NBA's ~12.5-13 with the re-fitted presets; steals × 1.36 so they rise a little,
+	// 7.0 -> ~7.5 a game, the NBA's 7.5-8.2)
+	tovMult: 0.78,
 	// The chance that a turnover is a steal (about 1 / tovMult, so steals per game stay the same)
-	stlMult: 1.155,
+	stlMult: 1.36,
 	// Who commits it (pickTurnoverPlayer): carelessness (the turnovers composite) to this power, times ball-handling responsibility, the
 	// usage composite and (with Spacing & Shot Creation) the creation composite to these powers
 	carelessPower: 1,

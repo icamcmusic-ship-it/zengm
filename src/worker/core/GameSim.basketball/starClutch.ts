@@ -20,6 +20,16 @@ export const STAR = {
 	threeCal: -0.0555,
 	midCal: -0.045,
 	give: 1,
+	// Sim audit rec 5 (superstar ceiling): the attention penalty × 1 + gapK × (his ovr - the defense's mean ovr on the court - gapRef),
+	// at least 1, so a player far better than the five guarding him draws more of the defense (gapK 0.1: double the attention at gapRef +
+	// 10 ovr). The five's give-back counts it, so team scoring stays put
+	gapK: 0.1,
+	gapRef: 5,
+};
+
+export const starGapMult = (ovr: number, defOvr: number) => {
+	const x = ovr - defOvr - STAR.gapRef;
+	return x > 0 ? 1 + STAR.gapK * x : 1;
 };
 
 // Clutch time (the last 5 minutes of the final period or overtime, within 5). The test leagues had clutch FG% above the full game's

@@ -10,10 +10,12 @@ import { newLeagueGodModeLimits } from "../util/newLeagueGodModeLimits.ts";
 import { getNewLeagueLid } from "../util/getNewLeagueLid.ts";
 import {
 	defaultGameAttributes,
+	NEW_LEAGUE_HOME_COURT,
 	NEW_LEAGUE_INJURY_RATE,
 } from "../../common/defaultGameAttributes.ts";
 import { DEFAULT_REAL_DRAFT_RATINGS } from "../../common/constants.ts";
 import { nativeFeatureNewLeagueDefaults } from "../../common/nativeFeatures.ts";
+import gameSimPresets from "../../common/gameSimPresets.ts";
 import type { RouteParams } from "../../ui/router/types.ts";
 import { getMetaAttribute } from "../db/metaAttributes.ts";
 
@@ -555,6 +557,18 @@ export const getDefaultSettings = () => {
 			unwrapGameAttribute(defaultGameAttributes, "realDraftRatings") ??
 			DEFAULT_REAL_DRAFT_RATINGS,
 	};
+
+	// Basketball (sim audit rec 1 and 9): a new league plays like the latest NBA season, on the latest season's Game Simulation preset
+	// (common/gameSimPresets.ts, fit on the whole current sim with its new-league defaults), and with a home court edge of
+	// NEW_LEAGUE_HOME_COURT. Existing leagues keep what they have stored, and the stock defaults (defaultGameAttributes) stay 1
+	if (__SPORT === "basketball" && gameSimPresets) {
+		const latest = Math.max(...Object.keys(gameSimPresets).map(Number));
+		Object.assign(
+			defaultSettings,
+			gameSimPresets[latest as keyof typeof gameSimPresets],
+		);
+		defaultSettings.homeCourtAdvantage = NEW_LEAGUE_HOME_COURT;
+	}
 
 	return defaultSettings;
 };

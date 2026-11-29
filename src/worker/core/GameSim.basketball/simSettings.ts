@@ -132,7 +132,8 @@ export const SIM_FIX_PERF_FACTOR = 0.1;
 // win% SD ~.15 over a league's first five seasons (src/test/parity). Who scores within a team is unchanged (a star's shot share and
 // his edge over his teammates), and the league averages too (the two teams' deltas cancel). Mutable only so the parity scripts can
 // sweep it
-export const SIM_FIX_STRENGTH_GAP = { k: 0.0023 };
+// (sim audit rec 2: 0.0023 -> 0.0035, with the score effects and the trailing stars kept in, win% SD rose to ~.18)
+export const SIM_FIX_STRENGTH_GAP = { k: 0.0035 };
 
 // Injury rate multiplier from strength and endurance: exp(-K (avg(stre, endu) - center) / 10), centered on the minutes-weighted
 // league average so the league injury rate stays the same
@@ -376,3 +377,21 @@ export const SIM_FIX_GARBAGE = {
 	bench: 1.6,
 	effort: 0.97,
 };
+
+// Fouls (sim audit rec 3: foul-outs were about three times the NBA's, ~290 a season vs ~100, because every foul went to a draw on the
+// fouling composite of the five, whoever the play was on):
+// - defender: the chance that a shooting foul (a missed shot fouled, an and-one) is his own defender's (Matchup Defense's assignment),
+//   else the usual draw. Times careful below when the defender is in foul trouble
+// - at4/at5: a player with foulsNeededToFoulOut - 2 (4 of 6) or - 1 (5) fouls plays careful: × these on any foul he could be charged with
+//   (on top of the period's foul-trouble factor)
+export const SIM_FIX_FOULS = { defender: 0.6, at4: 0.4, at5: 0.2 };
+
+// Score effects (sim audit rec 2): a team leading by more than from points eases up and the trailing team presses: the leader's make
+// probability - make × min(1, (lead - from) / span), the trailer's + the same (in the second half and overtime). And the minutes-by-score
+// rule (SIM_FIX_FATIGUE.blowout) only rests the leading team's stars: the trailing team keeps its stars on plan until garbage time
+export const SIM_FIX_SCORE = { from: 3, span: 10, make: 0.06 };
+
+// And-ones (sim audit rec 7: ~3.4 a team game vs the NBA's ~1.5-2): with Game Sim Fixes the and-one chance of a made drive or putback
+// is × rim, of a post-up × post, and the free throws come back as two-shot fouls on misses (probMissAndFoul × missFoul at the rim and in
+// the post), so free throws per shot stay about the same
+export const SIM_FIX_AND_ONE = { rim: 0.38, post: 0.4, missFoul: 1.2 };
