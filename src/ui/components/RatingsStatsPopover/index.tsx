@@ -64,6 +64,7 @@ export const RatingsStatsPopover = ({
 	const [loadingData, setLoadingData] = useState<boolean>(false);
 	const [player, setPlayer] = useState<{
 		abbrev?: string;
+		archetype?: string;
 		tid?: number;
 		age?: number;
 		jerseyNumber?: string;
@@ -133,6 +134,7 @@ export const RatingsStatsPopover = ({
 		});
 		setPlayer({
 			abbrev: p.abbrev,
+			archetype: p.archetype,
 			tid: p.tid,
 			age: p.age,
 			jerseyNumber: p.jerseyNumber,
@@ -153,8 +155,18 @@ export const RatingsStatsPopover = ({
 		}
 	}, [loadData, loadingData]);
 
-	const { abbrev, tid, age, jerseyNumber, name, ratings, stats, type, note } =
-		player;
+	const {
+		abbrev,
+		archetype,
+		tid,
+		age,
+		jerseyNumber,
+		name,
+		ratings,
+		stats,
+		type,
+		note,
+	} = player;
 
 	// JTODO: this probably makes a bit more sense as a component instead of a pure jsx function?
 	let nameBlock = null;
@@ -211,6 +223,11 @@ export const RatingsStatsPopover = ({
 	const modalHeader = nameBlock;
 	const modalBody = (
 		<>
+			{archetype ? (
+				<div className="mb-2">
+					<span className="fw-bold">Archetype:</span> {archetype}
+				</div>
+			) : null}
 			<RatingsStats ratings={ratings} stats={stats} type={type} />
 			{note ? <PlayerNote className="mt-2" note={note} /> : null}
 		</>

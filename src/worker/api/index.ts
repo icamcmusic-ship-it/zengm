@@ -32,6 +32,7 @@ import recordsBook from "./recordsBook.ts";
 import archetypes from "./archetypes.ts";
 import scoutingReports from "./scouting.ts";
 import {
+	archetypeLabelAt,
 	getLeagueNorms,
 	storeArchetype,
 	warmProspectArchetypes,
@@ -3778,6 +3779,7 @@ const ratingsStatsPopoverInfo = async ({
 }) => {
 	const blankObj = {
 		abbrev: undefined,
+		archetype: undefined,
 		age: undefined,
 		jerseyNumber: undefined,
 		name: undefined,
@@ -3986,9 +3988,30 @@ const ratingsStatsPopoverInfo = async ({
 			delete (ratingsBase as Record<string, unknown>)[key];
 		}
 	}
+	// The player's archetype, as on his player page (basketball, Archetypes on)
+	let archetype: string | undefined;
+	if (
+		__SPORT === "basketball" &&
+		!local.exhibitionGamePlayers &&
+		!eightyTwoZeroDraftPlayer
+	) {
+		try {
+			const norms = await getLeagueNorms();
+			archetype = norms
+				? archetypeLabelAt(
+						p as Player,
+						draftProspect ? p.draft.year : (actualSeason ?? currentSeason),
+						norms,
+					)
+				: undefined;
+		} catch (error) {
+			console.error(error);
+		}
+	}
 	return {
 		...rest,
 		abbrev,
+		archetype,
 		tid,
 		ratings: { ...ratingsBase, hasSub },
 		stats: statsOutput,
