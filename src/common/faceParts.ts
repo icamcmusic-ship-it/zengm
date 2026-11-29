@@ -13,7 +13,7 @@ import { svgs, svgsIndex } from "facesjs";
 import { NATIVE_FACE_PARTS } from "./faceParts.native.ts";
 import { STAFF_SUIT_PARTS } from "./faceParts.suits.ts";
 import { STYLE_PARTS } from "./faceParts.styles.ts";
-import { HAIR_PARTS } from "./faceParts.hair.ts";
+import { HAIR_PARTS, SILHOUETTE } from "./faceParts.hair.ts";
 import { MORE_PARTS } from "./faceParts.more.ts";
 import { BATCH_C_PARTS } from "./faceParts.batchc.ts";
 import { BATCH_D_PARTS } from "./faceParts.batchd.ts";
@@ -101,7 +101,9 @@ export const FORK_FACE_PARTS: readonly FacePart[] = [
 	{
 		feature: "hair",
 		id: "fork-mohawk",
-		svg: '<path fill="$[hairColor]" stroke="#000" stroke-width="4" d="M172 205c-4-40-6-80 4-108 6-18 14-26 24-30 10 4 18 12 24 30 10 28 8 68 4 108-10-4-18-5-28-5s-18 1-28 5z"/>',
+		// Shaved sides (a faint even shadow of the hair colour over short hair's outline) under the crest: the crest alone over a
+		// bare scalp read as a fin on a bald head
+		svg: `<clipPath id="fk-mohawk"><path d="${SILHOUETTE}"/></clipPath><g clip-path="url(#fk-mohawk)" fill="$[hairColor]"><path fill-opacity=".24" d="M40 88h320v220H40Z"/></g><path fill="$[hairColor]" stroke="#000" stroke-width="4" d="M168 205c-4-40-6-80 4-108 6-18 16-26 28-30 12 4 22 12 28 30 10 28 8 68 4 108-10-4-20-5-32-5s-22 1-32 5z"/><path fill="none" stroke="#000" stroke-linecap="round" stroke-width="1.5" stroke-opacity=".4" d="M190 190c-2-36 0-70 8-100m14 100c2-36 0-66-6-92"/>`,
 	},
 	// "fork-buzz" was here: retired, see faceRetired.ts
 	...NATIVE_FACE_PARTS,

@@ -28,8 +28,12 @@ type HairStyle = {
 	hairBg?: string;
 };
 
-// Era curves (docs/face-ideas.md "Era appropriateness"): seasons a style peaked in. Within one it is twice as likely, and
-// it fades to 0.4x over 25 seasons away from it, so every style stays possible in every era. A style not listed has no era.
+// Era curves (docs/face-ideas.md "Era appropriateness"): seasons a style peaked in. Within one it is ERA_PEAK times as likely,
+// and it fades to ERA_FLOOR over ERA_FADE_SEASONS seasons away from it, so every style stays possible in every era. A style not
+// listed has no era.
+export const ERA_PEAK = 2.5;
+export const ERA_FLOOR = 0.3;
+export const ERA_FADE_SEASONS = 15;
 export const HAIR_ERAS: Record<string, readonly (readonly [number, number])[]> =
 	{
 		afro: [[1966, 1980]],
@@ -73,6 +77,22 @@ export const HAIR_ERAS: Record<string, readonly (readonly [number, number])[]> =
 		"fork-starter-locs": [[2010, 2035]],
 		"fork-locs-bun": [[2012, 2035]],
 		"fork-waves-part": [[2000, 2035]],
+		// Fades and line-ups: the modern barbershop (rarer before the late 80s, when afros and longer cuts were the norm)
+		"fork-low-fade": [[1988, 2035]],
+		"fork-high-fade": [[1988, 2035]],
+		"fork-burst-fade": [[2005, 2035]],
+		"fork-skin-fade-part": [[2008, 2035]],
+		"fork-line-up": [[1988, 2035]],
+		"fork-waves-fade": [[1995, 2035]],
+		"fork-twists-fade": [[2012, 2035]],
+		"fork-afro-taper": [[2014, 2035]],
+		"crop-fade": [[2008, 2035]],
+		"crop-fade2": [[2008, 2035]],
+		"fauxhawk-fade": [[2008, 2020]],
+		"tall-fade": [[1986, 1996]],
+		curlyFade1: [[1995, 2035]],
+		curlyFade2: [[1995, 2035]],
+		blowoutFade: [[2010, 2035]],
 	};
 
 export const eraWeight = (id: string, season: number | undefined) => {
@@ -80,10 +100,13 @@ export const eraWeight = (id: string, season: number | undefined) => {
 	if (season === undefined || !eras) {
 		return 1;
 	}
-	let best = 0.4;
+	let best = ERA_FLOOR;
 	for (const [from, to] of eras) {
 		const away = season < from ? from - season : season > to ? season - to : 0;
-		best = Math.max(best, away === 0 ? 2 : Math.max(0.4, 1 - away / 25));
+		best = Math.max(
+			best,
+			away === 0 ? ERA_PEAK : Math.max(ERA_FLOOR, 1 - away / ERA_FADE_SEASONS),
+		);
 	}
 	return best;
 };

@@ -22,16 +22,18 @@ const coils = () => {
 	for (const [i, row] of rows.entries()) {
 		const offset = i % 2 === 0 ? 0 : 9;
 		for (let x = row.from + offset; x <= row.to; x += 18) {
-			rings.push(`<circle cx="${x}" cy="${row.y}" r="6.5"/>`);
+			// A half-open coil, turned every other way (closed rings in rows read as polka dots)
+			const turn = (x / 18 + i) % 2 < 1 ? 1 : -1;
+			rings.push(`M${x - 6} ${row.y}a6 6 0 0 ${turn > 0 ? 1 : 0} 12 0`);
 		}
 	}
-	return `<g fill="none" stroke="#000" stroke-opacity=".4" stroke-width="2">${rings.join("")}</g>`;
+	return `<path fill="none" stroke="#000" stroke-opacity=".38" stroke-width="2" stroke-linecap="round" d="${rings.join("")}"/>`;
 };
 
 // A row of curls along a path of points, as small loops
 const curls = (points: readonly (readonly [number, number])[]) =>
 	`<path ${LINE} stroke-width="2" stroke-opacity=".5" d="${points
-		.map(([x, y]) => `M${x - 6} ${y}a6 6 0 1 1 6 6`)
+		.map(([x, y]) => `M${x - 6} ${y}a6 6 0 0 1 10 -2`)
 		.join("")}"/>`;
 
 // The facesjs body outline (shoulders show beside the jersey: x 10..90 and 310..390, y 520..600)
@@ -55,7 +57,7 @@ export const BATCH_C_PARTS: readonly StylePart[] = [
 	{
 		feature: "hair",
 		id: "fork-caesar",
-		svg: `<path fill="$[hairColor]" fill-opacity=".8" stroke="#000" stroke-opacity=".6" stroke-width="2.5" d="M66 300H58C56 170 100 104 200 104S344 170 342 300H334C332 270 326 250 316 236C312 222 310 212 306 206C270 203 236 203 200 203S130 203 94 206C90 212 88 222 84 236C74 250 68 270 66 300Z"/><path ${LINE} stroke-width="1.5" stroke-opacity=".35" d="M110 204l2-8m22 8l1-8m22 8v-8m22 8v-8m22 8v-8m22 8v-8m22 8l-1-8m22 8l-2-8"/>`,
+		svg: `<path fill="$[hairColor]" fill-opacity=".92" stroke="#000" stroke-opacity=".8" stroke-width="2.5" d="M66 300H58C56 170 100 104 200 104S344 170 342 300H334C332 270 326 250 316 236C312 222 310 212 306 206C270 203 236 203 200 203S130 203 94 206C90 212 88 222 84 236C74 250 68 270 66 300Z"/><path ${LINE} stroke-width="1.5" stroke-opacity=".35" d="M110 204l2-8m22 8l1-8m22 8v-8m22 8v-8m22 8v-8m22 8v-8m22 8l-1-8m22 8l-2-8"/>`,
 	},
 	{
 		feature: "hair",

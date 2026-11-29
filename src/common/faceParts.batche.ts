@@ -57,7 +57,11 @@ const DOME_EDGE =
 // Curls: small loops at points
 const curls = (points: readonly P[], size = 6) =>
 	`<path ${SHADE} stroke-width="2" stroke-opacity=".5" d="${points
-		.map(([x, y]) => `M${x - size} ${y}a${size} ${size} 0 1 1 ${size} ${size}`)
+		// An open hook (a three-quarter loop read as a dot at roster size)
+		.map(
+			([x, y]) =>
+				`M${x - size} ${y}a${size} ${size} 0 0 1 ${r1(size * 1.6)} ${r1(-size * 0.3)}`,
+		)
 		.join("")}"/>`;
 
 // A closed outline through points, each step a small round lobe bulging to the left of the direction of travel (outward
@@ -160,11 +164,13 @@ const locsHighPonytail = () => {
 	const locs = ends
 		.map(([x, y]) => {
 			const dx = x - 200;
-			const c: P = [200 + dx * 0.55, 10 + Math.abs(dx) * 0.06];
-			return plait(`M200 70Q${pt(c)} ${x} ${y}`, 12, 2, 6);
+			// Falling from the tie over the dome (control point low enough that no gap opens between the locs at the top)
+			const c: P = [200 + dx * 0.6, 40 + Math.abs(dx) * 0.12];
+			return plait(`M200 74Q${pt(c)} ${x} ${y}`, 12, 2, 6);
 		})
 		.join("");
-	return `<path ${HAIR} d="${SILHOUETTE}"/><path ${SHADE} stroke-width="2" stroke-opacity=".45" d="M90 214C110 160 150 110 192 84M132 204C150 156 170 116 196 88M200 200V92M268 204C250 156 230 116 204 88M310 214C290 160 250 110 208 84M62 280C70 200 120 120 188 82M338 280C330 200 280 120 212 82"/>${locs}<path fill="#1b1b1b" stroke="#000" stroke-width="2" d="M184 68h32v14h-32Z"/>`;
+	// The gathered locs at the tie, and the tie in a darker shade of the hair (a flat black box read as a hat badge)
+	return `<path ${HAIR} d="${SILHOUETTE}"/><path ${SHADE} stroke-width="2" stroke-opacity=".45" d="M90 214C110 160 150 110 192 84M132 204C150 156 170 116 196 88M200 200V92M268 204C250 156 230 116 204 88M310 214C290 160 250 110 208 84M62 280C70 200 120 120 188 82M338 280C330 200 280 120 212 82"/>${locs}<path ${HAIR3} d="M170 96C168 70 186 58 200 58S232 70 230 96C216 88 184 88 170 96Z"/><path fill="$[hairColor]" stroke="#000" stroke-width="2" d="M186 62h28v14h-28Z"/><path fill="#000" fill-opacity=".35" d="M186 62h28v14h-28Z"/>`;
 };
 
 // Points on a rounded-square arc (a superellipse: n 2 is an ellipse, higher is squarer), angles as arcPoints

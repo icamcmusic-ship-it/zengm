@@ -113,7 +113,7 @@ export const BATCH_D_PARTS: readonly StylePart[] = [
 		feature: "hair",
 		id: "fork-frohawk",
 		rarity: "rare",
-		svg: `${fadeSides("frohawk", 210, 0.45)}${lobedCap({ topY: 44, sideY: 210, fringeY: 214, width: 64, topLobes: 10, fringeLobes: 4, lobe: 8 })}`,
+		svg: `${fadeSides("frohawk", 210, 0.6)}${lobedCap({ topY: 44, sideY: 210, fringeY: 214, width: 64, topLobes: 10, fringeLobes: 4, lobe: 8 })}`,
 	},
 	{
 		feature: "hair",

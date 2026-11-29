@@ -10,7 +10,8 @@ import type { StylePart } from "./faceParts.styles.ts";
 export const SILHOUETTE =
 	"M58 306H48c0-150 52-212 152-212s152 62 152 212h-10c-2-14-10-28-18-34-6-14-6-48-14-64-34-8-72-10-110-10s-76 2-110 10c-8 16-8 50-14 64-8 6-16 20-18 34Z";
 
-export const BANDS = [0.6, 0.42, 0.27, 0.15, 0.07];
+// Eight steps (five read as stripes on light skin, see docs/native-features.md "Hair style review")
+export const BANDS = [0.6, 0.48, 0.38, 0.29, 0.21, 0.14, 0.08, 0.04];
 
 // Faded sides from y = from down to the sideburns
 const fade = (id: string, from: number, strength = 1) => {
@@ -111,7 +112,9 @@ export const lobedCap = ({
 					.slice(0, -1)
 					.map(([x, y], i) => {
 						const [x2, y2] = fringe[i + 1]!;
-						return `<ellipse cx="${r1((x + x2) / 2)}" cy="${r1((y + y2) / 2 + lobe * 0.1)}" rx="${r1(lobe * 1.3)}" ry="${r1(lobe * 1.1)}" fill="${tips}" stroke="#000" stroke-width="1"/>`;
+						// Soft dyed ends, every other one a little shorter (outlined tips in a row read as a bead headband)
+						const k = i % 2 === 0 ? 1 : 0.75;
+						return `<ellipse cx="${r1((x + x2) / 2)}" cy="${r1((y + y2) / 2 - lobe * 0.2)}" rx="${r1(lobe * 1.05 * k)}" ry="${r1(lobe * 0.9 * k)}" fill="${tips}" fill-opacity=".85"/>`;
 					})
 					.join("");
 	return `<path ${HAIR} d="${d}"/>${tipDots}<path ${SHADE} stroke-width="2" stroke-opacity=".5" d="${lines}"/><path ${SHADE} stroke-width="1.5" stroke-opacity=".4" d="${marks}"/>`;
@@ -129,6 +132,24 @@ export const range = (a: number, b: number, step: number) => {
 		out.push(x);
 	}
 	return out;
+};
+
+// Starter locs: rows of short upright locs over the top, outlined so each reads as its own
+const starterLocs = () => {
+	const rows = [
+		{ y: 196, from: 94, to: 306, h: 30 },
+		{ y: 166, from: 106, to: 294, h: 30 },
+		{ y: 136, from: 128, to: 272, h: 28 },
+		{ y: 108, from: 156, to: 244, h: 24 },
+	];
+	const out: string[] = [];
+	for (const [i, row] of rows.entries()) {
+		const offset = i % 2 === 0 ? 0 : 9;
+		for (let x = row.from + offset; x <= row.to; x += 18) {
+			out.push(pill(x - 7, row.y - row.h, 14, row.h));
+		}
+	}
+	return `<path ${HAIR3} stroke-width="2" d="${out.join("")}"/>`;
 };
 
 // Hanging locs / braids behind the head (hairBg), left and right of the neck
@@ -211,7 +232,7 @@ export const HAIR_PARTS: readonly StylePart[] = [
 	{
 		feature: "hair",
 		id: "fork-high-tight",
-		svg: `${fade("high-tight", 170, 0.4)}<path fill="$[hairColor]" fill-opacity=".8" stroke="#000" stroke-width="2" d="M108 184c4-54 42-86 92-86s88 32 92 86c-26-6-58-8-92-8s-66 2-92 8Z"/>`,
+		svg: `${fade("high-tight", 170, 0.4)}<path fill="$[hairColor]" stroke="#000" stroke-width="3" d="M108 184c4-54 42-86 92-86s88 32 92 86c-26-6-58-8-92-8s-66 2-92 8Z"/>`,
 	},
 	{
 		feature: "hair",
@@ -292,7 +313,9 @@ export const HAIR_PARTS: readonly StylePart[] = [
 	{
 		feature: "hair",
 		id: "fork-starter-locs",
-		svg: `${fade("starter-locs", 210, 0.75)}${lobedCap({ topY: 82, sideY: 214, fringeY: 200, width: 132, topLobes: 14, fringeLobes: 12, lobe: 8 })}`,
+		// Short upright locs (rows of small rounded cylinders) over a fade: drawn as the twists-fade cap before, the two were
+		// the same picture
+		svg: `${fade("starter-locs", 210, 0.75)}<path ${HAIR} d="M76 214C70 140 120 92 200 92S330 140 324 214C290 200 250 196 200 196S110 200 76 214Z"/>${starterLocs()}`,
 	},
 	{
 		feature: "hair",
@@ -302,7 +325,12 @@ export const HAIR_PARTS: readonly StylePart[] = [
 	{
 		feature: "hair",
 		id: "fork-locs-top",
-		svg: `${lobedCap({ topY: 86, sideY: 320, fringeY: 196, width: 160, topLobes: 16, fringeLobes: 13, lobe: 10 })}`,
+		// Freeform locs from the crown, a few falling in front past the temples (without them it was the medium twists' cap)
+		svg: `${lobedCap({ topY: 86, sideY: 320, fringeY: 196, width: 160, topLobes: 16, fringeLobes: 13, lobe: 10 })}<path ${HAIR3} d="${[
+			56, 72, 328, 344,
+		]
+			.map((x) => pill(x - 7, 236, 14, 112))
+			.join("")}"/>`,
 	},
 	{
 		feature: "hairBg",
