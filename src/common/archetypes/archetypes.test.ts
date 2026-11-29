@@ -1222,7 +1222,7 @@ const PINNED: [string, number, string][] = [
 	["doncilu01", 2025, "diming-3-level-scorer"], // Luka Dončić (arch13: his three fixed, 53 -> 71)
 	["bridgmi01", 2025, "crafty-mid-post-scorer"], // Mikal Bridges
 	["adamsst01", 2025, "physical-board-enforcer"], // Steven Adams
-	["allento01", 2018, "ball-hawking-mid-paint-scorer"], // Tony Allen
+	["allento01", 2018, "2-way-post-bully"], // Tony Allen (ratings audit R7: the mid dimension reads the mid-range make, not fg - oiq; his 2K archetype is 2-Way Bulldozer; was ball-hawking-mid-paint-scorer)
 	["drumman01", 2025, "paint-scoring-crasher"], // Andre Drummond
 	["irvinky01", 2027, "iso-savant"], // Kyrie Irving (arch2kfix: his 2K archetype exactly, given back by the answer-key guard)
 ];
