@@ -1,82 +1,83 @@
 {
 	"mode": "off",
 	"sim": "new-league defaults",
+	"full": true,
 	"games": 16000,
 	"ratings": [
 		{
 			"key": "hgt",
-			"margin": 1.2691,
-			"marginSE": 0.0424
+			"margin": 0.9156,
+			"marginSE": 0.0356
 		},
 		{
 			"key": "stre",
-			"margin": 0.2943,
-			"marginSE": 0.0426
+			"margin": 0.2482,
+			"marginSE": 0.0356
 		},
 		{
 			"key": "spd",
-			"margin": 0.6725,
-			"marginSE": 0.0428
+			"margin": 0.5705,
+			"marginSE": 0.0358
 		},
 		{
 			"key": "jmp",
-			"margin": 0.3427,
-			"marginSE": 0.0426
+			"margin": 0.2933,
+			"marginSE": 0.036
 		},
 		{
 			"key": "endu",
-			"margin": 0.1941,
-			"marginSE": 0.0427
+			"margin": 0.219,
+			"marginSE": 0.0355
 		},
 		{
 			"key": "ins",
-			"margin": 0.0336,
-			"marginSE": 0.0427
+			"margin": 0.0278,
+			"marginSE": 0.0356
 		},
 		{
 			"key": "dnk",
-			"margin": 0.2169,
-			"marginSE": 0.0426
+			"margin": 0.1992,
+			"marginSE": 0.0351
 		},
 		{
 			"key": "ft",
-			"margin": 0.038,
-			"marginSE": 0.0431
+			"margin": 0.1329,
+			"marginSE": 0.0355
 		},
 		{
 			"key": "fg",
-			"margin": 0.1326,
-			"marginSE": 0.0427
+			"margin": 0.1991,
+			"marginSE": 0.0354
 		},
 		{
 			"key": "tp",
-			"margin": 0.9629,
-			"marginSE": 0.0427
+			"margin": 0.8441,
+			"marginSE": 0.0358
 		},
 		{
 			"key": "oiq",
-			"margin": 0.4267,
-			"marginSE": 0.0426
+			"margin": 0.4263,
+			"marginSE": 0.0356
 		},
 		{
 			"key": "diq",
-			"margin": 0.8028,
-			"marginSE": 0.0427
+			"margin": 0.6468,
+			"marginSE": 0.0357
 		},
 		{
 			"key": "drb",
-			"margin": 0.3538,
-			"marginSE": 0.0427
+			"margin": 0.2842,
+			"marginSE": 0.0359
 		},
 		{
 			"key": "pss",
-			"margin": 0.3047,
-			"marginSE": 0.0428
+			"margin": 0.1791,
+			"marginSE": 0.0356
 		},
 		{
 			"key": "reb",
-			"margin": 0.3018,
-			"marginSE": 0.0429
+			"margin": 0.2872,
+			"marginSE": 0.0353
 		}
 	]
 }

@@ -1,122 +1,139 @@
 {
 	"mode": "on",
 	"sim": "new-league defaults",
-	"games": 32000,
+	"full": true,
+	"tied": true,
+	"games": 24000,
 	"ratings": [
 		{
 			"key": "hgt",
-			"margin": 0.8597,
-			"marginSE": 0.0301
+			"margin": 0.705,
+			"marginSE": 0.0288
 		},
 		{
 			"key": "stre",
-			"margin": 0.3395,
-			"marginSE": 0.0299
+			"margin": 0.3329,
+			"marginSE": 0.0289
 		},
 		{
 			"key": "spd",
-			"margin": 0.7326,
-			"marginSE": 0.0301
+			"margin": 0.5914,
+			"marginSE": 0.0289
 		},
 		{
 			"key": "jmp",
-			"margin": 0.314,
-			"marginSE": 0.03
+			"margin": 0.2558,
+			"marginSE": 0.0287
 		},
 		{
 			"key": "endu",
-			"margin": 0.2105,
-			"marginSE": 0.0303
+			"margin": 0.1806,
+			"marginSE": 0.0286
 		},
 		{
 			"key": "ins",
-			"margin": 0.1393,
-			"marginSE": 0.0299
+			"margin": 0.0407,
+			"marginSE": 0.0284
 		},
 		{
 			"key": "dnk",
-			"margin": 0.1507,
-			"marginSE": 0.0299
+			"margin": 0.1642,
+			"marginSE": 0.0288
 		},
 		{
 			"key": "ft",
-			"margin": 0.0899,
-			"marginSE": 0.0301
+			"margin": 0.1248,
+			"marginSE": 0.0287
 		},
 		{
 			"key": "fg",
-			"margin": 0.0532,
-			"marginSE": 0.0301
+			"margin": 0.0226,
+			"marginSE": 0.0405
 		},
 		{
 			"key": "tp",
-			"margin": 0.8191,
-			"marginSE": 0.03
+			"margin": 0.6999,
+			"marginSE": 0.0409
 		},
 		{
 			"key": "oiq",
-			"margin": 0.4192,
-			"marginSE": 0.0298
+			"margin": 0.3839,
+			"marginSE": 0.0287
 		},
 		{
 			"key": "diq",
-			"margin": 0.1587,
-			"marginSE": 0.0299
+			"margin": 0.1494,
+			"marginSE": 0.0286
 		},
 		{
 			"key": "drb",
-			"margin": 0.3913,
-			"marginSE": 0.03
+			"margin": 0.2851,
+			"marginSE": 0.0287
 		},
 		{
 			"key": "pss",
-			"margin": 0.2426,
-			"marginSE": 0.0301
+			"margin": 0.2231,
+			"marginSE": 0.0289
 		},
 		{
 			"key": "reb",
-			"margin": 0.0648,
-			"marginSE": 0.0299
+			"margin": 0.0431,
+			"marginSE": 0.0287
 		},
 		{
 			"key": "wng",
-			"margin": 0.3967,
-			"marginSE": 0.0301
+			"margin": 0.3076,
+			"marginSE": 0.0288
 		},
 		{
 			"key": "pdef",
-			"margin": 0.2293,
-			"marginSE": 0.0298
+			"margin": 0.2187,
+			"marginSE": 0.0287
 		},
 		{
 			"key": "idef",
-			"margin": 0.3664,
-			"marginSE": 0.0299
+			"margin": 0.3204,
+			"marginSE": 0.0289
 		},
 		{
 			"key": "oreb",
-			"margin": 0.1157,
-			"marginSE": 0.0299
+			"margin": 0.0536,
+			"marginSE": 0.0289
 		},
 		{
 			"key": "dreb",
-			"margin": 0.0796,
-			"marginSE": 0.03
-		},
-		{
-			"key": "csh",
-			"margin": 0.5106,
-			"marginSE": 0.0301
-		},
-		{
-			"key": "dsh",
-			"margin": -0.1683,
-			"marginSE": 0.03
+			"margin": 0.1121,
+			"marginSE": 0.0288
 		},
 		{
 			"key": "bsc",
-			"margin": 0.1012,
-			"marginSE": 0.0299
+			"margin": 0.1239,
+			"marginSE": 0.0287
+		},
+		{
+			"key": "csh",
+			"margin": 0.322,
+			"marginSE": 0.0573
+		},
+		{
+			"key": "dsh",
+			"margin": 0,
+			"marginSE": 0.0573
+		},
+		{
+			"key": "fgTied",
+			"margin": 0.1836,
+			"marginSE": 0.0287
+		},
+		{
+			"key": "tpTied",
+			"margin": 0.8609,
+			"marginSE": 0.0292
+		},
+		{
+			"key": "lean",
+			"margin": 0.161,
+			"marginSE": 0.0286
 		}
 	]
 }

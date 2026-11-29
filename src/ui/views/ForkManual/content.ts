@@ -1010,7 +1010,7 @@ export const MANUAL_SECTIONS: ManualSection[] = [
 				title: "Load, fatigue & venue",
 				toggle: `${CORE} (option: Referee Crews, on)`,
 				body: [
-					"Tired players fade faster and get hurt more often, back-to-backs and 3-in-4s wear teams down, the visitors carry travel fatigue, and home court is split into a base part, the crowd and a small referee lean.",
+					"Tired players fade faster and get hurt more often, back-to-backs and 3-in-4s wear teams down, the visitors carry travel fatigue, and home court is split into a base part, the crowd and a small referee lean. New leagues start with a home court advantage of 0.7 (home teams win about 55%, as in recent NBA seasons) and on the latest season's Game Simulation preset, so a new league scores like the modern NBA (about 112-115 points a team game).",
 				],
 				how: [
 					"The fatigue penalty steepens as energy runs low. The crowd is bigger with a hyped team, in the playoffs and for holiday, national TV and rivalry games; the home team gets about 3% more free throws. The league home win percentage stays the same on average.",
@@ -1202,7 +1202,7 @@ export const MANUAL_SECTIONS: ManualSection[] = [
 				],
 				how: [
 					"Each skill (shooting, creation, finishing, playmaking, rebounding, perimeter and interior defense...) is read against the league and against his position group, and counts only when it is good both outright and for his position. The name is the one that covers his top strengths best.",
-					'Every word keeps its promise: "2-Way" needs his best offensive and best defensive skill in the top 20%, "Three-Level" 3PT, mid-range and finishing all in the top 22%, "Motor" or "Relentless" a motor trait of 50+, "Clutch" a clutch trait of 55+, "Switch" defensive versatility, "Lockdown" mobility, elite words like "Sniper" an elite ovr.',
+					'Every word keeps its promise: "2-Way" needs his best offensive skill and his perimeter or rim defense (perimeter D, steals or rim protection) in the top 20%, "Rim Protector" words a top-30% shot-blocking build league-wide, finishing words how well he finishes at the rim (size and finishing together), "Three-Level" 3PT, mid-range and finishing all in the top 22%, "Motor" or "Relentless" a motor trait of 50+, "Clutch" a clutch trait of 55+, "Switch" defensive versatility, "Lockdown" mobility, elite words like "Sniper" an elite ovr.',
 					"The tier after the label (Star, Starter, Rotation...) comes from his ovr as your scouts see it. Labels are saved each preseason from last season's stats and stick while they still pass every rule, so they don't flicker. Prospects' archetypes come from scouted ratings.",
 					"Roster composition: guards, wings, forwards and bigs counts with balance warnings; Fills a need marks players elsewhere who fix one of them.",
 				],
@@ -1210,7 +1210,7 @@ export const MANUAL_SECTIONS: ManualSection[] = [
 					{
 						title: '"2-Way Off-Bounce Shotmaker (Star)"',
 						text: [
-							"A 30-year-old 6'8\" guard. 2-Way: his best offensive and his best defensive skill are both in the league's top 20%. Off-Bounce Shotmaker: a jumper is among his top skills and he makes it off the dribble. (Star): his ovr as your scouts see it is in the star band. Next season the label stays unless one of those rules stops holding.",
+							"A 30-year-old 6'8\" guard. 2-Way: his best offensive skill and his perimeter defense are both in the league's top 20%. Off-Bounce Shotmaker: a jumper is among his top skills and he makes it off the dribble. (Star): his ovr as your scouts see it is in the star band. Next season the label stays unless one of those rules stops holding.",
 						],
 					},
 					{
@@ -1295,7 +1295,7 @@ export const MANUAL_SECTIONS: ManualSection[] = [
 					"Every rating has its own aging curve, career wear and tear matters, young players' development depends partly on playing time, and the player page explains why each season's ovr changed.",
 				],
 				how: [
-					"Realistic aging: basketball IQ and free throws keep improving into the late 20s, shooting holds into the early 30s, speed and jumping decline gently from about 28 and faster after 32 (a little faster for big men), strength holds until about 30.",
+					"Realistic aging: basketball IQ and free throws keep improving into the late 20s, shooting, handling, passing and finishing keep improving a little until 28 (so ovr peaks around 25-27), shooting holds into the early 30s, speed holds until 28 and then, with jumping, declines gently and faster after 32 (a little faster for big men), strength holds until about 30.",
 					"Career aging: heavy career and playoff minutes bring the decline sooner; major injuries (torn ACL, Achilles, knee, leg) take some speed, jumping and endurance for good; high flyers and slashers decline faster after 30 while shooters, passers and post players age gracefully. Retirement depends on role, minutes, contract, a recent title and milestones, so more useful veterans last into their late 30s, often on minimum deals with contenders.",
 					"On top: the coaching staff's development rating, the player's work ethic and secret aging curve, his playing time and the staff's development plan.",
 				],

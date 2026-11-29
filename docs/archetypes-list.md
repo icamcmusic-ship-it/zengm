@@ -1,4 +1,4 @@
-# Archetypes (reading 29)
+# Archetypes (reading 30)
 
 Generated from the code (`RUN_ARCH_LIST=1 npx vitest --run --project basketball src/common/archetypes/v2/archetypeList.script.test.ts`). ★ marks an elite name: OVR in the league's top 10% (never below 55). A label is one name: there is no defensive tag. A two-way player's name takes the prefix 2-Way when his best defensive skill and his best offensive skill are both at the 80th percentile; 2-Way covers all his defensive skills.
 
