@@ -1,5 +1,7 @@
 import { assert, test } from "vitest";
+// @ts-expect-error node types are not in the web tsconfig, but tests run in node
 import fs from "node:fs";
+// @ts-expect-error node types are not in the web tsconfig, but tests run in node
 import path from "node:path";
 
 // Each src/worker/core/*/index.ts builds its namespace object (`export default { ... }`) from its imports at module
@@ -8,7 +10,7 @@ import path from "node:path";
 // worker starts, no handler gets registered, and the UI hangs on its loading screen ("No handler registered to receive
 // this message"). This walks the static imports in the order ES modules evaluate them and checks that never happens.
 
-const root = path.resolve(import.meta.dirname, "..", "..");
+const root = path.resolve((import.meta as any).dirname as string, "..", "..");
 const entry = path.join(root, "src/worker/index.ts");
 const coreDir = path.join(root, "src/worker/core");
 

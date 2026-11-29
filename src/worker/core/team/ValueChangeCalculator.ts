@@ -495,8 +495,6 @@ const playerStamp = (p: Player): unknown[] => {
 		p.contractDemand?.exp,
 		p.contracts.length,
 		contract,
-		contract?.amount,
-		contract?.exp,
 		contract?.endedEarly,
 		contract?.amounts,
 		p.tradeRequest,

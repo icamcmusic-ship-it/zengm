@@ -993,12 +993,12 @@ class Cache {
 				this._rowKeys[index.name] = rowKeys;
 				for (const row of rows) {
 					if (index.filter && !index.filter(row)) {
-						rowKeys.set(row, FILTERED);
+						rowKeys.set(row as object, FILTERED);
 						continue;
 					}
 
 					const key = getIndexKey(index, row);
-					rowKeys.set(row, String(key));
+					rowKeys.set(row as object, String(key));
 
 					if (!index.unique) {
 						values[key] ??= [];
