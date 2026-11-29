@@ -1,7 +1,7 @@
 // 2K Badges: what each badge does in the game sim, in plain words, for the badge popup (ui/components/SkillsBlock.tsx). The numbers are
 // the Hall of Fame tier effects of GameSim.basketball/tieredBadgesSim.ts (BADGE_SIM), scaled per tier by TIER_SCALE; effects.test.ts
-// checks they match. Badges without an entry have no direct game effect: they describe the player's game (and count toward his 6, but
-// within a tier the badges with an entry here come first when the cap and the limit of 6 choose: compute.ts simRelevant).
+// checks they match. Every badge has an entry (the last 28 since the fourth set; compute.ts simRelevant still puts badges with an entry
+// first within a tier when the cap and the limit of 6 choose, which now ties for all of them).
 // The tier scale and the league calibration (BADGE_CAL) are defined here, once, and used by the sim, so the popup can show each
 // effect net of the calibration (badgeNetEffect).
 
@@ -10,26 +10,32 @@ export const TIER_SCALE = [0, 0.3, 0.55, 0.8, 1, 1.15] as const;
 
 // League calibration of the sim (subtracted from every event, or divided out of a relative one, see tieredBadgesSim.ts). Measured: the
 // mean raw effect per event, pooled over new random leagues with the 2026 preset (threeGradient.script.test.ts with BADGE_DIAG;
-// re-measured with the 68 badges, at most 6 a player: seeds 1-8, 2 seasons). offFoul, energy and clutch: the badges wired later (seeds
-// 1-2, 1 season each: 1.0051 / 1.0064, 0.9978 / 0.9972, 0.0009 / 0.0007, pooled by events)
+// all re-measured with every badge wired (the fourth set): seeds 1-8, 1 season each, pooled by events; Big Stage over every shot, as a
+// stand-in for playoff shots, since the script plays regular seasons)
 export const BADGE_CAL = {
-	threePointer: 0.0003,
-	midRange: 0.0001,
-	atRim: -0.001,
+	threePointer: 0.0005,
+	midRange: 0.0003,
+	atRim: -0.0005,
 	lowPost: 0.001,
-	putBack: 0.0001,
-	ft: 0.001,
-	blk: 1.0056,
+	putBack: 0.0004,
+	ft: 0.0009,
+	blk: 1.0156,
 	drb: -0.0004,
-	stl: 1.0142,
-	tov: 0.9981,
-	andOne: 1.0075,
+	stl: 1.0103,
+	tov: 0.9979,
+	andOne: 1.0094,
 	// Relative: offensive foul chance on drives and post-ups (Charge Taker, the defender)
-	offFoul: 1.0058,
+	offFoul: 1.006,
 	// Relative: energy drain on the court per player-minute update (Iron Lungs, Workhorse)
-	energy: 0.9975,
+	energy: 1.0019,
 	// Clutch make effect (Clutch Gene), per clutch-time shot, before the clutch weight
-	clutch: 0.0008,
+	clutch: 0.0007,
+	// Relative: the shooting foul on a missed shot at the rim (Quick First Step)
+	foulDrawn: 1.0028,
+	// Relative: the transition chance after a defensive rebound (Outlet Passer, the rebounding team's best on the floor)
+	transition: 1.0115,
+	// Big Stage make effect, per shot (measured over every shot, as a stand-in for playoff shots)
+	bigStage: 0.0004,
 };
 export type BadgeCalKey = keyof typeof BADGE_CAL;
 
@@ -331,8 +337,8 @@ export const BADGE_EFFECTS: Record<string, BadgeEffect[]> = {
 	],
 	tipInSpecialist: [
 		{
-			what: "his make chance on tip-ins",
-			size: 0.02,
+			what: "his make chance on putbacks and tip-ins",
+			size: 0.012,
 			unit: "pts",
 			sign: "+",
 			cal: "putBack",
@@ -457,6 +463,265 @@ export const BADGE_EFFECTS: Record<string, BadgeEffect[]> = {
 			size: 0.25,
 			unit: "rel",
 			sign: "+",
+		},
+	],
+	// The fourth set (every badge left without an effect)
+	layupMixmaster: [
+		{
+			what: "his make chance on his own drives to the rim (unassisted)",
+			size: 0.01,
+			unit: "pts",
+			sign: "+",
+			cal: "atRim",
+		},
+	],
+	slithery: [
+		{
+			what: "the chance his shots inside are blocked",
+			size: 0.15,
+			unit: "rel",
+			sign: "-",
+			cal: "blk",
+		},
+	],
+	masher: [
+		{
+			what: "his make chance at the rim and on post-ups",
+			size: 0.008,
+			unit: "pts",
+			sign: "+",
+			cal: "atRim",
+		},
+	],
+	transitionThreat: [
+		{
+			what: "his make chance at the rim in transition",
+			size: 0.025,
+			unit: "pts",
+			sign: "+",
+			cal: "atRim",
+		},
+	],
+	pickAndPop: [
+		{
+			what: "his make chance on assisted jumpers (threes and mid-range)",
+			size: 0.008,
+			unit: "pts",
+			sign: "+",
+			cal: "threePointer",
+		},
+	],
+	spaceCreator: [
+		{
+			what: "his make chance on self-created threes (half that on mid-range pull-ups)",
+			size: 0.008,
+			unit: "pts",
+			sign: "+",
+			cal: "threePointer",
+		},
+	],
+	shotCreator: [
+		{
+			what: "his make chance on self-created mid-range jumpers",
+			size: 0.012,
+			unit: "pts",
+			sign: "+",
+			cal: "midRange",
+		},
+	],
+	bailOut: [
+		{
+			what: "his team's turnovers (his share of the floor's mean)",
+			size: 0.006,
+			unit: "rel",
+			sign: "-",
+			cal: "tov",
+			team: true,
+		},
+	],
+	ankleBreaker: [
+		{
+			what: "his make chance on every unassisted shot he creates himself",
+			size: 0.006,
+			unit: "pts",
+			sign: "+",
+			cal: "threePointer",
+		},
+	],
+	needleThreader: [
+		{
+			what: "opponents' steal chance (his share of the floor's mean)",
+			size: 0.01,
+			unit: "rel",
+			sign: "-",
+			cal: "stl",
+			team: true,
+		},
+	],
+	floorGeneral: [
+		{
+			what: "his team's make chance on every shot (if he is the best Floor General on the floor)",
+			size: 0.004,
+			unit: "pts",
+			sign: "+",
+			cal: "threePointer",
+			team: true,
+		},
+	],
+	lobCityPasser: [
+		{
+			what: "the make chance of shots at the rim he assists (lobs)",
+			size: 0.015,
+			unit: "pts",
+			sign: "+",
+			cal: "atRim",
+		},
+	],
+	postPlaymaker: [
+		{
+			what: "the make chance of jumpers he assists (kick-outs)",
+			size: 0.008,
+			unit: "pts",
+			sign: "+",
+			cal: "threePointer",
+		},
+	],
+	quickFirstStep: [
+		{
+			what: "his chance of drawing a shooting foul on a missed shot at the rim",
+			size: 0.15,
+			unit: "rel",
+			sign: "+",
+			cal: "foulDrawn",
+		},
+	],
+	pickDodger: [
+		{
+			what: "the make chance of pull-up jumpers by the man he guards",
+			size: 0.012,
+			unit: "pts",
+			sign: "-",
+			cal: "threePointer",
+		},
+	],
+	offBallPest: [
+		{
+			what: "the make chance of catch-and-shoot jumpers by the man he guards",
+			size: 0.012,
+			unit: "pts",
+			sign: "-",
+			cal: "threePointer",
+		},
+	],
+	switchblade: [
+		{
+			what: "the make chance of every shot by the man he guards",
+			size: 0.005,
+			unit: "pts",
+			sign: "-",
+			cal: "threePointer",
+		},
+	],
+	outletPasser: [
+		{
+			what: "his team's fast-break chance after a defensive rebound (if he is the best Outlet Passer on the floor)",
+			size: 0.2,
+			unit: "rel",
+			sign: "+",
+			cal: "transition",
+			team: true,
+		},
+	],
+	pogoStick: [
+		{
+			what: "how often a rebound goes to him (both ends)",
+			size: 0.15,
+			unit: "rel",
+			sign: "+",
+		},
+	],
+	brickWall: [
+		{
+			what: "how fast opponents tire on the floor (if he is the best Brick Wall on the floor)",
+			size: 0.04,
+			unit: "rel",
+			sign: "+",
+			cal: "energy",
+			team: true,
+		},
+	],
+	fastTwitch: [
+		{
+			what: "his make chance on putbacks and tip-ins",
+			size: 0.012,
+			unit: "pts",
+			sign: "+",
+			cal: "putBack",
+		},
+	],
+	lateralQuickness: [
+		{
+			what: "the make chance of drives to the rim by the man he guards",
+			size: 0.012,
+			unit: "pts",
+			sign: "-",
+			cal: "atRim",
+		},
+	],
+	bulldozer: [
+		{
+			what: "his and-one chance at the rim",
+			size: 0.12,
+			unit: "rel",
+			sign: "+",
+			cal: "andOne",
+		},
+	],
+	pterodactyl: [
+		{
+			what: "his team's block chance on every shot (if he is the best Pterodactyl on the floor)",
+			size: 0.06,
+			unit: "rel",
+			sign: "+",
+			cal: "blk",
+			team: true,
+		},
+	],
+	relentless: [
+		{
+			what: "his make chance per 10% of fatigue (he gets back part of the fatigue penalty)",
+			size: 0.015,
+			unit: "pts",
+			sign: "+",
+			cal: "threePointer",
+		},
+	],
+	steadyHand: [
+		{
+			what: "his make chance late in the shot clock (6 seconds or less)",
+			size: 0.015,
+			unit: "pts",
+			sign: "+",
+			cal: "threePointer",
+		},
+	],
+	coachOnTheFloor: [
+		{
+			what: "opponents' make chance on every shot (if he is the best Coach on the Floor on the floor)",
+			size: 0.004,
+			unit: "pts",
+			sign: "-",
+			cal: "threePointer",
+			team: true,
+		},
+	],
+	bigStage: [
+		{
+			what: "his make chance in playoff games",
+			size: 0.012,
+			unit: "pts",
+			sign: "+",
+			cal: "bigStage",
 		},
 	],
 };

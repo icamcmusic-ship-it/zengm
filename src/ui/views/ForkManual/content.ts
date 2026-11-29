@@ -469,7 +469,7 @@ export const MANUAL_SECTIONS: ManualSection[] = [
 				toggle:
 					"Badges always shown. 2K Badge Effects in Sim — on for new leagues / off for existing",
 				body: [
-					"68 NBA 2K-style badges in 7 categories with Bronze to Legend tiers; each player shows his best 6. Click a badge for its description, what it does in games at that tier, and the score needed. With 2K Badge Effects in Sim on, badges change how players perform in games. The stock skill letters are no longer shown in basketball.",
+					"68 NBA 2K-style badges in 7 categories with Bronze to Legend tiers; each player shows his best 6. Click a badge for its description, what it does in games at that tier, and the score needed. With 2K Badge Effects in Sim on, every badge has a small in-game effect (bigger at higher tiers, balanced so league averages stay the same). The stock skill letters are no longer shown in basketball.",
 				],
 			},
 			{

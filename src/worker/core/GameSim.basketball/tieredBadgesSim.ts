@@ -5,7 +5,10 @@
 // calibration constant (BADGE_CAL, measured with threeGradient.script.test.ts and BADGE_DIAG over many leagues) so league averages
 // stay the same: since tiers are league percentiles, the average badge effect per event is the same in every league. Off (or no player
 // with badges): nothing here is used, no random numbers are drawn either way.
-import { TIERED_BADGE_INDEX } from "../../../common/tieredBadges/definitions.ts";
+import {
+	TIERED_BADGES,
+	TIERED_BADGE_INDEX,
+} from "../../../common/tieredBadges/definitions.ts";
 import { BADGE_CAL, TIER_SCALE } from "../../../common/tieredBadges/effects.ts";
 
 // The tier scale and the league calibration live with the popup's effect texts (common/tieredBadges/effects.ts), so the UI can show
@@ -56,6 +59,35 @@ export const BI = {
 	workhorse: I.workhorse!,
 	worm: I.worm!,
 	paintPatroller: I.paintPatroller!,
+	// The fourth set (the rest: every badge now has an effect)
+	layupMixmaster: I.layupMixmaster!,
+	slithery: I.slithery!,
+	masher: I.masher!,
+	transitionThreat: I.transitionThreat!,
+	pickAndPop: I.pickAndPop!,
+	spaceCreator: I.spaceCreator!,
+	shotCreator: I.shotCreator!,
+	bailOut: I.bailOut!,
+	ankleBreaker: I.ankleBreaker!,
+	needleThreader: I.needleThreader!,
+	floorGeneral: I.floorGeneral!,
+	lobCityPasser: I.lobCityPasser!,
+	postPlaymaker: I.postPlaymaker!,
+	quickFirstStep: I.quickFirstStep!,
+	pickDodger: I.pickDodger!,
+	offBallPest: I.offBallPest!,
+	switchblade: I.switchblade!,
+	outletPasser: I.outletPasser!,
+	pogoStick: I.pogoStick!,
+	brickWall: I.brickWall!,
+	fastTwitch: I.fastTwitch!,
+	lateralQuickness: I.lateralQuickness!,
+	bulldozer: I.bulldozer!,
+	pterodactyl: I.pterodactyl!,
+	relentless: I.relentless!,
+	steadyHand: I.steadyHand!,
+	coachOnTheFloor: I.coachOnTheFloor!,
+	bigStage: I.bigStage!,
 };
 
 // Effects at Hall of Fame tier (make probability points unless noted)
@@ -111,8 +143,8 @@ export const BADGE_SIM = {
 	cornerSpecialist: 0.006,
 	// Every three
 	agent3: 0.004,
-	// Tip-ins only
-	tipInSpecialist: 0.02,
+	// Putbacks and tip-ins (it was tip-ins only, +0.02, and so never applied: see shotMakeEffect)
+	tipInSpecialist: 0.012,
 	// Free throw probability
 	setShotSpecialist: 0.012,
 	// Relative: turnovers (mean of the floor) and steals (best on the floor)
@@ -138,6 +170,63 @@ export const BADGE_SIM = {
 	worm: 0.2,
 	// Relative: who gets a block, and who is the name dunked on at the rim (pick weight)
 	paintPatroller: 0.25,
+	// The fourth set (the rest; small and mostly in narrow situations: most holders already have one of the above)
+	// At the rim: his unassisted, self-created finishes
+	layupMixmaster: 0.01,
+	// Relative: the block chance on his shots inside (fewer)
+	slithery: 0.15,
+	// At the rim and post-ups
+	masher: 0.008,
+	// At the rim in transition
+	transitionThreat: 0.025,
+	// Assisted jumpers (threes and mid-range)
+	pickAndPop: 0.008,
+	// Self-created threes (half on mid-range)
+	spaceCreator: 0.008,
+	// Self-created mid-range jumpers
+	shotCreator: 0.012,
+	// Relative: turnovers (mean of the floor, fewer)
+	bailOut: 0.03,
+	// His unassisted, self-created shots of every kind (not putbacks)
+	ankleBreaker: 0.006,
+	// Relative: the opponents' steal chance (mean of the offense's floor, fewer)
+	needleThreader: 0.05,
+	// His team's make chance on every shot (the offense's best on the floor)
+	floorGeneral: 0.004,
+	// The passer of an assisted shot at the rim (lobs)
+	lobCityPasser: 0.015,
+	// The passer of an assisted jumper (kick-outs)
+	postPlaymaker: 0.008,
+	// Relative: his shooting fouls drawn on missed shots at the rim
+	quickFirstStep: 0.15,
+	// His defender: unassisted (off the screen) jumpers / assisted jumpers (or, without matchups, the defense's average)
+	pickDodger: 0.012,
+	offBallPest: 0.012,
+	// His defender: every shot (or the defense's average)
+	switchblade: 0.005,
+	// Relative: his team's transition chance after a defensive rebound (the best on the floor)
+	outletPasser: 0.2,
+	// Relative: who gets a rebound, both ends (pick weight)
+	pogoStick: 0.15,
+	// Relative: the opponents' energy drain on the court (the best Brick Wall on the floor)
+	brickWall: 0.04,
+	// Putbacks and tip-ins
+	fastTwitch: 0.012,
+	// His defender: unassisted, self-created shots at the rim (drives), or the defense's average
+	lateralQuickness: 0.012,
+	// Relative: and-one chance at the rim
+	bulldozer: 0.12,
+	// Relative: block chance on every shot (the defense's best on the floor)
+	pterodactyl: 0.06,
+	// His make probability per unit of fatigue (1 - the shot's fatigue factor): he gets back part of the fatigue penalty
+	relentless: 0.15,
+	// His make probability late in the shot clock (shotClockLate seconds or less left; not putbacks)
+	steadyHand: 0.015,
+	shotClockLate: 6,
+	// The opponents' make chance on every shot (the defense's best on the floor)
+	coachOnTheFloor: 0.004,
+	// His make probability in playoff games (not in the cap, centered like Clutch Gene)
+	bigStage: 0.012,
 	// A shot's total badge make effect is at most this, either way
 	cap: 0.045,
 };
@@ -154,6 +243,18 @@ export const badgeDiag = (key: string, x: number) => {
 };
 
 type WithTiers = { bt?: readonly number[] };
+
+// Diagnostics: the net badge make effect (after calibration) on the shots of each badge's holders, by shot type ("h:<badge>:<type>")
+export const badgeHolderDiag = (key: string, p: WithTiers, net: number) => {
+	if (!p.bt) {
+		return;
+	}
+	for (let i = 0; i < p.bt.length; i++) {
+		if (p.bt[i]! > 0) {
+			badgeDiag(`h:${TIERED_BADGES[i]!.key}:${key}`, net);
+		}
+	}
+};
 
 /** His effect scale for a badge (0 without it). */
 export const tierScale = (p: WithTiers | undefined, i: number) =>
@@ -183,6 +284,10 @@ export const meanScale = (players: readonly WithTiers[], i: number) => {
 	return sum / players.length;
 };
 
+// A shot's situation for shotMakeEffect (bits)
+export const SIT_TRANSITION = 1;
+export const SIT_LATE_CLOCK = 2;
+
 export type BadgeShotType =
 	| "threePointer"
 	| "midRange"
@@ -193,7 +298,8 @@ export type BadgeShotType =
 
 /**
  * The raw badge effect on a shot's make probability (before calibration), capped. shooter, passer (assisted), defender (his man, if
- * matchups are on) and the defense on the floor.
+ * matchups are on), the defense and the offense on the floor, whether he created it himself, its situation (SIT_* bits) and his
+ * fatigue factor on the shot (1 = fresh). No allocations: called once per shot.
  */
 export const shotMakeEffect = (
 	type: BadgeShotType,
@@ -201,36 +307,60 @@ export const shotMakeEffect = (
 	passer: WithTiers | undefined,
 	defender: WithTiers | undefined,
 	defense: readonly WithTiers[],
+	offense: readonly WithTiers[],
 	selfCreated: boolean,
+	situation: number,
+	fatigue: number,
 ) => {
 	const k = BADGE_SIM;
+	// Unassisted and his own creation (the pull-up, the drive)
+	const own = passer === undefined && selfCreated;
+	const jumper = type === "threePointer" || type === "midRange";
 	let x = 0;
 	if (type === "threePointer") {
 		x += k.limitlessRange * tierScale(shooter, BI.limitlessRange);
 		x += k.agent3 * tierScale(shooter, BI.agent3);
 		x += passer
 			? k.catchShoot * tierScale(shooter, BI.catchShoot) +
-				k.cornerSpecialist * tierScale(shooter, BI.cornerSpecialist)
+				k.cornerSpecialist * tierScale(shooter, BI.cornerSpecialist) +
+				k.pickAndPop * tierScale(shooter, BI.pickAndPop)
 			: selfCreated
-				? k.deadeye * tierScale(shooter, BI.deadeye)
+				? k.deadeye * tierScale(shooter, BI.deadeye) +
+					k.spaceCreator * tierScale(shooter, BI.spaceCreator)
 				: 0;
 	} else if (type === "midRange") {
 		x += k.midRangeMaestro * tierScale(shooter, BI.midRangeMaestro);
 		if (passer) {
 			x += k.spotUpSniper * tierScale(shooter, BI.spotUpSniper);
+			x += k.pickAndPop * tierScale(shooter, BI.pickAndPop);
 		} else if (selfCreated) {
 			x += k.deadeye * 0.5 * tierScale(shooter, BI.deadeye);
+			x += k.spaceCreator * 0.5 * tierScale(shooter, BI.spaceCreator);
+			x += k.shotCreator * tierScale(shooter, BI.shotCreator);
 		}
 	} else if (type === "atRim") {
 		x += k.acrobat * tierScale(shooter, BI.acrobat);
 		x += k.posterizer * tierScale(shooter, BI.posterizer);
 		x += k.floatGame * tierScale(shooter, BI.floatGame);
 		x += k.giantSlayer * tierScale(shooter, BI.giantSlayer);
+		x += k.masher * tierScale(shooter, BI.masher);
+		if (own) {
+			x += k.layupMixmaster * tierScale(shooter, BI.layupMixmaster);
+			x -=
+				k.lateralQuickness *
+				(defender
+					? tierScale(defender, BI.lateralQuickness)
+					: meanScale(defense, BI.lateralQuickness));
+		}
+		if (situation & SIT_TRANSITION) {
+			x += k.transitionThreat * tierScale(shooter, BI.transitionThreat);
+		}
 		x -= k.rimProtector * maxScale(defense, BI.rimProtector);
 		x -= k.anchor * maxScale(defense, BI.anchor);
 	} else if (type === "lowPost") {
 		x += k.postControl * tierScale(shooter, BI.postControl);
 		x += k.hookSpecialist * tierScale(shooter, BI.hookSpecialist);
+		x += k.masher * tierScale(shooter, BI.masher);
 		x -=
 			k.postLockdown *
 			(defender
@@ -240,21 +370,59 @@ export const shotMakeEffect = (
 		// Putbacks and tip-ins
 		x += k.putbackBoss * tierScale(shooter, BI.putbackBoss);
 		x += k.riseUp * tierScale(shooter, BI.riseUp);
-		if (type === "tipIn") {
-			x += k.tipInSpecialist * tierScale(shooter, BI.tipInSpecialist);
-		}
+		x += k.fastTwitch * tierScale(shooter, BI.fastTwitch);
+		// (on putbacks too: a tip-in proper, "tipIn", is only the out-of-bounds tip play, which no badge changes, so before this it never
+		// applied)
+		x += k.tipInSpecialist * tierScale(shooter, BI.tipInSpecialist);
 		x -= k.rimProtector * maxScale(defense, BI.rimProtector);
 	}
-	if (type === "threePointer" || type === "midRange") {
+	if (jumper) {
 		x -=
 			k.clamps *
 			(defender
 				? tierScale(defender, BI.clamps)
 				: meanScale(defense, BI.clamps));
 		x -= k.challenger * meanScale(defense, BI.challenger);
+		// Off the catch (denied) / off his own pull-up (the screen navigated)
+		if (passer) {
+			x -=
+				k.offBallPest *
+				(defender
+					? tierScale(defender, BI.offBallPest)
+					: meanScale(defense, BI.offBallPest));
+		} else if (selfCreated) {
+			x -=
+				k.pickDodger *
+				(defender
+					? tierScale(defender, BI.pickDodger)
+					: meanScale(defense, BI.pickDodger));
+		}
+	}
+	if (type !== "putBack" && type !== "tipIn") {
+		if (own) {
+			x += k.ankleBreaker * tierScale(shooter, BI.ankleBreaker);
+		}
+		if (situation & SIT_LATE_CLOCK) {
+			x += k.steadyHand * tierScale(shooter, BI.steadyHand);
+		}
+	}
+	x -=
+		k.switchblade *
+		(defender
+			? tierScale(defender, BI.switchblade)
+			: meanScale(defense, BI.switchblade));
+	x += k.floorGeneral * maxScale(offense, BI.floorGeneral);
+	x -= k.coachOnTheFloor * maxScale(defense, BI.coachOnTheFloor);
+	if (fatigue < 1) {
+		x += k.relentless * (1 - fatigue) * tierScale(shooter, BI.relentless);
 	}
 	if (passer) {
 		x += k.dimer * tierScale(passer, BI.dimer);
+		if (type === "atRim") {
+			x += k.lobCityPasser * tierScale(passer, BI.lobCityPasser);
+		} else if (jumper) {
+			x += k.postPlaymaker * tierScale(passer, BI.postPlaymaker);
+		}
 	}
 	return x > k.cap ? k.cap : x < -k.cap ? -k.cap : x;
 };
