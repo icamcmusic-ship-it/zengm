@@ -243,8 +243,9 @@ describe("AI trait valuation in a league", () => {
 			const p = makePlayer({ ego: 10, temper: 10 });
 			const before = getFactor(p, { team });
 			assert.strictEqual(getFactor(p, { team }), before);
-			// New trait seeds (God Mode): read again, like the uncached version
+			// New trait seeds (God Mode, between two passes): read again, like the uncached version
 			setTraitScores(p, { ego: 95, temper: 95 });
+			getFactor.newPass();
 			assert.strictEqual(
 				getFactor(p, { team }),
 				getAiTraitValueFactor(p, { team }),

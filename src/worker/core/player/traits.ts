@@ -749,15 +749,18 @@ export const getAiTraitValueFactor = (
 };
 
 // getAiTraitValueFactor with the per-player part remembered (per player object). AI trades and free agency value the same
-// players many times over, for many teams. Each remembered part is checked against what it was computed from (his ratings
-// row, trait seeds, stats rows, draft and birth year, the league's trait seeds), so the cache can also live longer than one
-// pass, like free agency's from one day to the next (autoSign), as long as the season doesn't move on.
+// players many times over, for many teams. Within a pass (nobody's ratings or traits change: one AI trade pass, one free
+// agency day, one view request) it is used as it is. After newPass, each remembered part is checked once against what it was
+// computed from (his ratings row, trait seeds, stats rows, draft and birth year, the league's trait seeds), so the cache can
+// live longer than one pass, like free agency's from one day to the next (autoSign).
 export const makeAiTraitValueFactorCache = () => {
 	type Prepared = ReturnType<typeof prepareAiTraitValue>;
 	const cache = new WeakMap<
 		object,
-		Map<string, { stamp: unknown[]; prepared: Prepared }>
+		Map<string, { stamp: unknown[]; prepared: Prepared; pass: number }>
 	>();
+	// A pass is a scope in which no player changes (one AI trade search, one day of free agency): see newPass
+	let pass = 0;
 	// Results for one prepared player and one team context (both never change once made), by the other options
 	const results = new WeakMap<Prepared, WeakMap<object, Map<string, number>>>();
 	const preparedStamp = (p: TraitPlayer & { pid: number }): unknown[] => {
@@ -788,13 +791,18 @@ export const makeAiTraitValueFactorCache = () => {
 			byKey = new Map();
 			cache.set(p, byKey);
 		}
-		const stamp = preparedStamp(p);
 		const entry = byKey.get(key);
+		// Within one pass nothing changes, so an entry checked in this pass is used as it is
+		if (entry && entry.pass === pass) {
+			return entry.prepared;
+		}
+		const stamp = preparedStamp(p);
 		if (entry && sameStamp(entry.stamp, stamp)) {
+			entry.pass = pass;
 			return entry.prepared;
 		}
 		const prepared = prepareAiTraitValue(p, season);
-		byKey.set(key, { stamp, prepared });
+		byKey.set(key, { stamp, prepared, pass });
 		return prepared;
 	};
 	const getFactor = (
@@ -859,6 +867,10 @@ export const makeAiTraitValueFactorCache = () => {
 		);
 		teamContexts.set(key, { players: [...players], prepared, context });
 		return context;
+	};
+	// Start a new pass: everything remembered is checked again (once) before it is used
+	getFactor.newPass = () => {
+		pass += 1;
 	};
 	return getFactor;
 };
