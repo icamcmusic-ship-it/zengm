@@ -711,6 +711,10 @@ export const timeoutText = (
 	return `${head}${why} (${left}).${adv}`;
 };
 
+// content4: "a Mavericks hand", "an Avalanche hand"
+const aHand = (team: string) =>
+	`${/^[AEIOU]/.test(bare(team)) ? "an" : "a"} ${bare(team)} hand`;
+
 // The ball goes out of bounds with no stat of its own
 export const outOfBounds = (
 	rng: Rng,
@@ -784,6 +788,7 @@ export const outOfBounds = (
 					other +
 					" keep it.",
 				"Off the defense, " + otherBare + " ball.",
+				"Off " + aHand(teamOn) + ", out of bounds, " + otherBare + " ball.",
 				"The rebound is tipped out of bounds by " +
 					teamOn +
 					". " +

@@ -2212,6 +2212,8 @@ export function tovText(rng: any, e: any, ctx: any) {
 				t2 +
 				" is off target and out",
 			n + " tries a touch pass to " + t2 + " and it sails out of bounds",
+			n + " throws it into the third row looking for " + t2 + ": out of bounds",
+			n + "'s pass for " + t2 + " sails into the stands and out of bounds",
 			n + " leads " + t2 + " too far, and the pass goes out of bounds",
 			n +
 				" throws a behind-the-back pass that " +

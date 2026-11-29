@@ -65,6 +65,7 @@ import {
 import { VarietyMemory, pickV, setVariety, weighted } from "./variety.ts";
 import { TrashTalk, applyTrashTalk, tempersFromPlayers } from "./trashTalk.ts";
 import { CareerNotes, parseCareer } from "./career.ts";
+import * as C4 from "./content4.ts";
 import {
 	StoryNotes,
 	parseCoachSystems,
@@ -543,6 +544,8 @@ export class FlavorSession {
 			BLK: number;
 			dd: boolean;
 			td: boolean;
+			t20: boolean;
+			f5: boolean;
 		}
 	>();
 	private qPts = new Map<number, number>();
@@ -603,6 +606,36 @@ export class FlavorSession {
 	private challengeSaid = false;
 	private routineSaid = new Set<number>();
 	private glassSaid = new Set<number>();
+	// content4 (text only, all read off the events): each defense's pick-and-roll coverage from its coach's system and the name of its
+	// zone; stops in a row by each defense; the offensive rebounds of the current trip and of each player's game; free throws made in a
+	// row and field goals missed in a row; each player's turnovers (game seconds); calls said once; who started; the last out-of-bounds
+	// ball; the injured players' status lines
+	private cov: [string | undefined, string | undefined] = [
+		undefined,
+		undefined,
+	];
+	private zoneName: [string, string];
+	private stops: [number, number] = [0, 0];
+	private tripOrbs:
+		| { t: 0 | 1; n: number; by: Map<number, number> }
+		| undefined;
+	private orbs = new Map<number, number>();
+	private ftRun = new Map<number, number>();
+	private missRun = new Map<number, number>();
+	private tovTimes = new Map<number, number[]>();
+	private said4 = new Set<string>();
+	private zoneMakes = new Map<string, number>();
+	private enteredAt = new Map<number, { abs: number; pts: number }>();
+	private neutral = false;
+	private starters: [number[], number[]] | undefined;
+	private oobBall: { t: 0 | 1; baseline: boolean } | undefined;
+	private atoAdvance: [number | undefined, number | undefined] = [
+		undefined,
+		undefined,
+	];
+	private hurt: number[] = [];
+	private buzzerWinner = false;
+	private ftPressureSaid = 0;
 
 	constructor(init: FlavorInit) {
 		this.context = init.context ?? {};
@@ -671,12 +704,20 @@ export class FlavorSession {
 			: parseCoachSystems(this.context.game);
 		for (const t of [0, 1] as const) {
 			this.scheme[t] = schemeOfSystem(systems?.[t].def);
+			this.cov[t] = systems?.[t].def;
 		}
+		// (a zone is a zone all game: its alignment, picked once per team from the session's own stream)
+		const zr = new Rng(this.gid, 7701);
+		this.zoneName = [
+			zr.pick(["2-3", "2-3", "3-2", "1-3-1"]),
+			zr.pick(["2-3", "2-3", "3-2", "1-3-1"]),
+		];
 		this.periodLens[1] = init.quarterLength * 60;
 		this.records = init.records;
 		this.series = init.series;
 		// A stored game has no records of its own: the ones stored with it (the same numbers the live game had)
 		const stored = parseGameContext(this.context.game);
+		this.neutral = !!stored?.neutral;
 		if (
 			!this.records &&
 			!this.series &&
@@ -759,6 +800,9 @@ export class FlavorSession {
 			iso?: boolean;
 			// the chance of the isolation's set (default: a late-game one's)
 			isoChance?: number;
+			// content4: early offense (a drag screen), a stalled possession's reset (seconds left on the shot clock then)
+			early?: boolean;
+			reset?: number;
 		},
 	): { text: string; action: ActionKind } | undefined {
 		if (
@@ -780,6 +824,10 @@ export class FlavorSession {
 			offense: this.the(o.t),
 			defense: this.the(d),
 			iso: o.iso,
+			cov: this.cov[d],
+			zoneName: this.zoneName[d],
+			early: o.early,
+			reset: o.reset,
 		});
 		if (!sp) {
 			return undefined;
@@ -1133,7 +1181,7 @@ export class FlavorSession {
 				} else if (e.type === "stl") {
 					res = this.onSteal(rng, ev, score);
 				} else if (e.type === "orb" || e.type === "drb") {
-					res = this.onRebound(rng, ev);
+					res = this.onRebound(rng, ev, future);
 				} else if ((e.type === "ft" || e.type === "missFt") && ev.tech) {
 					res = this.onTechFt(rng, ev, dPts, score, future);
 				} else if (e.type === "ft" || e.type === "missFt") {
@@ -1169,9 +1217,10 @@ export class FlavorSession {
 				} else if (e.type === "sub") {
 					res = this.onSub(rng, ev);
 				} else if (e.type === "timeout") {
-					res = this.onTimeout(rng, ev, score);
+					res = this.onTimeout(rng, ev, score, future);
 				} else if (e.type === "injury") {
 					this.injured.add(ev.pid);
+					this.hurt.push(ev.pid);
 					res = { text: injuryText(rng, this.pl(ev.pid)) };
 				} else if (e.type === "knock") {
 					this.injured.add(ev.pid);
@@ -1179,6 +1228,8 @@ export class FlavorSession {
 				} else if (e.type === "knockReturn") {
 					if (ev.back) {
 						this.injured.delete(ev.pid);
+					} else {
+						this.hurt.push(ev.pid);
 					}
 					res = { text: knockReturnText(rng, this.pl(ev.pid), !!ev.back) };
 				} else if (e.type === "endOfPeriod") {
@@ -1190,6 +1241,27 @@ export class FlavorSession {
 				}
 		}
 
+		if (
+			![
+				"outOfBounds",
+				"sub",
+				"timeout",
+				"timeouts",
+				"stat",
+				"fgaAtRim",
+				"fgaLowPost",
+				"fgaMidRange",
+				"fgaTp",
+				"fgaTpFake",
+				"fgaTipIn",
+				"fgaPutBack",
+			].includes(e.type)
+		) {
+			this.oobBall = undefined;
+		}
+		if (!this.starters && this.period === 1 && e.type === "jumpBall") {
+			this.starters = [host.onCourt(0).slice(), host.onCourt(1).slice()];
+		}
 		if (
 			typeof res === "object" &&
 			this.oddity &&
@@ -1375,6 +1447,7 @@ export class FlavorSession {
 			: prevLen;
 		this.teamFouls = [0, 0];
 		this.qPts.clear();
+		this.tripOrbs = undefined;
 		this.twoForOne = false;
 		this.lastShotSaid = false;
 		this.startKind = "dead";
@@ -1407,6 +1480,24 @@ export class FlavorSession {
 				notes.push(sum);
 			}
 		}
+		// content4: at the half, the leader's line and his team's shooting, or a team's passing or shooting from three
+		const halfDone =
+			ev.type === "period" &&
+			this.numPeriods % 2 === 0 &&
+			this.period - 1 === this.numPeriods / 2;
+		if (halfDone && notes.length < 2 && rng.random() < 0.5) {
+			const half = this.halftimeNote(rng);
+			if (half) {
+				notes.push(half);
+			}
+		}
+		// content4: an injured player's status, at most one a period
+		if (notes.length < 2) {
+			const hn = this.hurtNote(rng);
+			if (hn) {
+				notes.push(hn);
+			}
+		}
 		// now and then, who leads the scoring so far
 		if (notes.length < 2 && rng.random() < 0.35) {
 			const top = [...this.players.values()]
@@ -1430,7 +1521,15 @@ export class FlavorSession {
 				otMin === 5
 					? "five minutes"
 					: `${otMin} ${otMin === 1 ? "minute" : "minutes"}`;
-			if (n >= 2) {
+			// content4: free basketball, double overtime, and who has fouled out
+			const frame = rng.random() < 0.5 ? C4.overtimeFrame(rng, n) : "";
+			const out = [...this.fouledOut].map((pid) => this.pl(pid).name);
+			const fo =
+				out.length > 0 && rng.random() < 0.7 ? C4.fouledOutNote(out) : "";
+			if (frame || fo) {
+				notes.length = Math.min(notes.length, 1);
+				notes.push([frame, fo].filter(Boolean).join(" "));
+			} else if (n >= 2) {
 				notes.push(
 					pickV(rng, [
 						`Overtime number ${n}. Legs are heavy on both benches.`,
@@ -1459,6 +1558,15 @@ export class FlavorSession {
 		const bits = [
 			`Final: ${bare(this.the(w))} ${score[w]}, ${bare(this.the(w === 0 ? 1 : 0))} ${score[w === 0 ? 1 : 0]}.`,
 		];
+		// content4: a game decided at the buzzer, a comeback (the loser's largest lead)
+		const l: 0 | 1 = w === 0 ? 1 : 0;
+		if (score[w] !== score[l]) {
+			if (this.buzzerWinner) {
+				bits.push(C4.buzzerFinal(rng));
+			} else if (this.flow.largest[l] >= 12) {
+				bits.push(C4.comebackFinal(rng, this.the(w), this.flow.largest[l]));
+			}
+		}
 		if (top && top.pts >= 20) {
 			bits.push(
 				pickV(rng, [
@@ -1468,6 +1576,85 @@ export class FlavorSession {
 			);
 		}
 		return { text: "", note: bits.join(" "), keepText: true };
+	}
+
+	// The halftime numbers: the leading scorer's points and rebounds with his team's shooting, or a team's assists or threes
+	private halftimeNote(rng: Rng): string | undefined {
+		const team = (t: 0 | 1) => {
+			const x = { fg: 0, fga: 0, tp: 0, tpa: 0, ast: 0, known: true };
+			for (const q of this.players.values()) {
+				if (q.t !== t) {
+					continue;
+				}
+				const st = this.host.stat(q.pid);
+				if (!st) {
+					continue;
+				}
+				if (st.fga === undefined) {
+					x.known = false;
+				}
+				x.fg += st.fg ?? 0;
+				x.fga += st.fga ?? 0;
+				x.tp += st.tp ?? 0;
+				x.tpa += st.tpa ?? 0;
+				x.ast += st.ast;
+			}
+			return x;
+		};
+		const ts = [team(0), team(1)] as const;
+		const r = rng.random();
+		if (r < 0.5) {
+			const top = [...this.players.values()]
+				.map((p) => ({ p, st: this.host.stat(p.pid) }))
+				.filter((x) => x.st)
+				.sort((a, b) => b.st!.pts - a.st!.pts || a.p.pid - b.p.pid)[0];
+			if (!top || top.st!.pts < 12) {
+				return undefined;
+			}
+			const x = ts[top.p.t];
+			return C4.halftimeLeaders(
+				top.p.name,
+				top.st!.pts,
+				top.st!.trb,
+				this.the(top.p.t),
+				x.known && x.fga >= 10 ? Math.round((100 * x.fg) / x.fga) : undefined,
+			);
+		}
+		for (const t of [0, 1] as const) {
+			const x = ts[t];
+			if (!x.known) {
+				continue;
+			}
+			if (r < 0.75 && x.ast >= 15 && x.fg > 0 && x.ast >= 0.65 * x.fg) {
+				return C4.assistsAtHalf(x.ast, x.fg, this.the(t));
+			}
+			if (r >= 0.75 && x.tpa >= 12 && x.tp / x.tpa >= 0.45) {
+				return C4.threesAtHalf(rng, x.tp, x.tpa, this.the(t));
+			}
+		}
+		return undefined;
+	}
+
+	// An injured player's status at a period break: gone to the locker room, then (a period or more later) back on the bench
+	private hurtStage = new Map<number, { stage: number; period: number }>();
+	private hurtNote(rng: Rng): string | undefined {
+		for (const pid of this.hurt) {
+			const h = this.hurtStage.get(pid) ?? { stage: 0, period: this.period };
+			if (h.stage === 0) {
+				this.hurtStage.set(pid, { stage: 1, period: this.period });
+				if (rng.random() < 0.6) {
+					return C4.hurtStatus(rng, this.pl(pid).name, false);
+				}
+			} else if (
+				h.stage === 1 &&
+				this.period >= h.period + 2 &&
+				rng.random() < 0.4
+			) {
+				this.hurtStage.set(pid, { stage: 2, period: this.period });
+				return C4.hurtStatus(rng, this.pl(pid).name, true);
+			}
+		}
+		return undefined;
 	}
 
 	private onJumpBall(rng: Rng, ev: any): FlavorResult {
@@ -1626,6 +1813,15 @@ export class FlavorSession {
 		// (an offensive rebound started this possession; his streak of made field goals before this one)
 		const secondChance = this.startKind === "orb";
 		const hotBefore = this.hot.get(p.pid) ?? 0;
+		// content4: how the possession started, its offensive rebounds, an inbound after the ball went out, his misses in a row
+		const start0 = this.startKind;
+		const orbTrip =
+			this.tripOrbs && this.tripOrbs.t === t ? this.tripOrbs : undefined;
+		const oob = this.oobBall && this.oobBall.t === t ? this.oobBall : undefined;
+		const missedBefore = meta.tip || fake ? 0 : (this.missRun.get(p.pid) ?? 0);
+		if (!fake) {
+			this.missRun.set(p.pid, 0);
+		}
 		// content3: the teammate whose block started this possession; a three right after the other team's three
 		const blockStarter =
 			this.startKind === "drb" && this.blockStart !== undefined
@@ -1650,6 +1846,7 @@ export class FlavorSession {
 			ti: t,
 		};
 		const ctx = this.baseCtx(rng, t, att?.poss, p, ev, fouler);
+		ctx.cs = this.clockSets(att, ctx);
 		if (fouler) {
 			ctx.foulTag = this.foulTagFor(fouler, o, true);
 		}
@@ -1868,6 +2065,7 @@ export class FlavorSession {
 			: undefined;
 		if (isoSet) {
 			res.text = isoSet.text;
+			ctx.isoSet = true;
 		}
 		const plain = res.text;
 		res.text = this.leadIn(rng, res.text, t, ev, att, ctx);
@@ -1906,18 +2104,63 @@ export class FlavorSession {
 			!ctx.ptype &&
 			res.text === plain
 		) {
-			const sp = this.setFor(rng, res.text, {
-				p,
-				ast,
-				t,
-				three: meta.three,
-				zone: meta.zone,
-				made: true,
-				line: text,
-			});
-			if (sp) {
+			const ib = this.inboundSetFor(rng, t, p, oob, att, !!ast);
+			const sp = ib
+				? undefined
+				: this.setFor(rng, res.text, {
+						p,
+						ast,
+						t,
+						three: meta.three,
+						zone: meta.zone,
+						made: true,
+						line: text,
+						...ctx.cs,
+					});
+			if (ib) {
+				res.text = `${ib} ${cap(res.text)}`;
+				action = "inbound-set";
+			} else if (sp) {
 				res.text = sp.text;
 				action = sp.action;
+			}
+		}
+		// content4: the break, worded: the trailer's three, the pass ahead, numbers off a steal
+		if (ctx.trans && !heave && !fake && res.text === plain && !action) {
+			let lead: string | undefined;
+			// (the whole line: the pass is in its tail)
+			if (
+				ast &&
+				meta.three &&
+				(p.R.hgt >= 55 || p.R.spd < 50) &&
+				!/trail|sprints|races|beats everyone|ahead|in stride/.test(text) &&
+				rng.random() < 0.5
+			) {
+				lead = C4.trailer(rng, p.name);
+				action = "trailer";
+			} else if (
+				ast &&
+				!meta.three &&
+				!/ahead|outlet|in stride|pushing the pace|finds him|finding him|2-on-1|3-on-2|coast|alley|\blob|leaks|races|beats everyone/.test(
+					text,
+				) &&
+				rng.random() < 0.3
+			) {
+				lead = C4.hitAhead(rng, ast.name, p.name);
+				action = "hit-ahead";
+			} else if (
+				!ast &&
+				start0 === "steal" &&
+				meta.zone === "rim" &&
+				!/2-on-1|3-on-|numbers|alone|all by himself|ahead of the pack/.test(
+					text,
+				) &&
+				rng.random() < 0.25
+			) {
+				lead = C4.numbers(rng, this.the(t));
+			}
+			if (lead) {
+				res.text = `${lead} ${cap(res.text)}`;
 			}
 		}
 		// content3: a break that started with a teammate's block (the blocked shot was rebounded by his team, and the basket came on the run)
@@ -1949,6 +2192,26 @@ export class FlavorSession {
 		}
 		if (action) {
 			res.action = action;
+		}
+		// content4: what the possession took, the end of a cold stretch, makes from one spot, the shimmy, live-ball points, nobody back,
+		// a glue guy's pass, the bench on its feet after a dunk
+		if (!flags.winner && !heave && notes.length < 2) {
+			const c4 = this.madeNotes4(rng, {
+				t,
+				o,
+				p,
+				ast,
+				meta,
+				fake,
+				orbTrip,
+				missedBefore,
+				start0,
+				trans: !!ctx.trans,
+				wowDunk: !!ctx.wow && shot === "dunk",
+			});
+			if (c4) {
+				notes.push(c4);
+			}
 		}
 		// his shooting line, and the bench after an ankle-breaker
 		if (notes.length < 2 && !flags.winner) {
@@ -2153,6 +2416,12 @@ export class FlavorSession {
 		const hotBefore = shooter ? (this.hot.get(shooter.pid) ?? 0) : 0;
 		const ctx = this.baseCtx(rng, shotT, att?.poss, shooter, ev);
 		ctx.secondChance = secondChance && !meta.putback;
+		ctx.cs = this.clockSets(att, ctx);
+		const oob =
+			this.oobBall && this.oobBall.t === shotT ? this.oobBall : undefined;
+		if (shooter && !fake && !meta.tip) {
+			this.missRun.set(shooter.pid, (this.missRun.get(shooter.pid) ?? 0) + 1);
+		}
 		// a miss by the player who just rebounded is a putback attempt
 		const play: any = {
 			k: "fg",
@@ -2316,20 +2585,28 @@ export class FlavorSession {
 			if (isoSet) {
 				res.text = isoSet.text;
 				action = isoSet.action;
+				ctx.isoSet = true;
 			}
 			const plain = res.text;
 			res.text = this.leadIn(rng, res.text, shotT, ev, att, ctx);
 			if (halfCourt && !isoSet && res.text === plain) {
-				const sp = this.setFor(rng, res.text, {
-					p: shooter,
-					ast: undefined,
-					t: shotT,
-					three,
-					zone: meta.zone,
-					made: false,
-					line: core!,
-				});
-				if (sp) {
+				const ib = this.inboundSetFor(rng, shotT, shooter, oob, att, true);
+				const sp = ib
+					? undefined
+					: this.setFor(rng, res.text, {
+							p: shooter,
+							ast: undefined,
+							t: shotT,
+							three,
+							zone: meta.zone,
+							made: false,
+							line: core!,
+							...ctx.cs,
+						});
+				if (ib) {
+					res.text = `${ib} ${cap(res.text)}`;
+					action = "inbound-set";
+				} else if (sp) {
 					res.text = sp.text;
 					action = sp.action;
 				}
@@ -2342,6 +2619,23 @@ export class FlavorSession {
 			res.action = action;
 		}
 		void score;
+		// content4: a defender sprints back to contest a layup on the break
+		if (
+			shooter &&
+			!blocked &&
+			ctx.trans &&
+			meta.zone === "rim" &&
+			!meta.putback &&
+			notes.length === 0 &&
+			!/dunk|slam|jam|contest|back in time|recover/.test(text) &&
+			rng.random() < 0.2
+		) {
+			const ds = this.floor(shotT === 0 ? 1 : 0);
+			if (ds.length > 0) {
+				const d = weighted(rng, ds, (q) => 0.4 + q.R.spd / 100) ?? ds[0]!;
+				notes.push(C4.sprintBack(rng, d.name));
+			}
+		}
 		if (shooter && notes.length === 0 && rng.random() < 0.6) {
 			const cold = this.shooting.missed(
 				rng,
@@ -2420,8 +2714,12 @@ export class FlavorSession {
 		ctx.trans = false;
 		const s = tovText(rng, play, ctx);
 		let text = `${s.charAt(0).toUpperCase()}${s.slice(1)}.`;
-		if (ctx.chargeTaken && rng.random() < 0.12) {
+		const rc = ctx.chargeTaken ? rng.random() : 1;
+		if (rc < 0.12) {
 			text += ` ${ctx.chargeTaken.name} takes a moment to get up after the contact.`;
+		} else if (rc < 0.24) {
+			// content4: the collision, then the call
+			text = C4.collision(rng) + text;
 		}
 		this.afterPlay(ev.outOfBounds || charge ? "dead" : "tov", t, ctx);
 		this.lastShot = undefined;
@@ -2444,8 +2742,22 @@ export class FlavorSession {
 		if (ctx.chargeTaken) {
 			res.pidHero = ctx.chargeTaken.pid;
 		}
+		// content4: stops in a row, a careless stretch, a dead ball at least
+		const c4 =
+			this.stopNote(rng, o) ??
+			this.tovNote(rng, p, ev.clock) ??
+			(!charge && !play.shotClock && ev.outOfBounds && rng.random() < 0.04
+				? C4.deadBall(rng, this.the(t))
+				: undefined);
 		if (ctx.chargeTaken && !/get up/.test(text) && rng.random() < 0.3) {
-			res.note = benchLine(rng, "hustle", this.the(o), ctx.chargeTaken.name);
+			res.note = benchLine(
+				rng,
+				rng.random() < 0.4 ? "charge" : "hustle",
+				this.the(o),
+				ctx.chargeTaken.name,
+			);
+		} else if (c4) {
+			res.note = c4;
 		} else if (
 			ctx.offFoulUsed &&
 			!this.challengeSaid &&
@@ -2486,6 +2798,11 @@ export class FlavorSession {
 		if (res.action === "loose-ball" && rng.random() < 0.35) {
 			notes.push(benchLine(rng, "hustle", this.the(t), stealer.name));
 		}
+		// content4: stops in a row, a careless stretch
+		const c4 = this.stopNote(rng, t) ?? this.tovNote(rng, victim, ev.clock);
+		if (c4 && notes.length === 0) {
+			notes.push(c4);
+		}
 		this.ato = [false, false];
 		this.finishNotes(res, notes);
 		this.milestoneNotes(rng, res, [stealer]);
@@ -2493,7 +2810,7 @@ export class FlavorSession {
 	}
 
 	// ---- rebounds ----
-	private onRebound(rng: Rng, ev: any): FlavorResult {
+	private onRebound(rng: Rng, ev: any, future?: readonly any[]): FlavorResult {
 		const p = this.pl(ev.pid);
 		const off = ev.type === "orb";
 		const ls = this.lastShot;
@@ -2519,6 +2836,16 @@ export class FlavorSession {
 						`${p.name} rebounds the miss at the line`,
 						`${p.name} pulls down the missed free throw`,
 					]);
+		} else if (
+			!off &&
+			ls?.three &&
+			!ls.blk &&
+			!ls.ft &&
+			this.breakNext(ev.t, future) &&
+			rng.random() < 0.2
+		) {
+			// content4: a long rebound off a missed three that starts a break (the next shot comes within six seconds)
+			text = C4.longRebound(rng, p.name);
 		} else {
 			text = rebText(rng, p, off, !!ls?.three, ownBlock, ls?.blk, {
 				own: off && !ls?.blk && !ls?.ft && ls?.p?.pid === p.pid,
@@ -2531,6 +2858,25 @@ export class FlavorSession {
 		this.startClock = Number.isFinite(ev.clock) ? ev.clock : undefined;
 		text = `${cap(text)}.`;
 		const t: 0 | 1 = ev.t;
+		// content4: the trip's offensive rebounds, each player's
+		let c4: string | undefined;
+		if (off) {
+			const trip =
+				this.tripOrbs && this.tripOrbs.t === t
+					? this.tripOrbs
+					: { t, n: 0, by: new Map<number, number>() };
+			trip.n += 1;
+			trip.by.set(p.pid, (trip.by.get(p.pid) ?? 0) + 1);
+			this.tripOrbs = trip;
+			const k = (this.orbs.get(p.pid) ?? 0) + 1;
+			this.orbs.set(p.pid, k);
+			if ((k === 5 || k === 7 || k === 9) && rng.random() < 0.5) {
+				c4 = C4.orbCount(rng, p.name, k);
+			}
+		} else {
+			this.tripOrbs = undefined;
+			c4 = this.stopNote(rng, t);
+		}
 		if (off) {
 			this.lastReb = { pid: p.pid, own: ls?.p?.pid === p.pid, t };
 			this.startKind = "orb";
@@ -2556,6 +2902,9 @@ export class FlavorSession {
 			res.action = "rebound-battle";
 		}
 		this.milestoneNotes(rng, res, [p]);
+		if (c4 && !res.note) {
+			res.note = c4;
+		}
 		// the battle on the glass, once a half
 		const half = this.half();
 		if (
@@ -2752,6 +3101,56 @@ export class FlavorSession {
 				);
 			}
 		}
+		// content4: two late free throws with the game on them (said on the foul, before the trip)
+		if (
+			notes.length === 0 &&
+			ev.type !== "pfNonShooting" &&
+			this.trip &&
+			this.trip.n >= 2 &&
+			!this.trip.intentional &&
+			this.finalPeriod() &&
+			Number.isFinite(ev.clock) &&
+			ev.clock <= 30 &&
+			this.ftPressureSaid < 3 &&
+			rng.random() < 0.6
+		) {
+			const pressure = C4.pressureFt(
+				rng,
+				score[offT] - score[defT],
+				this.noArticle || this.context.exhibition || this.neutral
+					? undefined
+					: offT === 0,
+			);
+			if (pressure) {
+				this.ftPressureSaid += 1;
+				notes.push(pressure);
+			}
+		}
+		// content4: a hack-a on a poor free-throw shooter, a three-shot foul, a charge that wasn't
+		if (notes.length === 0) {
+			const sh =
+				ev.pidShooting === undefined ? undefined : this.pl(ev.pidShooting);
+			if (
+				ev.type === "pfBonus" &&
+				sh &&
+				this.trip?.intentional &&
+				sh.R.ft < 50 &&
+				rng.random() < 0.6
+			) {
+				const st = this.host.stat(sh.pid);
+				notes.push(C4.hackA(rng, sh.name, st?.ft, st?.fta));
+			} else if (ev.type === "pfTP" && sh && rng.random() < 0.2) {
+				notes.push(C4.threeShotFoul(rng, f.name, sh.name));
+			} else if (
+				ev.type === "pfFG" &&
+				sh &&
+				sh.R.ins < 60 &&
+				/drive|basket|rim|layup|lane/.test(text) &&
+				rng.random() < 0.03
+			) {
+				notes.push(C4.flopAside(rng, f.name));
+			}
+		}
 		if (
 			(ev.type === "pfFG" || ev.type === "pfTP") &&
 			notes.length === 0 &&
@@ -2800,6 +3199,9 @@ export class FlavorSession {
 			}
 		}
 		const keepBall = !!trip?.keepBall;
+		if (lastOfTrip && !keepBall) {
+			this.tripOrbs = undefined;
+		}
 		if (made && lastOfTrip && !keepBall) {
 			this.startKind = "make";
 		} else if (lastOfTrip) {
@@ -2826,7 +3228,25 @@ export class FlavorSession {
 				})
 			: [];
 		res.text = this.tally(text, ev, { p });
+		// content4: free throws in a row
+		const runBefore = this.ftRun.get(p.pid) ?? 0;
+		this.ftRun.set(p.pid, made ? runBefore + 1 : 0);
 		if (
+			made &&
+			runBefore + 1 >= 10 &&
+			(runBefore + 1) % 5 === 0 &&
+			notes.length < 2 &&
+			rng.random() < 0.6
+		) {
+			notes.push(C4.ftStreak(rng, p.name, runBefore + 1));
+		} else if (
+			!made &&
+			runBefore >= 8 &&
+			notes.length < 2 &&
+			rng.random() < 0.5
+		) {
+			notes.push(C4.ftStreakEnded(rng, p.name, runBefore));
+		} else if (
 			firstOfTrip &&
 			notes.length === 0 &&
 			!this.routineSaid.has(p.pid) &&
@@ -3037,10 +3457,61 @@ export class FlavorSession {
 			this.foulTrouble.delete(pid);
 			this.benched.add(pid);
 		}
-		return { text };
+		// content4: when each player checked in (a microwave off the bench), a hockey-line change, the starters back to close it
+		const abs = this.abs(ev.clock);
+		for (const pid of on) {
+			if (abs !== undefined) {
+				this.enteredAt.set(pid, {
+					abs,
+					pts: this.host.stat(pid)?.pts ?? 0,
+				});
+			}
+		}
+		const t: 0 | 1 = ev.t === 1 ? 1 : 0;
+		let note: string | undefined;
+		if (
+			on.length >= 5 &&
+			!this.said4.has(`hockey:${t}`) &&
+			rng.random() < 0.5
+		) {
+			this.said4.add(`hockey:${t}`);
+			note = C4.wholesale(rng, on.length, this.the(t));
+		} else if (
+			this.starters &&
+			this.finalPeriod() &&
+			this.period === this.numPeriods &&
+			Number.isFinite(ev.clock) &&
+			ev.clock <= 300 &&
+			!this.said4.has(`close:${t}`) &&
+			!/reserve|bench|rest|breather|second unit/i.test(text)
+		) {
+			const now = new Set(
+				this.host
+					.onCourt(t)
+					.filter((pid) => !off.includes(pid))
+					.concat(on),
+			);
+			const st = this.starters[t];
+			if (
+				st.length === 5 &&
+				now.size === 5 &&
+				st.every((pid) => now.has(pid)) &&
+				on.every((pid) => st.includes(pid)) &&
+				rng.random() < 0.6
+			) {
+				this.said4.add(`close:${t}`);
+				note = C4.closingFive(rng, this.the(t));
+			}
+		}
+		return note ? { text, note } : { text };
 	}
 
-	private onTimeout(rng: Rng, ev: any, score: [number, number]): FlavorResult {
+	private onTimeout(
+		rng: Rng,
+		ev: any,
+		score: [number, number],
+		future?: readonly any[],
+	): FlavorResult {
 		const t: 0 | 1 = ev.t;
 		const o: 0 | 1 = t === 0 ? 1 : 0;
 		const opts: Parameters<typeof timeoutText>[3] = {
@@ -3057,6 +3528,8 @@ export class FlavorSession {
 			}
 		}
 		this.ato[t] = true;
+		this.atoAdvance[t] =
+			ev.advancesBall && Number.isFinite(ev.clock) ? ev.clock : undefined;
 		this.startKind = "dead";
 		this.pending = undefined;
 		this.lastShot = undefined;
@@ -3065,10 +3538,27 @@ export class FlavorSession {
 		const res: FlavorResult = {
 			text: timeoutText(rng, this.the(t), ev.numLeft ?? 0, opts),
 		};
+		// content4: icing a shooter: the next play is the other team's free throw, late in the game
+		if (
+			this.finalPeriod() &&
+			Number.isFinite(ev.clock) &&
+			ev.clock <= 120 &&
+			rng.random() < 0.6
+		) {
+			for (const f of future ?? []) {
+				if (isStatEvent(f) || f.type === "sub" || f.type === "timeouts") {
+					continue;
+				}
+				if ((f.type === "ft" || f.type === "missFt") && !f.tech && f.t === o) {
+					res.note = C4.iceShooter(rng, this.pl(f.pid).name);
+				}
+				break;
+			}
+		}
 		// a big lead that has been slipping away
 		const had = this.flow.largest[t];
 		const now = score[t] - score[o];
-		if (had >= 12 && now <= 4 && rng.random() < 0.6) {
+		if (!res.note && had >= 12 && now <= 4 && rng.random() < 0.6) {
 			res.note =
 				now > 0
 					? pickV(rng, [
@@ -3127,11 +3617,18 @@ export class FlavorSession {
 			blocker: this.lastShot?.blk,
 		});
 		const keeps = other;
-		void keeps;
+		// content4: the inbound that follows, for a set out of it (a ball out off a shot or a block is a baseline inbound)
+		this.oobBall = {
+			t: keeps,
+			baseline: prev !== "other" || rng.random() < 0.4,
+		};
 		this.lastShot = undefined;
 		this.startKind = "dead";
 		this.lastReb = undefined;
 		this.defReb = undefined;
+		if (this.tripOrbs && this.tripOrbs.t !== keeps) {
+			this.tripOrbs = undefined;
+		}
 		return { text };
 	}
 
@@ -3153,9 +3650,198 @@ export class FlavorSession {
 		this.startKind = kind as StartKind;
 		this.lastReb = undefined;
 		this.defReb = undefined;
+		this.tripOrbs = undefined;
 		if (kind !== "steal") {
 			this.stealer = undefined;
 		}
+	}
+
+	// ---- content4 ----
+	// The shot clock around a half-court shot, for its set: early offense (a drag screen: 3 to 8 seconds into a possession won on a stop or
+	// after a make) and a stalled possession that was reset (15 seconds or more, not on a second chance; the seconds then left on the
+	// shot clock, about four more than at the shot). Nothing on a break, a shot late in the clock, or with the shot clock off
+	private clockSets(
+		att: Attempt | undefined,
+		ctx: any,
+	): { early?: boolean; reset?: number } {
+		const poss = att?.poss;
+		if (
+			!att ||
+			poss === undefined ||
+			!Number.isFinite(poss) ||
+			ctx.trans ||
+			this.lateInShotClock(att) ||
+			!Number.isFinite(att.clock) ||
+			att.clock + poss < this.shotClock
+		) {
+			return {};
+		}
+		const out: { early?: boolean; reset?: number } = {};
+		if (
+			poss >= 3 &&
+			poss <= 8 &&
+			(this.startKind === "drb" ||
+				this.startKind === "steal" ||
+				this.startKind === "make")
+		) {
+			out.early = true;
+		}
+		if (poss >= 15 && this.startKind !== "orb") {
+			out.reset = Math.max(3, Math.round(this.shotClock - poss + 4));
+		}
+		return out;
+	}
+
+	// A set run out of a dead ball that went out of bounds: the first shot of the possession, within a few seconds of the inbound
+	private inboundSetFor(
+		rng: Rng,
+		t: 0 | 1,
+		p: FPlayer,
+		oob: { t: 0 | 1; baseline: boolean } | undefined,
+		att: Attempt | undefined,
+		pass: boolean,
+	) {
+		if (
+			!oob ||
+			oob.t !== t ||
+			att?.poss === undefined ||
+			att.poss > 6 ||
+			rng.random() >= 0.4
+		) {
+			return undefined;
+		}
+		return C4.inboundSet(rng, this.the(t), p.name, oob.baseline, pass);
+	}
+
+	// Does team t's next shot come within six seconds of the possession starting (a break)?
+	private breakNext(t: 0 | 1, future: readonly any[] | undefined) {
+		for (const f of future ?? []) {
+			if (isStatEvent(f) || f.type === "sub" || f.type === "timeouts") {
+				continue;
+			}
+			return (
+				typeof f.type === "string" &&
+				f.type.startsWith("fga") &&
+				f.t === t &&
+				typeof f.poss === "number" &&
+				f.poss <= 6
+			);
+		}
+		return false;
+	}
+
+	// One note after a made basket, the first that applies (each now and then)
+	private madeNotes4(
+		rng: Rng,
+		o: {
+			t: 0 | 1;
+			o: 0 | 1;
+			p: FPlayer;
+			ast: FPlayer | undefined;
+			meta: ShotMeta;
+			fake: boolean;
+			orbTrip: { t: 0 | 1; n: number; by: Map<number, number> } | undefined;
+			missedBefore: number;
+			start0: StartKind;
+			trans: boolean;
+			wowDunk: boolean;
+		},
+	): string | undefined {
+		const { p, meta } = o;
+		// the offensive rebounds of this trip: a third chance or more
+		if (o.orbTrip && o.orbTrip.n >= 2 && rng.random() < 0.6) {
+			return C4.tripChances(
+				rng,
+				p.name,
+				o.orbTrip.n + 1,
+				o.orbTrip.by.get(p.pid) ?? 0,
+				meta.putback,
+			);
+		}
+		if (o.missedBefore >= 6 && rng.random() < 0.6) {
+			return C4.coldEnds(rng, p.name, o.missedBefore);
+		}
+		// makes from one spot: midrange or the block, the fourth and the sixth
+		if (
+			!o.fake &&
+			!meta.putback &&
+			!meta.tip &&
+			(meta.zone === "mid" || meta.zone === "post") &&
+			!meta.three
+		) {
+			const key = `${p.pid}:${meta.zone}`;
+			const n = (this.zoneMakes.get(key) ?? 0) + 1;
+			this.zoneMakes.set(key, n);
+			if ((n === 4 || n === 6) && rng.random() < 0.35) {
+				return C4.spotMakes(rng, p.name, n, meta.zone);
+			}
+		}
+		if (
+			meta.three &&
+			!o.fake &&
+			!o.ast &&
+			p.R.tp >= 65 &&
+			p.R.drb >= 55 &&
+			!this.said4.has(`shimmy:${p.pid}`) &&
+			rng.random() < 0.06
+		) {
+			this.said4.add(`shimmy:${p.pid}`);
+			return C4.shimmy(rng, p.name);
+		}
+		if (o.start0 === "steal" && o.trans && rng.random() < 0.2) {
+			return C4.liveBall(rng, this.the(o.t));
+		}
+		if (o.trans && rng.random() < 0.06) {
+			return C4.nobodyBack(rng, this.the(o.o));
+		}
+		if (
+			o.ast &&
+			archetypeOf(o.ast) === "glue" &&
+			!this.said4.has(`glue:${o.ast.pid}`) &&
+			rng.random() < 0.015
+		) {
+			this.said4.add(`glue:${o.ast.pid}`);
+			return C4.glueGuy(rng, o.ast.name);
+		}
+		if (o.wowDunk && rng.random() < 0.15) {
+			return benchLine(rng, "dunk", this.the(o.t), p.name);
+		}
+		return undefined;
+	}
+
+	// Stops in a row by team d (a defensive rebound, a turnover): the third and the fifth are said now and then
+	private stopNote(rng: Rng, d: 0 | 1) {
+		this.stops[d] += 1;
+		const n = this.stops[d];
+		const w = n === 3 ? 0.04 : n === 5 ? 0.3 : n === 7 ? 0.5 : 0;
+		const key = `stops:${d}:${this.period}`;
+		if (w > 0 && !this.said4.has(key) && rng.random() < w) {
+			this.said4.add(key);
+			return C4.stopsLine(rng, n, this.the(d), this.the(d === 0 ? 1 : 0));
+		}
+		return undefined;
+	}
+
+	// A player's turnovers: three within six minutes of game time, once a half
+	private tovNote(rng: Rng, p: FPlayer, clock: number | undefined) {
+		const abs = this.abs(clock);
+		if (abs === undefined) {
+			return undefined;
+		}
+		const ts = (this.tovTimes.get(p.pid) ?? []).filter((x) => abs - x <= 360);
+		ts.push(abs);
+		this.tovTimes.set(p.pid, ts);
+		const key = `tov:${p.pid}:${this.half()}`;
+		if (ts.length >= 3 && !this.said4.has(key) && rng.random() < 0.6) {
+			this.said4.add(key);
+			return C4.tovStreak(
+				rng,
+				p.name,
+				ts.length,
+				Math.max(1, Math.ceil((abs - ts[0]!) / 60)),
+			);
+		}
+		return undefined;
 	}
 
 	// ---- lead-ins: out of a timeout, two-for-one, holding for the last shot ----
@@ -3182,7 +3868,19 @@ export class FlavorSession {
 		const poss = att?.poss;
 		if (this.ato[t]) {
 			this.ato[t] = false;
-			return lead("Out of the timeout: ");
+			// content4: a designed play out of the timeout, or the ball advanced to the frontcourt late
+			// (not before a heave or a buzzer shot: a designed play doesn't end in a shot from beyond half court)
+			const adv = this.atoAdvance[t];
+			this.atoAdvance[t] = undefined;
+			const plainShot =
+				!ctx.ptype &&
+				!/half court|three-quarters|full court|heave|launches|horn|buzzer|time expiring/.test(
+					text,
+				);
+			if (plainShot && adv !== undefined && adv <= 24 && rng.random() < 0.5) {
+				return lead(C4.advanceLead(rng));
+			}
+			return lead(plainShot ? C4.atoLead(rng) : "Out of the timeout: ");
 		}
 		if (
 			!this.twoForOne &&
@@ -3193,7 +3891,7 @@ export class FlavorSession {
 			rng.random() < 0.3
 		) {
 			this.twoForOne = true;
-			return lead("Going for the two-for-one, ");
+			return lead(C4.twoForOneLead(rng));
 		}
 		if (
 			!this.lastShotSaid &&
@@ -3208,14 +3906,18 @@ export class FlavorSession {
 			const o: 0 | 1 = t === 0 ? 1 : 0;
 			if (!(this.finalPeriod() && sc[t] < sc[o]) && !/horn|buzzer/.test(text)) {
 				this.lastShotSaid = true;
-				return lead("Holding for the last shot, ");
+				return lead(C4.lastShotLead(rng));
 			}
 		}
 		// a second chance off an offensive rebound (not a putback, which says so itself)
+		// (never before an isolation: the clear-out is a new set, not the putback of a second chance)
 		if (
 			ctx.secondChance &&
 			!ctx.trans &&
-			!/putback|offensive|second|tip|board|rebound/.test(text) &&
+			!ctx.isoSet &&
+			!/putback|offensive|second|tip|board|rebound|isolat|sizes up|one-on-one|clears? out|on an island/.test(
+				text,
+			) &&
 			rng.random() < 0.25
 		) {
 			return lead(secondChanceLead(rng, !!ctx.made));
@@ -3249,6 +3951,8 @@ export class FlavorSession {
 		const marginAfter = score[t] - score[opp];
 		const abs = this.abs(o.clock);
 
+		// (content4: a score ends the other team's string of stops)
+		this.stops[opp] = 0;
 		// ---- the run, tracked from every basket and free throw ----
 		const run = this.run;
 		let ended = "";
@@ -3353,6 +4057,34 @@ export class FlavorSession {
 				`${p.name} has 10 in the ${which} already.`,
 				`${p.name} is taking over this ${which}: 10 points and counting.`,
 			]);
+		} else if (qp >= 15 && qp - pts < 15 && rng.random() < 0.7) {
+			// content4: a quarter high, "16 in the third quarter alone"
+			const which =
+				this.period > this.numPeriods
+					? "overtime"
+					: `${C4.ordWord(this.period)} ${this.periodWord()}`;
+			tenNote = C4.quarterHigh(rng, p.name, qp, which);
+		}
+		// content4: a microwave off the bench, 8 or more points within four minutes of checking in (once)
+		const entered = this.enteredAt.get(p.pid);
+		if (
+			!tenNote &&
+			reserve &&
+			entered &&
+			abs !== undefined &&
+			!this.said4.has(`micro:${p.pid}`)
+		) {
+			const since = (this.host.stat(p.pid)?.pts ?? 0) - entered.pts;
+			const secs = abs - entered.abs;
+			if (since >= 8 && secs <= 240 && secs > 0 && rng.random() < 0.6) {
+				this.said4.add(`micro:${p.pid}`);
+				tenNote = C4.microwave(
+					rng,
+					p.name,
+					since,
+					Math.max(1, Math.ceil(secs / 60)),
+				);
+			}
 		}
 
 		// ---- the finish: game-winners and forcing overtime, from what the sim goes on to log ----
@@ -3406,6 +4138,9 @@ export class FlavorSession {
 							])
 						: `That puts ${this.the(t)} ahead for good.`,
 				);
+				if (when === " at the buzzer") {
+					this.buzzerWinner = true;
+				}
 			} else if (
 				!ahead.sawOvertime &&
 				marginBefore <= 0 &&
@@ -3498,6 +4233,21 @@ export class FlavorSession {
 					: crowdLine(rng, "tight", this.the(t));
 		} else if (runNote && homeKnown && rng.random() < 0.3) {
 			crowdNote = homeCrowd(rng, t === 0, "run", this.the(t));
+		} else if (
+			homeKnown &&
+			!this.context.exhibition &&
+			!this.neutral &&
+			!this.said4.has("exits") &&
+			this.finalPeriod() &&
+			this.period === this.numPeriods &&
+			(o.clock ?? 0) >= 120 &&
+			(o.clock ?? 0) <= 420 &&
+			score[1] - score[0] >= 20 &&
+			rng.random() < 0.5
+		) {
+			// content4: the home crowd heads for the exits in a blowout (once)
+			this.said4.add("exits");
+			crowdNote = C4.exits(rng, Math.round((o.clock ?? 0) / 60));
 		}
 
 		if (ended) {
@@ -3548,6 +4298,8 @@ export class FlavorSession {
 				BLK: 0,
 				dd: false,
 				td: false,
+				t20: false,
+				f5: false,
 			};
 			const now = {
 				PTS: st.pts,
@@ -3584,7 +4336,34 @@ export class FlavorSession {
 			const tens = keys.filter((k) => now[k] >= 10);
 			const line = (ks: readonly (typeof keys)[number][]) =>
 				ks.map((k) => `${now[k]} ${LABEL[k]}`);
-			const nextState = { ...now, dd: before.dd, td: before.td };
+			const nextState = {
+				...now,
+				dd: before.dd,
+				td: before.td,
+				t20: before.t20,
+				f5: before.f5,
+			};
+			// content4: a 20-20 (points with rebounds or assists) and a five-by-five
+			const twenty = (["REB", "AST"] as const).find(
+				(k) => now.PTS >= 20 && now[k] >= 20,
+			);
+			if (twenty && !before.t20) {
+				nextState.t20 = true;
+				notes.push(
+					C4.twentyTwenty(
+						rng,
+						short,
+						`${now.PTS} points`,
+						`${now[twenty]} ${LABEL[twenty]}`,
+					),
+				);
+				said = true;
+			}
+			if (!before.f5 && keys.every((k) => now[k] >= 5)) {
+				nextState.f5 = true;
+				notes.push(C4.fiveByFive(rng, short));
+				said = true;
+			}
 			if (tens.length >= 3 && !before.td) {
 				nextState.td = true;
 				nextState.dd = true;

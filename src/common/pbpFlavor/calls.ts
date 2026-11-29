@@ -3,7 +3,7 @@
 // notes. Everything here only words what the sim already logged; choices come from the session's seeded generator, never Math.random.
 import { pickV } from "./variety.ts";
 import type { Rng } from "./rng.ts";
-import { aRun, cap, type FPlayer } from "./types.ts";
+import { aRun, bare, cap, type FPlayer } from "./types.ts";
 
 // ---- the player's style, from his ratings (never from the sim's state) ----
 export type Archetype =
@@ -466,6 +466,7 @@ export const streakLine = (rng: Rng, name: string, pts: number, team: string) =>
 		`${pts} straight points for ${name}.`,
 		`${name} is doing it all himself: ${pts} in a row for ${team}.`,
 		`It's the ${name} show: ${pts} straight.`,
+		`That's ${pts} straight ${bare(team)} points, all from ${name}.`,
 	]);
 
 export const hotLine = (rng: Rng, name: string, n: number) =>
