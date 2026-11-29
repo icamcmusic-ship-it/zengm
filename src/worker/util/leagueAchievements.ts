@@ -4,6 +4,7 @@ import { changeLog } from "../db/changeLog.ts";
 import { g, helpers, lock, local, logEvent, toUI } from "./index.ts";
 import { featureOn, featureOption } from "./nativeFeatures.ts";
 import { getWrapped, memoize, yieldToWorker } from "./wrappedData.ts";
+import { withForegroundWaiting, yieldToForeground } from "./foreground.ts";
 import {
 	applyNativeRules,
 	completedSeasons,
@@ -109,15 +110,20 @@ const readExtras = async (): Promise<AExtras> => {
 };
 
 // Drains the engine, letting the worker handle other messages every few dozen milliseconds
-const drive = async <T>(it: Generator<unknown, T>): Promise<T> => {
+// In the background (a warm-up), in shorter slices and waiting while the UI waits for something (foreground.ts)
+const drive = async <T>(
+	it: Generator<unknown, T>,
+	background = false,
+): Promise<T> => {
 	let last = performance.now();
+	const slice = background ? 15 : 40;
 	for (;;) {
 		const r = it.next();
 		if (r.done) {
 			return r.value;
 		}
-		if (performance.now() - last > 40) {
-			await yieldToWorker();
+		if (performance.now() - last > slice) {
+			await (background ? yieldToForeground() : yieldToWorker());
 			last = performance.now();
 		}
 	}
@@ -138,12 +144,20 @@ export const getLeagueAchievements = async (
 		changeLog.store("teams"),
 		g.get("phase"),
 	].join(",");
-	return memoize(built, `leagueAchievements|${sig}`, async () => {
+	const p = memoize(built, `leagueAchievements|${sig}`, async () => {
 		const extras = await readExtras();
+		if (background) {
+			await yieldToForeground();
+		}
 		const data = toAData(built.L, extras);
-		const run = applyNativeRules(await drive(computeAchievements(data)), data);
+		const run = applyNativeRules(
+			await drive(computeAchievements(data), background),
+			data,
+		);
 		return { data, run };
 	});
+	// A request may be deduped with a warm-up's computation, which waits while a request is in progress
+	return background ? p : withForegroundWaiting(p);
 };
 
 const RARITY_SCORE: Record<Rarity, number> = {
