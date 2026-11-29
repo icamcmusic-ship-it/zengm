@@ -195,8 +195,31 @@ export const liveShownTiers = (
 	cutoffs: TieredBadgeCutoffs,
 ) => {
 	const r = withShownTraits(p, row, season);
-	return assignTiers(r, r.ovr ?? 0, cutoffs, prevTiers(p, season, true)).t;
+	const prev = prevTiers(p, season, true);
+	// Pages like Draft Scouting read every prospect's tiers on every load; the tiers are a pure function of the row, the prev tiers and the
+	// cutoffs, so the answer for the same inputs is kept
+	let byCutoffs = liveTiersMemo.get(cutoffs);
+	if (!byCutoffs) {
+		byCutoffs = new Map();
+		liveTiersMemo.set(cutoffs, byCutoffs);
+	}
+	const memoKey = `${JSON.stringify(r)}|${prev === undefined ? "" : JSON.stringify(prev)}`;
+	const hit = byCutoffs.get(memoKey);
+	if (hit) {
+		return { ...hit };
+	}
+	const t = assignTiers(r, r.ovr ?? 0, cutoffs, prev).t;
+	if (byCutoffs.size >= MAX_LIVE_TIERS_MEMO) {
+		byCutoffs.clear();
+	}
+	byCutoffs.set(memoKey, { ...t });
+	return t;
 };
+const liveTiersMemo = new WeakMap<
+	TieredBadgeCutoffs,
+	Map<string, Record<string, Tier>>
+>();
+const MAX_LIVE_TIERS_MEMO = 2000;
 
 /**
  * Recompute everyone's tiers for the current season (preseason after development, a new league, or the first use in an existing

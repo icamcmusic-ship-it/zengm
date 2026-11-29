@@ -545,13 +545,10 @@ const CLASSIFY_MEMO_MAX = 5000;
 let warmToken = 0;
 export const warmProspectArchetypes = () => {
 	// Not in tests: only there to save a visible wait in the UI
-	if (
-		__NODE_ENV === "test" ||
-		__SPORT !== "basketball" ||
-		!featureOn("archetypes")
-	) {
+	if (__NODE_ENV === "test" || __SPORT !== "basketball") {
 		return;
 	}
+	const archetypesOn = featureOn("archetypes");
 	const token = ++warmToken;
 	const lid = g.get("lid");
 	const busy = () =>
@@ -566,31 +563,37 @@ export const warmProspectArchetypes = () => {
 			if (busy()) {
 				return;
 			}
-			// (archv3: the neighbours' index and the names table are built once, here rather than on the first reading.
-			// Several hundred ms, so it waits until the first page is shown, and any reading that comes first builds them itself)
-			await yieldToForeground();
-			if (busy()) {
-				return;
-			}
-			warmArchetypeEngine();
-			await yieldToForeground();
-			if (busy()) {
-				return;
-			}
-			const norms = await getLeagueNorms();
-			const prospects = await idb.cache.players.indexGetAll(
-				"playersByTid",
-				PLAYER.UNDRAFTED,
-			);
-			for (let i = 0; i < prospects.length; i += 4) {
+			if (archetypesOn) {
+				// (archv3: the neighbours' index and the names table are built once, here rather than on the first reading.
+				// Several hundred ms, so it waits until the first page is shown, and any reading that comes first builds them itself)
+				await yieldToForeground();
 				if (busy()) {
 					return;
 				}
-				for (const p of prospects.slice(i, i + 4)) {
-					archetypeFor(p, norms);
-				}
+				warmArchetypeEngine();
 				await yieldToForeground();
+				if (busy()) {
+					return;
+				}
+				const norms = await getLeagueNorms();
+				const prospects = await idb.cache.players.indexGetAll(
+					"playersByTid",
+					PLAYER.UNDRAFTED,
+				);
+				for (let i = 0; i < prospects.length; i += 4) {
+					if (busy()) {
+						return;
+					}
+					for (const p of prospects.slice(i, i + 4)) {
+						archetypeFor(p, norms);
+					}
+					await yieldToForeground();
+				}
 			}
+			// The rest of what Draft Scouting reads of each prospect and keeps: his traits as scouted, his badges and his real
+			// player comps. (A dynamic import: that module reaches the core namespaces, which this one is part of)
+			const { warmDraftScouting } = await import("../draft/scoutingWarm.ts");
+			await warmDraftScouting(busy, yieldToForeground);
 		} catch (error) {
 			// Only a warm-up: the page reads them itself if this fails
 			console.error(error);

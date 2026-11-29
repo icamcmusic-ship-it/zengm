@@ -185,6 +185,76 @@ const getSeason = async (
 	};
 };
 
+// Draft Scouting shows this many classes at a time (Previous/Next). Only those are worked out when the page loads; the classes of
+// another page are asked for when it is shown (getDraftScoutingSeasons). Every class is worked out on its own, so a class is the
+// same whichever page it is on
+export const DRAFT_SCOUTING_PAGE_SIZE = 3;
+
+const getUpcoming = async () => {
+	const fantasyDraft = g.get("phase") === PHASE.FANTASY_DRAFT;
+
+	// In fantasy draft, use temp tid
+	const tid = fantasyDraft ? PLAYER.UNDRAFTED_FANTASY_TEMP : PLAYER.UNDRAFTED;
+
+	// Once a new draft class is generated, if the next season hasn't started, need to bump up year numbers
+	const seasonOffset = g.get("phase") >= PHASE.RESIGN_PLAYERS ? 1 : 0;
+
+	const firstSeason = g.get("season") + seasonOffset;
+
+	const players = (
+		await idb.cache.players.indexGetAll("playersByDraftYearRetiredYear", [
+			[firstSeason],
+			[Infinity, Infinity],
+		])
+	).filter((p) => p.tid === tid);
+
+	let maxDraftYear = firstSeason + 2;
+	for (const p of players) {
+		if (p.draft.year > maxDraftYear) {
+			maxDraftYear = p.draft.year;
+		}
+	}
+
+	const allSeasons: number[] = [];
+	for (let season = firstSeason; season <= maxDraftYear; season++) {
+		allSeasons.push(season);
+	}
+
+	return { allSeasons, fantasyDraft, players };
+};
+
+const getSeasons = async (
+	players: Player[],
+	wanted: readonly number[],
+	fantasyDraft: boolean,
+) => {
+	const wantedSet = new Set(wanted);
+	const wantedPlayers = players.filter((p) => wantedSet.has(p.draft.year));
+	const traitContext = await getTraitViewContext();
+	// (a class's room only reads that class, so only the classes shown are needed)
+	const rooms = fantasyDraft
+		? new Map<number, ProspectRoom>()
+		: await getProspectRooms(wantedPlayers);
+	const seasons: Awaited<ReturnType<typeof getSeason>>[] = [];
+	for (const season of wanted) {
+		seasons.push(
+			await getSeason(wantedPlayers, season, traitContext, fantasyDraft, rooms),
+		);
+	}
+	return seasons;
+};
+
+// The classes of another page of Draft Scouting (upcoming classes only)
+export const getDraftScoutingSeasons = async (wanted: number[]) => {
+	const { allSeasons, fantasyDraft, players } = await getUpcoming();
+	const valid = new Set(allSeasons);
+	return getSeasons(
+		players,
+		wanted.filter((season) => valid.has(season)),
+		fantasyDraft,
+	);
+};
+
 export default defineView({
 	id: "draftScouting",
 	load: async ({ updateEvents }) => {
@@ -194,42 +264,13 @@ export default defineView({
 			// The linked college league card
 			updateEvents.has("gameAttributes")
 		) {
-			const fantasyDraft = g.get("phase") === PHASE.FANTASY_DRAFT;
+			const { allSeasons, fantasyDraft, players } = await getUpcoming();
 
-			// In fantasy draft, use temp tid
-			const tid = fantasyDraft
-				? PLAYER.UNDRAFTED_FANTASY_TEMP
-				: PLAYER.UNDRAFTED;
-
-			// Once a new draft class is generated, if the next season hasn't started, need to bump up year numbers
-			const seasonOffset = g.get("phase") >= PHASE.RESIGN_PLAYERS ? 1 : 0;
-
-			const firstSeason = g.get("season") + seasonOffset;
-
-			const players = (
-				await idb.cache.players.indexGetAll("playersByDraftYearRetiredYear", [
-					[firstSeason],
-					[Infinity, Infinity],
-				])
-			).filter((p) => p.tid === tid);
-
-			let maxDraftYear = firstSeason + 2;
-			for (const p of players) {
-				if (p.draft.year > maxDraftYear) {
-					maxDraftYear = p.draft.year;
-				}
-			}
-
-			const traitContext = await getTraitViewContext();
-			const rooms = fantasyDraft
-				? new Map<number, ProspectRoom>()
-				: await getProspectRooms(players);
-			const seasons: Awaited<ReturnType<typeof getSeason>>[] = [];
-			for (let season = firstSeason; season <= maxDraftYear; season++) {
-				seasons.push(
-					await getSeason(players, season, traitContext, fantasyDraft, rooms),
-				);
-			}
+			const seasons = await getSeasons(
+				players,
+				allSeasons.slice(0, DRAFT_SCOUTING_PAGE_SIZE),
+				fantasyDraft,
+			);
 
 			// Linked college league (pro leagues only): which one, and what was imported
 			const linked = g.get("linkedCollege");
@@ -249,7 +290,11 @@ export default defineView({
 					__SPORT === "basketball" &&
 					g.get("leagueType") !== "college" &&
 					!fantasyDraft,
+				// Every upcoming class
+				allSeasons,
+				// The first page's classes, worked out
 				seasons,
+				pageSize: DRAFT_SCOUTING_PAGE_SIZE,
 				scoutingStatus:
 					featureOn("scoutingSystem") && !fantasyDraft
 						? await getScoutingStatus()

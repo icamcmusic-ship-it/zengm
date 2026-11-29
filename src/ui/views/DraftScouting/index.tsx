@@ -1,4 +1,9 @@
-import { useState } from "react";
+import {
+	startTransition,
+	useEffect,
+	useState,
+	useSyncExternalStore,
+} from "react";
 import { toWorker } from "../../util/toWorker.ts";
 import { useFeatureOn } from "../../util/nativeFeatures.ts";
 import DraftClass from "./DraftClass.tsx";
@@ -11,12 +16,31 @@ import { helpers } from "../../util/helpers.ts";
 import { AllClassesPanel } from "../../components/RegenerateRatings/AllClassesPanel.tsx";
 import { RegenerateRatingsButton } from "../../components/RegenerateRatings/RegenerateRatingsButton.tsx";
 
-const PAGE_SIZE = 3;
+// Bootstrap's xxl breakpoint: the classes of a page are side by side from here on, tabs below it
+const XXL_QUERY = "(min-width: 1400px)";
+const subscribeXxl = (callback: () => void) => {
+	if (typeof window.matchMedia !== "function") {
+		return () => {};
+	}
+	const mediaQueryList = window.matchMedia(XXL_QUERY);
+	mediaQueryList.addEventListener("change", callback);
+	return () => {
+		mediaQueryList.removeEventListener("change", callback);
+	};
+};
+const getXxl = () =>
+	typeof window.matchMedia === "function" &&
+	window.matchMedia(XXL_QUERY).matches;
+const useIsXxl = () => useSyncExternalStore(subscribeXxl, getXxl);
+
+type SeasonInfo = View<"draftScouting">["seasons"][number];
 
 const DraftScouting = ({
+	allSeasons,
 	canLink,
 	fantasyDraft,
 	linkedCollege,
+	pageSize,
 	seasons,
 	scoutingStatus,
 }: View<"draftScouting">) => {
@@ -37,26 +61,76 @@ const DraftScouting = ({
 	const [page, setPage] = useState(0);
 	const [regeneratingAll, setRegeneratingAll] = useState(false);
 
-	if (seasons.length <= PAGE_SIZE && page !== 0) {
+	if (allSeasons.length <= pageSize && page !== 0) {
 		setPage(0);
 	}
 
-	const pagination = seasons.length > PAGE_SIZE;
-	const maxPage = Math.ceil(seasons.length / PAGE_SIZE) - 1;
+	const pagination = allSeasons.length > pageSize;
+	const maxPage = Math.ceil(allSeasons.length / pageSize) - 1;
 	const enablePrevious = pagination && page > 0;
 	const enableNext = pagination && page < maxPage;
 
-	let seasonsToDisplay;
-	if (pagination) {
-		const indexStart = page * PAGE_SIZE;
-		const indexEnd = indexStart + PAGE_SIZE;
-		seasonsToDisplay = seasons.slice(indexStart, indexEnd);
-	} else {
+	// The worker sends the first page's classes; another page's are asked for when it is shown, and again whenever the page's
+	// data is updated (`seasons` is new then)
+	const [otherPage, setOtherPage] = useState<
+		{ page: number; seasons: SeasonInfo[] } | undefined
+	>();
+	useEffect(() => {
+		if (page === 0) {
+			return;
+		}
+		let cancelled = false;
+		const indexStart = page * pageSize;
+		(async () => {
+			const result = await toWorker(
+				"main",
+				"draftScoutingSeasons",
+				allSeasons.slice(indexStart, indexStart + pageSize),
+			);
+			if (!cancelled) {
+				setOtherPage({ page, seasons: result });
+			}
+		})();
+		return () => {
+			cancelled = true;
+		};
+	}, [allSeasons, page, pageSize, seasons]);
+
+	let seasonsToDisplay: SeasonInfo[] | undefined;
+	if (page === 0) {
 		seasonsToDisplay = seasons;
+	} else if (otherPage?.page === page) {
+		seasonsToDisplay = otherPage.seasons;
 	}
 
 	const activeOffset =
-		selectedOffset < seasonsToDisplay.length ? selectedOffset : 0;
+		seasonsToDisplay && selectedOffset < seasonsToDisplay.length
+			? selectedOffset
+			: 0;
+
+	// Each class is a big table, so only the ones that can be seen are rendered: narrower than xxl only the selected tab's class
+	// (and the ones selected before, so they keep their state), at xxl the selected one first and the others right after it
+	// has been shown
+	const isXxl = useIsXxl();
+	const activeSeason = seasonsToDisplay?.[activeOffset]?.season;
+	const [mounted, setMounted] = useState<ReadonlySet<number>>(() => new Set());
+	const [allMounted, setAllMounted] = useState(false);
+	if (activeSeason !== undefined && !mounted.has(activeSeason)) {
+		setMounted(new Set([...mounted, activeSeason]));
+	}
+	useEffect(() => {
+		if (!isXxl || allMounted) {
+			return;
+		}
+		const timeoutId = setTimeout(() => {
+			startTransition(() => {
+				setAllMounted(true);
+			});
+		}, 0);
+		return () => {
+			clearTimeout(timeoutId);
+		};
+	}, [allMounted, isXxl]);
 
 	return (
 		<>
@@ -86,7 +160,7 @@ const DraftScouting = ({
 
 			{canLink ? <LinkedCollege linkedCollege={linkedCollege} /> : null}
 
-			{godMode && !fantasyDraft && seasons.length > 1 ? (
+			{godMode && !fantasyDraft && allSeasons.length > 1 ? (
 				<div className="mb-3">
 					<button
 						className="btn btn-outline-god-mode"
@@ -94,11 +168,7 @@ const DraftScouting = ({
 						onClick={async () => {
 							setRegeneratingAll(true);
 							try {
-								await toWorker(
-									"main",
-									"regenerateAllDraftClasses",
-									seasons.map((info) => info.season),
-								);
+								await toWorker("main", "regenerateAllDraftClasses", allSeasons);
 							} finally {
 								setRegeneratingAll(false);
 							}
@@ -108,12 +178,10 @@ const DraftScouting = ({
 					</button>
 				</div>
 			) : null}
-			{regeneratorOn ? (
-				<RegenerateRatingsButton seasons={seasons.map((info) => info.season)} />
-			) : null}
+			{regeneratorOn ? <RegenerateRatingsButton seasons={allSeasons} /> : null}
 			{!fantasyDraft && (regeneratorOn || collegeStatsOn) ? (
 				<AllClassesPanel
-					seasons={seasons.map((info) => info.season)}
+					seasons={allSeasons}
 					showStats={collegeStatsOn}
 					showRatings={regeneratorOn}
 				/>
@@ -144,48 +212,58 @@ const DraftScouting = ({
 				</div>
 			) : null}
 
-			{seasonsToDisplay.length > 1 ? (
-				<ul className="nav nav-tabs mb-3 d-xxl-none">
-					{seasonsToDisplay.map((info, offset) => (
-						<li className="nav-item" key={info.season}>
-							<button
-								type="button"
-								className={`nav-link${offset === activeOffset ? " active" : ""}`}
-								onClick={() => {
-									setSelectedOffset(offset);
-								}}
-							>
-								{info.season}
-							</button>
-						</li>
-					))}
-				</ul>
-			) : null}
+			{seasonsToDisplay === undefined ? (
+				<p className="text-body-secondary">Loading…</p>
+			) : (
+				<>
+					{seasonsToDisplay.length > 1 ? (
+						<ul className="nav nav-tabs mb-3 d-xxl-none">
+							{seasonsToDisplay.map((info, offset) => (
+								<li className="nav-item" key={info.season}>
+									<button
+										type="button"
+										className={`nav-link${offset === activeOffset ? " active" : ""}`}
+										onClick={() => {
+											setSelectedOffset(offset);
+										}}
+									>
+										{info.season}
+									</button>
+								</li>
+							))}
+						</ul>
+					) : null}
 
-			<div className="row">
-				{seasonsToDisplay.map((info, offset) => {
-					// Narrower than xxl, the classes are tabs (each table needs the full width); side by side above that
-					return (
-						<div
-							key={info.season}
-							className={`col-xxl-4${offset === activeOffset ? "" : " d-none d-xxl-block"}`}
-						>
-							<DraftClass
-								challengeNoRatings={challengeNoRatings}
-								fantasyDraft={fantasyDraft}
-								frozenRanks={info.frozenRanks}
-								godMode={godMode}
-								numWithCollegeStats={info.numWithCollegeStats}
-								offset={offset}
-								players={info.players}
-								season={info.season}
-								shape={info.shape}
-								scoutingRemaining={scoutingStatus?.remaining}
-							/>
-						</div>
-					);
-				})}
-			</div>
+					<div className="row">
+						{seasonsToDisplay.map((info, offset) => {
+							// Narrower than xxl, the classes are tabs (each table needs the full width); side by side above that
+							return (
+								<div
+									key={info.season}
+									className={`col-xxl-4${offset === activeOffset ? "" : " d-none d-xxl-block"}`}
+								>
+									{offset === activeOffset ||
+									mounted.has(info.season) ||
+									(isXxl && allMounted) ? (
+										<DraftClass
+											challengeNoRatings={challengeNoRatings}
+											fantasyDraft={fantasyDraft}
+											frozenRanks={info.frozenRanks}
+											godMode={godMode}
+											numWithCollegeStats={info.numWithCollegeStats}
+											offset={offset}
+											players={info.players}
+											season={info.season}
+											shape={info.shape}
+											scoutingRemaining={scoutingStatus?.remaining}
+										/>
+									) : null}
+								</div>
+							);
+						})}
+					</div>
+				</>
+			)}
 		</>
 	);
 };

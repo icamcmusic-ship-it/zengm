@@ -86,7 +86,26 @@ const US_REGIONS: ScoutRegion[] = ["east", "west", "midSouth"];
  * The scouting region of a prospect: his school's conference for NCAA players, International for pro clubs abroad (or no school and born
  * abroad), G League/Prep for the G League, prep, academy, junior college and small-school circuit.
  */
-export const prospectRegion = ({
+export const prospectRegion = (x: {
+	pid: number;
+	school: string | undefined;
+	bornLoc: string;
+}): ScoutRegion => {
+	// (a pure function of its inputs, read for every prospect on every Draft Scouting load)
+	const memoKey = JSON.stringify([x.pid, x.school ?? null, x.bornLoc]);
+	let region = regionMemo.get(memoKey);
+	if (region === undefined) {
+		region = prospectRegionRaw(x);
+		if (regionMemo.size >= 20_000) {
+			regionMemo.clear();
+		}
+		regionMemo.set(memoKey, region);
+	}
+	return region;
+};
+const regionMemo = new Map<string, ScoutRegion>();
+
+const prospectRegionRaw = ({
 	pid,
 	school,
 	bornLoc,

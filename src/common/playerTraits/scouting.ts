@@ -62,17 +62,51 @@ const clamp100 = (x: number) => Math.max(0, Math.min(100, Math.round(x)));
 
 // A seeded draw is a pure function of its seed and the league salt, and pages like Draft Scouting read every trait of hundreds of
 // prospects (several times each) on every load, so the draws are kept
-const unitMemo = new Map<string, number>();
-const MAX_UNIT_MEMO = 50_000;
-const scoutUnit = (seed: string) => {
-	const memoKey = `${getLeagueSalt()}|${seed}`;
-	let unit = unitMemo.get(memoKey);
-	if (unit === undefined) {
-		unit = Math.max(-2, Math.min(2, new Rng(seed).normal(0, 1)));
-		if (unitMemo.size >= MAX_UNIT_MEMO) {
-			unitMemo.clear();
+// (league salt, league seed) -> pid -> trait -> unit. Nested maps rather than one string key: building and hashing a new string for every
+// reading cost more than the rest of a prospect's traits put together
+let unitMemo = new Map<string, Map<number, Map<string, number>>>();
+let unitMemoSize = 0;
+const MAX_UNIT_MEMO = 100_000;
+let lastSalt: number | undefined;
+let lastLeagueSeed: number | string | undefined;
+let lastByPid: Map<number, Map<string, number>> | undefined;
+const scoutUnit = (leagueSeed: number | string, pid: number, key: TraitKey) => {
+	const salt = getLeagueSalt();
+	if (
+		lastByPid === undefined ||
+		salt !== lastSalt ||
+		leagueSeed !== lastLeagueSeed
+	) {
+		const outerKey = `${salt}|${typeof leagueSeed}|${leagueSeed}`;
+		lastByPid = unitMemo.get(outerKey);
+		if (!lastByPid) {
+			lastByPid = new Map();
+			unitMemo.set(outerKey, lastByPid);
 		}
-		unitMemo.set(memoKey, unit);
+		lastSalt = salt;
+		lastLeagueSeed = leagueSeed;
+	}
+	let byKey = lastByPid.get(pid);
+	if (!byKey) {
+		byKey = new Map();
+		lastByPid.set(pid, byKey);
+	}
+	let unit = byKey.get(key);
+	if (unit === undefined) {
+		unit = Math.max(
+			-2,
+			Math.min(
+				2,
+				new Rng(`traitScout|${leagueSeed}|${pid}|${key}`).normal(0, 1),
+			),
+		);
+		if (unitMemoSize >= MAX_UNIT_MEMO) {
+			unitMemo = new Map();
+			unitMemoSize = 0;
+			lastByPid = undefined;
+		}
+		unitMemoSize += 1;
+		byKey.set(key, unit);
 	}
 	return unit;
 };
@@ -101,7 +135,7 @@ export const scoutTrait = ({
 		};
 	}
 	// Error unit is fixed per (league, player, trait), limited to +-2 sd
-	const unit = scoutUnit(`traitScout|${leagueSeed}|${pid}|${key}`);
+	const unit = scoutUnit(leagueSeed, pid, key);
 	const estimate = clamp100(trueScore + unit * sd);
 	return {
 		key,
