@@ -595,6 +595,17 @@ export const setPlay = (
 		return isoSet(rng, o);
 	}
 	if (HAS_ACTION.test(o.line)) {
+		// A drive, pull-up, crossover or step-back by a ball handler, unassisted, is how an isolation ends: the line already says
+		// how the shot came about, but not that the floor cleared for him, so an isolation set can still go before it
+		const r0 = o.p.R;
+		if (
+			!o.ast &&
+			o.zone !== "post" &&
+			(r0.drb >= 55 || r0.pss >= 60) &&
+			rng.random() < (r0.drb >= 65 ? 0.6 : 0.35)
+		) {
+			return isoSet(rng, o);
+		}
 		return null;
 	}
 	const p = o.p;

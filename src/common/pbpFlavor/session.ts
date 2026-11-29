@@ -754,7 +754,20 @@ export class FlavorSession {
 			iso?: boolean;
 		},
 	): { text: string; action: ActionKind } | undefined {
-		if (rng.random() >= (o.iso ? (o.made ? 0.8 : 0.5) : o.made ? 0.2 : 0.16)) {
+		// Unassisted shots by a ball handler get a set more often (most of them are his own isolation or pick-and-roll)
+		const creator = !o.ast && o.zone !== "post" && o.p.R.drb >= 60;
+		const chance = o.iso
+			? o.made
+				? 0.8
+				: 0.5
+			: creator
+				? o.made
+					? 0.32
+					: 0.26
+				: o.made
+					? 0.2
+					: 0.16;
+		if (rng.random() >= chance) {
 			return undefined;
 		}
 		const d: 0 | 1 = o.t === 0 ? 1 : 0;
