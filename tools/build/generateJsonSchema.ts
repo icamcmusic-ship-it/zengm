@@ -1834,6 +1834,9 @@ export const generateJsonSchema = (sport: Sport | "test") => {
 					tieredBadgeCutoffs: {
 						type: "object",
 					},
+					ratingsModelVersion: {
+						type: "number",
+					},
 					// Game Sim Fixes: the league's talent center (src/worker/core/game/talentCenter.ts)
 					simTalentCenter: {
 						type: "object",

@@ -12,7 +12,7 @@
 // formula's. The stock fudge factor and rounding are then applied as before, so the league's ovr scale, mean and spread stay put.
 // - A negative (noise or truly useless) slope gets weight 0.
 // - Expanded Ratings on: the split ratings replace their compat value where the sim stopped reading it (diq = pdef/idef, reb =
-//   oreb/dreb get weight 0, so nothing is counted twice); wng and bsc are measured on their own (hgt and drb are still read too); csh/dsh
+//   oreb/dreb get weight 0, so nothing is counted twice; what the sim still reads of diq directly is folded into pdef/idef, half each); wng and bsc are measured on their own (hgt and drb are still read too); csh/dsh
 //   are measured on their own next to fg/tp (fg/tp are still the sim's range ratings, csh/dsh only refine assisted vs self-created jumpers).
 // - Both variants are anchored on the same population (expanded ratings derived from the stock ones), so toggling Expanded Ratings
 //   doesn't move the league's ovr.
@@ -95,6 +95,14 @@ const slopes = (file: string, keys: string[], replaced: string[]) => {
 			throw new Error(`${file}: no ${k}`);
 		}
 		out[k] = replaced.includes(k) ? 0 : Math.max(0, row.margin / 10);
+	}
+	// Expanded ratings: the sim still reads diq directly in a few places (help defense, drawing charges), and diq is the average of
+	// perimeter and interior defense in every league, so its measured value goes half to each (ratings audit R6)
+	if (replaced.includes("diq") && "pdef" in out && "idef" in out) {
+		const row = data.ratings.find((r: any) => r.key === "diq");
+		const half = Math.max(0, row.margin / 10) / 2;
+		out.pdef += half;
+		out.idef += half;
 	}
 	return out;
 };

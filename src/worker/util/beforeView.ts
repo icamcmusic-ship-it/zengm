@@ -20,6 +20,7 @@ import { hasExpandedRatings } from "../../common/expandedRatings.ts";
 import updateExpandedRatingsForLeague from "../core/player/updateExpandedRatingsForLeague.ts";
 import forceCoreFeatures from "../core/league/forceCoreFeatures.ts";
 import { ensureTieredBadges } from "../core/player/tieredBadges.ts";
+import { ensureRatingsModel } from "../core/player/ratingsModelVersion.ts";
 import updateSubRatingsForLeague, {
 	subRatingsNeedUpdate,
 } from "../core/player/updateSubRatingsForLeague.ts";
@@ -180,6 +181,14 @@ export const beforeLeague = async (newLid: number, conditions?: Conditions) => {
 	// (core/league/forceCoreFeatures.ts)
 	try {
 		if ((await forceCoreFeatures()).length > 0) {
+			await idb.cache.flush();
+		}
+	} catch (error) {
+		console.error(error);
+	}
+	// Ratings model (basketball): ovr, pot and skills of a league from before the latest re-fit are recomputed now, once
+	try {
+		if (await ensureRatingsModel()) {
 			await idb.cache.flush();
 		}
 	} catch (error) {

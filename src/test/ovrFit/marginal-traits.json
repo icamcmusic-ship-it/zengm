@@ -1,0 +1,122 @@
+{
+	"mode": "on",
+	"sim": "new-league defaults",
+	"games": 12000,
+	"ratings": [
+		{
+			"key": "clutch",
+			"margin": 0.0531,
+			"marginSE": 0.049
+		},
+		{
+			"key": "consistency",
+			"margin": 0.0511,
+			"marginSE": 0.0493
+		},
+		{
+			"key": "durability",
+			"margin": -0.0045,
+			"marginSE": 0.0493
+		},
+		{
+			"key": "shotDiscipline",
+			"margin": 0.0667,
+			"marginSE": 0.0493
+		},
+		{
+			"key": "offBall",
+			"margin": 0.0554,
+			"marginSE": 0.0493
+		},
+		{
+			"key": "screen",
+			"margin": 0.2293,
+			"marginSE": 0.0491
+		},
+		{
+			"key": "hustle",
+			"margin": -0.0047,
+			"marginSE": 0.0498
+		},
+		{
+			"key": "foulDiscipline",
+			"margin": -0.0087,
+			"marginSE": 0.0497
+		},
+		{
+			"key": "recovery",
+			"margin": 0.0896,
+			"marginSE": 0.0498
+		},
+		{
+			"key": "handle",
+			"margin": 0.0247,
+			"marginSE": 0.0494
+		},
+		{
+			"key": "lateGameIq",
+			"margin": 0.0188,
+			"marginSE": 0.0495
+		},
+		{
+			"key": "leadership",
+			"margin": 0.0567,
+			"marginSE": 0.0495
+		},
+		{
+			"key": "veteranSavvy",
+			"margin": 0.0346,
+			"marginSE": 0.0494
+		},
+		{
+			"key": "workEthic",
+			"margin": -0.0503,
+			"marginSE": 0.0493
+		},
+		{
+			"key": "bigGame",
+			"margin": -0.0581,
+			"marginSE": 0.0488
+		},
+		{
+			"key": "ego",
+			"margin": -0.0398,
+			"marginSE": 0.0494
+		},
+		{
+			"key": "temper",
+			"margin": 0.0485,
+			"marginSE": 0.0496
+		},
+		{
+			"key": "loyalty",
+			"margin": -0.0405,
+			"marginSE": 0.0491
+		},
+		{
+			"key": "roleAcceptance",
+			"margin": 0.046,
+			"marginSE": 0.0493
+		},
+		{
+			"key": "moneyVsWinning",
+			"margin": 0.0706,
+			"marginSE": 0.0491
+		},
+		{
+			"key": "motor",
+			"margin": 0.0868,
+			"marginSE": 0.0497
+		},
+		{
+			"key": "defensiveVersatility",
+			"margin": 0.0573,
+			"marginSE": 0.0492
+		},
+		{
+			"key": "competitiveness",
+			"margin": 0.0373,
+			"marginSE": 0.0495
+		}
+	]
+}
