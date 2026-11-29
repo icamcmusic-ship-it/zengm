@@ -1315,12 +1315,13 @@ export const MANUAL_SECTIONS: ManualSection[] = [
 				title: "Faces",
 				where:
 					"Everywhere faces appear; player page Then and Now; Tools → Face Style Gallery",
-				toggle: `${CORE} (Face Aging options: Face Aging Speed normal, Allow Hair Loss on, Allow Graying on, Age Retired Players off, Style Events on)`,
+				toggle: `${CORE} (New Face Styles option: Expressions off; Face Aging options: Face Aging Speed normal, Allow Hair Loss on, Allow Graying on, Age Retired Players off, Style Events on)`,
 				body: [
-					"Many new hairstyles, beards and face parts, chosen to fit age and hair texture. Faces age every preseason (beards grow in, graying, hair loss, lines, weight), players change styles over their careers, and the player page shows Then and Now.",
+					"Many new hairstyles, beards and face parts, chosen to fit age, hair texture (by skin and country, never certain) and era. Faces vary in head shape, cheekbones and jaw, eye spacing, ears, neck and shoulders, with freckles, moles and other skin details; relatives look alike and twins are identical apart from their hair. Faces age every preseason (beards grow in from the late 20s, hairlines recede, hair greys at the temples or salt and pepper, lines, eye bags, spots, jowls, weight), players change styles over their careers, and the player page shows Then and Now.",
 				],
 				how: [
-					"Style events: now and then a player changes his hairstyle or beard, adopts or drops a headband, wears goggles after an eye injury and glasses after retirement. A player out with a nose injury wears a bandage.",
+					"Style events: now and then a player changes his hairstyle or beard, adopts or drops a headband, wears goggles after an eye injury and glasses after retirement. Teammates may copy a star's look after a title, and no more than two teammates share a style. Some players grow a playoff beard and shave it once the run is over. A player out with a nose injury wears a bandage; a facial cut can leave a scar.",
+					"Expressions (off by default): the player page shows a grimace while he's hurt and a smile after an award or a winning streak. Drawn only, never saved.",
 					"Faces edited in Customize Player stay as they are unless that player's Allow aging box is ticked. Everything is seeded, so it never changes a game result.",
 				],
 			},

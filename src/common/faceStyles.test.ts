@@ -41,6 +41,7 @@ describe("faceStyles", () => {
 		);
 		const table = svgs as unknown as Record<string, Record<string, string>>;
 		const counts = new Map<string, number>();
+		let whiteCoily = 0;
 		for (let i = 0; i < 400; i++) {
 			const race = i % 2 === 0 ? "white" : "black";
 			const face = styleFace(makeFace(i + 10, race), {
@@ -51,11 +52,13 @@ describe("faceStyles", () => {
 			expect(table.hairBg![face.hairBg.id]).toBeDefined();
 			expect(table.facialHair![face.facialHair.id]).toBeDefined();
 			expect(face.hair.id).not.toMatch(/recede|thinning|comb-over|widows/);
-			if (race === "white") {
-				expect(nonCoily.has(face.hair.id)).toBe(true);
+			// Textures are probabilistic (never certain from the skin colour): a light-skinned face is rarely coily
+			if (race === "white" && !nonCoily.has(face.hair.id)) {
+				whiteCoily += 1;
 			}
 			counts.set(face.hair.id, (counts.get(face.hair.id) ?? 0) + 1);
 		}
+		expect(whiteCoily).toBeLessThan(12);
 		// A spread of styles, none dominating
 		expect(counts.size).toBeGreaterThan(30);
 		expect(Math.max(...counts.values())).toBeLessThan(40);

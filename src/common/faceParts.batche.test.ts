@@ -8,6 +8,7 @@ import {
 import { describe, expect, test, vi } from "vitest";
 import { BATCH_D_PARTS } from "./faceParts.batchd.ts";
 import { BATCH_E_PARTS } from "./faceParts.batche.ts";
+import { BATCH_F_PARTS } from "./faceParts.batchf.ts";
 import {
 	builtinFacePartIds,
 	FORK_FACE_PARTS,
@@ -30,6 +31,7 @@ const makeFace = (seed: number, race?: "white" | "black"): FaceConfig => {
 };
 
 const BATCH_E_IDS = new Set(BATCH_E_PARTS.map((part) => part.id));
+const LATER_IDS = new Set(BATCH_F_PARTS.map((part) => part.id));
 const ofFeature = (feature: string) =>
 	BATCH_E_PARTS.filter((part) => part.feature === feature).map((p) => p.id);
 
@@ -241,7 +243,11 @@ describe("faceParts batch E", () => {
 					`${key} -> ${near}`,
 				).toBeDefined();
 			}
-			if (!BATCH_E_IDS.has(key.split("+")[0]!)) {
+			// Keys of batches after E (newer styles) may list batch E ones
+			if (
+				!BATCH_E_IDS.has(key.split("+")[0]!) &&
+				!LATER_IDS.has(key.split("+")[0]!)
+			) {
 				for (const near of node.near) {
 					expect(
 						BATCH_E_IDS.has(near.split("+")[0]!),

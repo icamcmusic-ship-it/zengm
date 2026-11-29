@@ -53,7 +53,7 @@ const OUTER = 156;
 const REACH = 12;
 const REACH_ROWS = 30;
 
-type Profile = {
+export type Profile = {
 	chin: number;
 	// Distance from the centre to the outline on each side, per row from JAW_TOP (one entry per px)
 	left: number[];
@@ -61,6 +61,19 @@ type Profile = {
 };
 
 const SKIN_PATH = /<path\b[^>]*\bd="([^"]+)"/;
+
+// Head profiles by head id (facesjs' and the fork's heads, and derived heads: common/faceExtras.ts registers a warped
+// head's profile from its base head's, which is much cheaper than measuring the outline again)
+const PROFILES = new Map<string, Profile | undefined>();
+export const cachedHeadProfile = (id: string, svg: string | undefined) => {
+	if (!PROFILES.has(id)) {
+		PROFILES.set(id, svg === undefined ? undefined : headProfile(svg));
+	}
+	return PROFILES.get(id);
+};
+export const setHeadProfile = (id: string, profile: Profile | undefined) => {
+	PROFILES.set(id, profile);
+};
 
 export const headProfile = (headSvg: string): Profile | undefined => {
 	const d = SKIN_PATH.exec(headSvg)?.[1];

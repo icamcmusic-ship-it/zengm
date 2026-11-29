@@ -12,7 +12,61 @@ import {
 } from "../../common/faceParts.ts";
 import { DEFAULT_JERSEY } from "../../common/constants.ts";
 import { prepareFaceForDisplay } from "../../common/faceRender.ts";
+import {
+	buildIds,
+	EXPRESSIONS,
+	HAIRLINE_SHAPES,
+	type Expression,
+} from "../../common/faceExtras.ts";
+import { SKIN_DETAIL_IDS } from "../../common/faceSkin.ts";
+import type { ForkFaceExtra } from "../../common/faceAging.ts";
 import { useFeatureOn } from "../util/nativeFeatures.ts";
+
+// The face ideas' extras (face.fork, common/faceExtras.ts): each option is a change to the sample faces
+type ExtraOption = {
+	id: string;
+	fork?: ForkFaceExtra;
+	hair?: string;
+	expression?: Expression;
+};
+const EXTRAS: Record<string, ExtraOption[]> = {
+	"skin layer": SKIN_DETAIL_IDS.map((id) => ({ id, fork: { skin: [id] } })),
+	hairline: HAIRLINE_SHAPES.flatMap((hl) =>
+		[0, 1, 2, 3].map((hr) => ({
+			id: `${hl}${hr > 0 ? `, receding ${hr}` : ""}`,
+			fork: { hl, hr },
+			hair: "short",
+		})),
+	),
+	"grey pattern": (["temples", "salt"] as const).flatMap((gp) =>
+		[0.3, 0.6, 0.9].map((gt) => ({
+			id: `${gp} ${gt}`,
+			fork: { gp, gt },
+			hair: "short",
+		})),
+	),
+	"face shape": [
+		{ id: "narrow cheeks, narrow jaw", fork: { shape: [0.94, 0.94] } },
+		{ id: "wide cheeks, wide jaw", fork: { shape: [1.06, 1.06] } },
+		{ id: "high cheekbones, narrow jaw", fork: { shape: [1.06, 0.94] } },
+		{ id: "narrow cheeks, wide jaw", fork: { shape: [0.94, 1.06] } },
+		{ id: "eyes wide-set", fork: { eyes: 5 } },
+		{ id: "eyes close-set", fork: { eyes: -5 } },
+		{ id: "ears set low", fork: { ear: 10 } },
+		{ id: "old age 1", fork: { ag: 1 } },
+		{ id: "old age 3, ear hair", fork: { ag: 3, eh: 1 } },
+		{ id: "grey chin stripe", fork: { cs: 1 } },
+	],
+	build: [
+		{ id: "thin neck", fork: { build: [0.88, 0, 0] } },
+		{ id: "thick neck", fork: { build: [1.22, 0, 0] } },
+		{ id: "sloping shoulders", fork: { build: [1, 12, 0] } },
+		{ id: "square shoulders", fork: { build: [1, -6, 0] } },
+		{ id: "long neck", fork: { build: [0.94, 4, 12] } },
+	],
+	expression: EXPRESSIONS.map((expression) => ({ id: expression, expression })),
+};
+type Tab = FacePartFeature | keyof typeof EXTRAS;
 
 const FEATURES: FacePartFeature[] = [
 	"hair",
@@ -77,13 +131,47 @@ const FaceStyleGallery = () => {
 	const faceAgingOn = useFeatureOn("faceAging");
 	const fitFacialHair = forkFacesOn || faceAgingOn;
 
-	const [feature, setFeature] = useState<FacePartFeature>("hair");
+	const [feature, setFeature] = useState<Tab>("hair");
+	const extras = EXTRAS[feature];
 	const [samples, setSamples] = useState(makeSamples);
 
-	const builtin = builtinFacePartIds(feature);
-	const fork = FORK_FACE_PARTS.filter((part) => part.feature === feature).map(
-		(part) => part.id,
-	);
+	const builtin = extras ? [] : builtinFacePartIds(feature as FacePartFeature);
+	const fork = extras
+		? extras.map((option) => option.id)
+		: FORK_FACE_PARTS.filter((part) => part.feature === feature).map(
+				(part) => part.id,
+			);
+
+	// A sample face with one option: a part (feature tabs) or an extra (the face ideas' tabs)
+	const sampleFace = (face: FaceConfig, id: string) => {
+		const option = extras?.find((o) => o.id === id);
+		if (!option) {
+			return {
+				face: prepareFaceForDisplay(
+					withPart(face, feature as FacePartFeature, id),
+					{ fitFacialHair },
+				),
+				jersey: DEFAULT_JERSEY,
+			};
+		}
+		let f: FaceConfig = {
+			...face,
+			...(option.hair ? { hair: { ...face.hair, id: option.hair } } : {}),
+			...(option.fork?.cs
+				? { facialHair: { ...face.facialHair, id: "beard2" } }
+				: {}),
+		};
+		f = { ...f, fork: { ...option.fork } } as FaceConfig;
+		const shown = prepareFaceForDisplay(f, {
+			fitFacialHair,
+			expression: option.expression,
+		});
+		const ids = buildIds(shown, DEFAULT_JERSEY);
+		return {
+			face: { ...shown, body: { ...shown.body, id: ids.body } },
+			jersey: ids.jersey,
+		};
+	};
 
 	const renderOption = (id: string, isFork: boolean) => (
 		<div key={id} className="border rounded p-1" style={{ width: 4 * 64 + 16 }}>
@@ -92,18 +180,20 @@ const FaceStyleGallery = () => {
 				{isFork ? <span className="badge bg-info ms-1">fork</span> : null}
 			</div>
 			<div className="d-flex">
-				{samples.map((face, i) => (
-					<div key={i} style={{ width: 64 }}>
-						<Face
-							face={prepareFaceForDisplay(withPart(face, feature, id), {
-								fitFacialHair,
-							})}
-							ignoreDisplayErrors
-							lazy
-							style={{ aspectRatio: "2/3" }}
-						/>
-					</div>
-				))}
+				{samples.map((face, i) => {
+					const shown = sampleFace(face, id);
+					return (
+						<div key={i} style={{ width: 64 }}>
+							<Face
+								face={shown.face}
+								ignoreDisplayErrors
+								lazy
+								overrides={{ jersey: { id: shown.jersey } }}
+								style={{ aspectRatio: "2/3" }}
+							/>
+						</div>
+					);
+				})}
 			</div>
 		</div>
 	);
@@ -121,7 +211,7 @@ const FaceStyleGallery = () => {
 			</p>
 			<div className="d-flex flex-wrap gap-2 mb-3">
 				<div className="btn-group flex-wrap">
-					{FEATURES.map((f) => (
+					{[...FEATURES, ...Object.keys(EXTRAS)].map((f) => (
 						<button
 							key={f}
 							type="button"

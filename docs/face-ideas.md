@@ -1,6 +1,8 @@
-# Face ideas (not implemented)
+# Face ideas
 
-Ideas for more facesjs features and face types. Nothing here is built. No accessories or equipment (headbands, goggles,
+Ideas for more facesjs features and face types. **Status:** everything outside the tattoo section is implemented (batch F
+and the face extras, see docs/native-features.md "Faces": _Face ideas_ and _Hair style review_), except where marked
+**not done** below with the reason. Tattoos are not done. No accessories or equipment (headbands, goggles,
 glasses, jewellery, piercings, sleeves, masks): only the face, head, hair and body themselves. Tattoos are body art, listed
 separately at the end.
 
@@ -38,6 +40,11 @@ per-face derived SVG like the jaw fit, or a new `face.fork` field).
 | Cleft chin, double chin (only with high fatness, older)         | Cheap realism; double chin is a natural aging/weight step          | S / G                | Must sit under facial hair layer                                                |
 | Head size relative to body (small head on big frame)            | Tall players often look small-headed                               | R                    | Changes every overlay's scale                                                   |
 
+Done: round, pear and long oval heads (`fork-head-round`, `-pear`, `-oval`); cheekbone and jaw width (`face.fork.shape`, the
+head outline warped at draw time); hollow cheeks, cheekbones, brow ridge, cleft chin and double chin (skin layer). Head size:
+**not done** as a head scale (every overlay would have to scale with it); a heavier build gets wider shoulders
+(`body.size`) and a thicker neck, which makes the head read smaller.
+
 ## Eyes, brows, nose, mouth, ears
 
 - **Eyes:** epicanthic fold variant distinct from monolid; heavy upper lid (sleepy, older); wide-set / close-set (offset
@@ -52,6 +59,12 @@ per-face derived SVG like the jaw fit, or a new `face.fork` field).
   lip shape by region at generation (G). S each. Risk: mouths overlap mustaches; check with every facial hair.
 - **Ears:** ear angle (low-set), earlobe creases with age (S, G), ear hair for older staff (S, staff only).
 
+Done: epicanthic fold, heavy lid, closed-eye laugh; eyes set wider or closer and one eye lower (`fork.eyes`, `fork.ea`);
+eye bags with age; brows thinning at the outer end with old age, high-arched brow; broken, wide-nostril and aquiline noses,
+nose and ears a little larger from 60; full, thin-upper, wide, overbite and missing-tooth mouths; low-set ears, lobe
+creases, ear hair for older staff. **Not done:** iris colours by region (eye colour barely shows at 40 px, and the rare
+`fork-eye-light` exists) and lip shape by region (a regional mouth rule reads as a stereotype).
+
 ## Skin details
 
 | Idea                                                                         | Why                                                                                        | Diff.        | Risk                                                                                  |
@@ -65,6 +78,9 @@ per-face derived SVG like the jaw fit, or a new `face.fork` field).
 | Wrinkle refinement: nasolabial depth, neck lines, frown lines between brows  | Aging currently uses 3 line kinds                                                          | S + G        | Clutter at thumbnail size                                                             |
 | Under-eye darkness for heavy-minute seasons / after long injuries            | Narrative tie-in                                                                           | G            | Could look like illness; keep subtle                                                  |
 | Battle scars after specific injuries (eyebrow cut after `Facial Laceration`) | Uses existing injury data like the nose bandage                                            | G            | Permanent changes need history snapshots (already exist)                              |
+
+Done: all of the above, in a second skin-detail layer (`face.fork.skin`, drawn with the head, fitted to the jaw).
+Neck lines: as neck cords in old age (the neck is part of the body, not the head).
 
 ## Hair
 
@@ -87,11 +103,19 @@ per-face derived SVG like the jaw fit, or a new `face.fork` field).
 - **Risk generally:** hair over the ears hides ear parts; new outlines must be checked against headbands (as the batches
   did) and the hat hiding rule.
 
+Done: every style listed (batch F: `waves-part`, `sponge-twists`, `two-strand-twists`, `locs-budding`, `curtain-bangs`,
+`buzz-lineup`, `crew-part`, `ivy-league`, `slick-part`, `gelled-spikes`, `shag`, `afro-pick`, `cornrows-ponytail`,
+`caesar-fade`, `textured-crop`, `locs-bun`, `curly-undercut`); the hairline layer (straight, rounded, M, widow's peak, high;
+receding over any style that shows a hairline); temple-first and salt-and-pepper greying; era curves; regional textures.
+
 ## Facial hair
 
 Chin curtain (Amish-style, rare), soul patch alone, "Balbo", extended sideburns / mutton chops (with mustache variants),
 patchy teen mustache (age 17-21 only, G), neck beard with stubble line, braided long beard (rare), groomed short boxed with
 a hard cheek line, beard with a grey chin stripe (G, aging). All S; keep paths the jaw fit can read.
+
+Done: all of them (`chin-curtain`, `balbo`, `mutton-friendly`, `teen-stache`, `neckbeard-stubble`, `braided-beard`,
+`boxed-hard`; the soul patch alone is facesjs' `soul`; the grey chin stripe is drawn over a greying beard).
 
 ## Expressions
 
@@ -100,11 +124,16 @@ a hard cheek line, beard with a grey chin stripe (G, aging). All S; keep paths t
   display time like the nose bandage, never stored). Risk: emotional readings of real-ish people; keep subtle and opt-in.
 - Asymmetric smile / smirk exists; add a closed-eye laugh (S).
 
+Done: smile, grimace, focused, stoic, laugh, drawn only (League Extras New Face Styles option _Expressions_, off by default).
+
 ## Age features
 
 Ear and nose growth after 60 (staff, retired), sagging jawline, thinner lips, liver spots, bushier brows in old age,
 visible neck cords, receding gums show in a smile. Mostly S + G via the aging pipeline (stages keyed by age, like lines).
 Risk: faces in face history must rebuild deterministically (use the existing seeded draws).
+
+Done: ears and nose, jowls, liver spots, neck cords. **Not done:** thinner lips, bushier brows and receding gums (each
+swaps a part he was generated with, which changes who he looks like more than it ages him).
 
 ## Body, neck and shoulders
 
@@ -112,6 +141,9 @@ Neck thickness (lean/thick, tied to weight and position: centres and bigs thicke
 relative to head, long neck for tall thin players, visible collarbones on lean frames. Mostly R (body is one layer with a
 jersey on top) or new body parts (S) driven by height/weight (G). Risk: jerseys are drawn over the body: every jersey
 style must still fit.
+
+Done: neck width, shoulder slope, neck length (body and jersey warped alike, every jersey checked), shoulder width.
+**Not done:** collarbones (hidden under every jersey's collar).
 
 ## Generation rules
 
@@ -125,7 +157,9 @@ style must still fit.
   long injury → new look; playoff beard that gets shaved after elimination/title.
 - **Variety guard (G):** cap how many players on one team share a hair id, so rosters look less cloned.
 
-## Body art (tattoos, listed separately)
+Done: all five.
+
+## Body art (tattoos, listed separately; not done)
 
 Existing: face, teardrop, neck (two), shoulder, arm script. Ideas: sleeves that build up over seasons (G: one piece every
 few seasons from 21, per-player seeded), hand/knuckle tattoos (hidden at most sizes, skip), chest piece showing above the

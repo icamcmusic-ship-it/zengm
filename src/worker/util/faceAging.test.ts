@@ -162,8 +162,9 @@ describe("retired players' sparse history", () => {
 			expect(sparseSeasons.length).toBeLessThan(fullSeasons.length);
 			const after = (seasons: number[]) =>
 				seasons.filter((s) => s > retiredYear).length;
+			// (skin details with age, the face ideas, add a few visible changes in retirement: every SKIN_STAGE_YEARS at most)
 			expect(after(sparseSeasons)).toBeLessThanOrEqual(
-				after(fullSeasons) * 0.6,
+				after(fullSeasons) * 0.75,
 			);
 
 			for (let season = start; season <= end; season++) {

@@ -559,8 +559,15 @@ at roster thumbnail size and in the dark theme.
   (looked off at thumbnail size).
 - **Batch D:** see below.
 - **Batch E:** see below.
-- No era curves: style frequency doesn't depend on the league's season. Seeded from the face facesjs made, so no random
-  numbers are drawn and no league result changes.
+- **Era curves** (since the face ideas): a style is 2.5x as likely in the seasons it peaked in (`HAIR_ERAS` in
+  `faceStyles.ts`: afros 1966-80, shag 1970-82, Jheri curl 1980-90, high-tops 1984-95, cornrows and gelled spikes
+  1998-2008, buns 2012-18, twists and curtain bangs 2016+, fades from 1988, ...) and fades to 0.3x over 15 seasons away from
+  them, so every style stays possible in every era; facial hair the same way, softer (mustaches 1968-86, goatees 1994-2010,
+  full beards 2011+). Seeded from the face facesjs made, so no random numbers are drawn and no league result changes.
+- **Hair texture** is never certain: shares by skin palette (coily 90/curly 8/straight 2 for facesjs' black palette, 1/5/94
+  Asian, 5/25/70 brown, 2/15/83 white), tilted by country (Latin America and the Caribbean more curls and coils, the
+  Mediterranean more curls, East Asia straighter, West and Central Africa more coils), then renormalised
+  (`textureShares`). Before, black skin always meant coily and Asian always straight.
 - **Face editor:** Customize Player → _More styles_ lists every fork part of every feature (hair, hair behind the head,
   facial hair, ...). User choices are never overwritten: generation only runs for new faces, and aging skips edited faces.
 
@@ -606,7 +613,7 @@ facesjs and fork headbands, at roster thumbnail size (40 px) and in the dark the
   Edgar / crop, Viking braids ↔ top knot / undercut, leopard buzz ↔ buzz); no existing style lists a new one, so existing
   players' events are unchanged.
 - **Gate and editor:** generation is behind _New Face Styles_ (`featureForkFaces`); stored faces never change. Every part is
-  listed in Customize Player → _More styles_ and in the Face Style Gallery. No era curves.
+  listed in Customize Player → _More styles_ and in the Face Style Gallery. (Era curves came later: see Generation rules.)
 - **Tests:** `common/faceParts.batchd.test.ts` (append-only ids, rendering across skin, hair, fatness and headbands,
   generation and age fit, neighbours, staff looks only for staff 40+, nose bandage rules and render-time drawing).
 
@@ -651,6 +658,93 @@ and at 40 px.
 - **Tests:** `common/faceParts.batche.test.ts` (append-only ids after batch D, face parts only, counts, dropped ids absent,
   facial hair and heads only use path commands the fit reads, hair centred for fatness, rendering across skin, hair,
   heads, fatness and beards, rarity and fullness tiers, generation and age fit, neighbours, no random numbers).
+
+### Face ideas
+
+Everything in `docs/face-ideas.md` but the tattoos (see there for the few items not done and why). Generated for new faces
+(with _New Face Styles_); face aging and style events apply going forward to every generated face. Stored faces don't change
+on load, and every new field is optional, so a face exported to plain facesjs still draws (without the extras).
+
+- **Parts (batch F,** `common/faceParts.batchf.ts`**, after batch E):** hair `waves-part` (360 waves with a hard part),
+  `sponge-twists`, `two-strand-twists` and `locs-budding` (the twists to locs growth path: two-strand twists -> twists ->
+  budding locs -> starter locs, long locs or a `locs-bun`), `curtain-bangs`, `buzz-lineup`, `crew-part`, `ivy-league`,
+  `slick-part`, `gelled-spikes`, `shag` (with `shag-back` behind), `afro-pick`, `cornrows-ponytail`, `caesar-fade`,
+  `textured-crop` (over a skin fade), `curly-undercut`; facial hair `chin-curtain`, `balbo`, `mutton-friendly`,
+  `teen-stache` (face aging only, 17-21), `neckbeard-stubble`, `braided-beard`, `boxed-hard`; eyes `eye-epicanthic`,
+  `eye-heavy-lid`, `eye-laugh`; brow `brow-high-arch`; noses `nose-broken`, `nose-nostrils`, `nose-aquiline`; mouths
+  `mouth-full`, `mouth-thin-upper`, `mouth-wide`, `mouth-overbite`, `mouth-missing-tooth` (rare); heads `head-round`,
+  `head-pear`, `head-oval`. Each new hair style has its own `HAIR_NEIGHBOURS` entry (no older style lists one).
+- **Second skin layer** (`face.fork.skin`, `common/faceSkin.ts`): freckles (light, medium, heavy: light skin, likelier with
+  red or blond hair), sun spots and liver spots, moles on the cheek, lip, chin or temple, vitiligo round the eyes or mouth
+  (rare, soft organic patches, any skin), acne marks, rosacea, frown lines, deep nasolabial folds, under-eye darkness, eye
+  bags, scars (brow, cheek, chin), hollow cheeks, cheekbones, brow ridge, cleft chin, double chin, jowls, marionette lines.
+  Drawn with the head (a derived head part), so they sit under the lines, facial hair and eyes, scale with fatness and are
+  fitted to the jaw like facial hair. Each is also a misc line part (`fork-skin-...`) for the gallery and Customize Player.
+- **Face extras** (optional fields of `face.fork`, drawn by `common/faceExtras.ts` from derived parts made once per
+  combination and never listed): cheekbone and jaw width (`shape`, the head outline warped below the eyes, the jaw fit
+  follows); a hairline (`hl`: straight, rounded, M, widow's peak, high) and its recession (`hr` 1-3) over any style that
+  shows a hairline (fringes, long hair over the face and the receding styles themselves keep the old path); grey patterns
+  (`gp`: temples first or salt and pepper, `gt` how far); eyes set wider or closer (`eyes`), one eye lower (`ea`, both eyes
+  then drawn in the eye line slot exactly where facesjs puts them); ears set lower (`ear`); old age (`ag` 1-3: nose and ears
+  a little larger, brows thinning at the outer end, lobe creases, neck cords; `eh` ear hair for older staff); build
+  (`build`: neck width, shoulder slope, neck length; the body and the jersey are warped alike, so every jersey fits; a
+  jersey with transformed groups is drawn plain with a plain body); a grey stripe down the chin of a greying beard (`cs`);
+  no beard shadow on a young face (`nf`: facesjs' head shave is kept on the scalp, dropped from the lower face).
+- **How the hair overlays are drawn:** the hairline and grey patterns are copies of the style's own shapes in another fill
+  (skin, a constant grey gradient, a constant speckle pattern), clipped or masked to a fixed region, so the part's
+  bounding box (which facesjs centres and scales for fatness) doesn't change and nothing is drawn where the style has no
+  hair. Clip, mask, gradient and pattern ids only hold geometry or constant colours, so faces on a page can share them;
+  their shapes are rects (facesjs' string renderer measures paths for bounding boxes). The test checks every batch F style
+  stays centred with each overlay.
+- **Generation** (`styleFace`, from the face facesjs made, seeded, no random numbers): era curves and regional textures
+  (Generation rules, above); skin details as above; shape, hairline shape, grey pattern, eye and ear placement; build from
+  height and weight (weak: a heavier player a slightly thicker neck, wider shoulders and fuller face, a tall thin one a
+  longer neck); a beard shadow (facial hair) is a quarter as likely as a young player's own style.
+- **Family resemblance** (`familyFace`, from `addRelatives` via `generateFace({ relative })`): facesjs keeps about 75% of
+  the relative's features; the fork's extras (shape, hairline, grey pattern, eye and ear placement, build, freckles, cleft,
+  brow ridge, cheekbones, vitiligo) are each the relative's 60% of the time, else his own; moles and scars are his own; his
+  hair and beard are picked like any new face's from the relative's skin palette (so mostly the family's texture).
+  **Twins** (brothers born and drafted the same year): the relative's face exactly, apart from hair and beard.
+- **Expressions** (League Extras _New Face Styles_ option _Expressions_, off by default): the player page draws a grimace
+  while he's injured and a smile after an award this season or a five-game winning streak (smile, grimace, focused, stoic
+  and laugh presets: mouth, brow angle, closed laughing eyes). Display only: never stored, never in face history.
+- **Performance:** face generation for 1000 faces (facesjs `generate` + `styleFace`, node, median of 7): about 31-35 ms
+  before and after (the hair and facial hair weight tables are cached per texture, age and season). Drawing a face the first
+  time costs about 3 ms (1.9 ms before; derived parts are cached, a warped head's jaw profile is scaled from its base
+  head's instead of measured); after that the same as before.
+- **Gallery and editor:** the Face Style Gallery has tabs for the skin layer, hairlines, grey patterns, face shape, build
+  and expressions; Customize Player → _More styles_ sets the hairline, grey pattern and skin details (an edit, so it locks
+  aging like any other unless _Allow aging_ is ticked).
+- **Tests:** `common/faceIdeas.test.ts` (parts, skin layer, centring with overlays, determinism, textures never certain,
+  era curves, family resemblance and twins, expressions never stored, playoff beard lifecycle, beard shadow age, hairline
+  layer, existing faces and retired parts unaffected, body and jersey warped together), `worker/util/faceTeamEvents.test.ts`
+  (cap on shared styles, star copies).
+
+### Hair style review
+
+Every fork hair style was drawn on light, medium and dark skin with blond, red, brown, black and grey hair on the narrow
+head2, the heavy head17 at fatness 1 and the fork's v-chin and square heads, and compared at full and roster size. Changed:
+
+- `fork-mohawk`: the crest alone over a bare scalp read as a fin on a bald head (the problem the retired `fork-buzz` had);
+  now over faintly shaved sides, a little wider at the base, with strand lines. `fork-frohawk`'s shaved sides are stronger
+  (0.45 -> 0.6).
+- `fork-starter-locs` was the same picture as `fork-twists-fade` (the same lobed cap); redrawn as rows of short upright
+  locs over the fade.
+- `fork-locs-top` was the same picture as `fork-twists-medium` from the front; a few locs now fall in front past the
+  temples.
+- `fork-locs-dyed`: the outlined bleached tips in a row read as a bead headband; now soft unoutlined ends, every other one
+  shorter.
+- `fork-high-tight`: the see-through cap read as a cap edge; now opaque.
+- Fades (every fork fade, batches A to F): eight bands instead of five, so the steps no longer read as stripes on light skin.
+- Curls and coils (`fork-coils-short`, `fork-curly-mop`, `fork-curls-long`, `fork-afro-taper`, `fork-curly-fringe`,
+  `fork-jheri-curl`, ...): closed rings in rows read as polka dots at roster size; now open hooks, turned every other way.
+- `fork-caesar`: a little more opaque (its outline was faint on light skin).
+- `fork-locs-high-ponytail`: a gap opened between the locs at the top and the tie was a flat black box (read as a hat
+  badge); the locs now fall from a gathered knot and the tie is a darker shade of the hair.
+- Frequencies: by texture the most common style has 5-6% of new faces overall and up to about 12% in its peak era (measured
+  over 8,000 faces per era); era curves
+  now make the 70s look like the 70s (afros, longer cuts) and fades modern. Looked alike but kept (different enough at full
+  size, each with its own neighbours): `fork-curtains` / `fork-middle-part-long`, `fork-twists-medium` / `fork-afro-small`.
 
 ### Retired parts
 
@@ -718,6 +812,18 @@ and at 40 px.
   6. _Prospects:_ the same function at 19-21 gives them the young look: no lines, little facial hair, leaner.
   7. _Retired players_ (with _Age Retired Players_): every year away from the game a little greyer (+1% grey a year, up to 15%)
      and fuller (up to +0.12 fatness), and glasses become likelier (below).
+  8. _The face ideas_ (going forward, every generated face): no beard shadow before his own age (24-28): a teenager is clean,
+     has a patchy teenage mustache (17-21) or patchy stubble, his style grows in as patchy or chin stubble, and stubble over
+     the jaw and upper lip (and facesjs' lower-face shadow) shows only from then. A new face's hairline recedes over his own
+     style for the first three stages (the layer above); greying goes temples first or salt and pepper before it all goes
+     grey (the pattern fades out as the rest catches up), some beards grey in a stripe down the chin first. Skin ages in
+     steps of six years from his mid 30s (`SKIN_STAGE_YEARS`, so the details of a step come together): eye bags and some
+     frown lines, sun spots on light skin, deeper nasolabial folds (rosacea for a few light-skinned men), jowls (sooner on a
+     heavy face), marionette lines and liver spots; old age (`ag`: ears and nose a little larger, brows thinning, lobe
+     creases, neck cords) from the fifth step, more at the seventh and eighth, ear hair for some staff from 58; a double chin
+     on a heavy face; acne marks for about 40% of players whose teenage acne clears; under-eye darkness the season after
+     heavy minutes or a 40-game injury; a lasting scar (half the time) after a facial laceration, a broken jaw or a skate
+     to the face; vitiligo spreading slowly from round the eyes to round the mouth.
 - **Edited faces:** a face changed in Customize Player (God Mode or a new player) is locked from aging. Ticking _Allow aging_ under
   the face lets it age on from the edited face: hairline, grey, lines and fullness move from there; the hair and beard style,
   headband and glasses stay the user's (no style events). Stored as `p.faceAging.e` / `.a`. A generated face nobody edited
@@ -777,6 +883,14 @@ season). Never for an edited face. Measured over 3,000 seeds:
 - **Glasses:** everyday glasses (black, round or rectangular frames) for retired players and staff with age, a per-player draw
   against a chance that grows from 10% at 35 to 55% at 65+, so once he has them they stay: 11% just after retiring, 32% at 50,
   48% at 60. Active players never get everyday glasses (goggles above).
+- **Team style events** (`teamStyleEvents`, at the preseason before aging): the season after a title up to two of the
+  champion's teammates (15% each, if his texture suits it) copy the star's (highest value) signature look; and no more than
+  two teammates wear one hair style (the newest players move to a nearby style that isn't full yet). Both are stored as
+  outside style events (`p.faceAging.x`, by season), applied like his own, so he drifts back to his signature look later;
+  only the star's own signature is copied, never a copy, so a look can't spread round the league.
+- **Playoff beards** (display only, never stored): 40% of players stop shaving in the playoffs: heavy stubble in the first
+  round, a short beard in the second, a full beard after; once his team is out or has won the title it comes off (clean,
+  unless he wears a goatee or beard anyway) until the preseason redraws his face. Player page and the roster's face strip.
 - **Storage:** two more fields in the snapshots (`ac` accessory, `gl` glasses), stored only when they change. Faces aged before
   them pick them up from the face at the next aging.
 
@@ -784,7 +898,9 @@ season). Never for an edited face. Measured over 3,000 seeds:
 
 - **Snapshots:** `p.faceAging` keeps the generated fields (`b`) and one snapshot per season of only the fields that changed
   (`h`, the first one complete): hair id and colour, hair behind the head, facial hair id and colour, the three line slots,
-  smile line size, fatness, head shave, accessory and glasses. Typically a few hundred bytes per player. `faceForSeason`
+  smile line size, fatness, head shave, accessory and glasses. Since the face ideas also the skin details (`sk`), hairline recession (`hr`),
+  grey pattern (`gt`), beard shadow (`nf`), old age (`ag`, `eh`) and chin stripe (`cs`); snapshots stored before them
+  rebuild with their defaults (none), so an old season never shows a later scar or spot. Typically a few hundred bytes per player. `faceForSeason`
   rebuilds any past season.
 - **Retired players' snapshots are sparse** (with _Age Retired Players_, they grey and fill out a little every year): a snapshot
   for any visible change (a style, line, headband or glasses change, or fatness by 0.05 since the last snapshot), and the slow

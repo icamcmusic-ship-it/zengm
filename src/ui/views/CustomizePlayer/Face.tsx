@@ -2,7 +2,13 @@ import { useEffect, useEffectEvent, useState } from "react";
 import { PlayerPicture } from "../../components/PlayerPicture.tsx";
 import clsx from "clsx";
 import { FORK_FACE_PARTS } from "../../../common/faceParts.ts";
-import { mergeEditorFace } from "../../../common/faceAging.ts";
+import {
+	mergeEditorFace,
+	type FaceWithExtra,
+	type ForkFaceExtra,
+} from "../../../common/faceAging.ts";
+import { HAIRLINE_SHAPES } from "../../../common/faceExtras.ts";
+import { SKIN_DETAIL_IDS } from "../../../common/faceSkin.ts";
 import type { FaceConfig } from "facesjs";
 
 // The fork's own parts (common/faceParts.ts) are not in the facesjs editor, so they are set here
@@ -58,6 +64,27 @@ export const Face = ({
 	}, [faceCount]);
 
 	const [editJson, setEditJson] = useState(false);
+
+	// The fork's face extras (face.fork, common/faceExtras.ts): hairline, grey pattern, skin details
+	const setExtra = (change: Partial<ForkFaceExtra>) => {
+		if (!parsedFace) {
+			return;
+		}
+		const fork: Record<string, unknown> = {
+			...(parsedFace as FaceWithExtra).fork,
+			...change,
+		};
+		for (const key of Object.keys(fork)) {
+			if (fork[key] === undefined) {
+				delete fork[key];
+			}
+		}
+		const next: Record<string, unknown> = { ...parsedFace, fork };
+		if (Object.keys(fork).length === 0) {
+			delete next.fork;
+		}
+		onChange(JSON.stringify(next));
+	};
 
 	return (
 		<div className="d-flex gap-3">
@@ -141,6 +168,70 @@ export const Face = ({
 									</label>
 								);
 							})}
+						</div>
+						<div className="d-flex flex-wrap gap-2 mt-2">
+							<label className="small">
+								hairline
+								<select
+									className="form-select form-select-sm"
+									value={(parsedFace as FaceWithExtra).fork?.hl ?? ""}
+									onChange={(event) => {
+										setExtra({
+											hl:
+												event.target.value === ""
+													? undefined
+													: (event.target.value as ForkFaceExtra["hl"]),
+										});
+									}}
+								>
+									<option value="">-</option>
+									{HAIRLINE_SHAPES.map((hl) => (
+										<option key={hl} value={hl}>
+											{hl}
+										</option>
+									))}
+								</select>
+							</label>
+							<label className="small">
+								grey pattern
+								<select
+									className="form-select form-select-sm"
+									value={(parsedFace as FaceWithExtra).fork?.gp ?? ""}
+									onChange={(event) => {
+										setExtra({
+											gp:
+												event.target.value === ""
+													? undefined
+													: (event.target.value as ForkFaceExtra["gp"]),
+										});
+									}}
+								>
+									<option value="">even</option>
+									<option value="temples">temples first</option>
+									<option value="salt">salt and pepper</option>
+								</select>
+							</label>
+							<label className="small">
+								skin details
+								<select
+									className="form-select form-select-sm"
+									multiple
+									size={4}
+									value={(parsedFace as FaceWithExtra).fork?.skin ?? []}
+									onChange={(event) => {
+										const skin = [...event.target.selectedOptions].map(
+											(option) => option.value,
+										);
+										setExtra({ skin: skin.length > 0 ? skin : undefined });
+									}}
+								>
+									{SKIN_DETAIL_IDS.map((id) => (
+										<option key={id} value={id}>
+											{styleLabel(id).replace(/^skin /, "")}
+										</option>
+									))}
+								</select>
+							</label>
 						</div>
 					</details>
 				) : null}

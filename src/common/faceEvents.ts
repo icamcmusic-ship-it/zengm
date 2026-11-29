@@ -382,7 +382,128 @@ export const HAIR_NEIGHBOURS: Record<string, StyleNode> = {
 	"fork-side-swoop": { t: "s", near: ["emo", "fork-undercut", "faux-hawk"] },
 	"fork-two-block": { t: "s", near: ["fork-edgar", "crop", "crop-fade"] },
 	"fork-split-dye": { t: "cus", near: ["fork-low-fade", "short-fade"] },
+	// Batch F: only new keys, as batch D. Twists grow into locs: two-strand twists -> twists -> budding locs -> starter
+	// locs, long locs or a loc bun
+	"fork-two-strand-twists": {
+		t: "c",
+		near: ["fork-twists-fade", "fork-twists", "fork-locs-budding"],
+	},
+	"fork-sponge-twists": {
+		t: "c",
+		near: ["fork-two-strand-twists", "fork-twists-fade", "fork-low-fade"],
+	},
+	"fork-locs-budding": {
+		t: "c",
+		near: [
+			"fork-starter-locs",
+			"fork-locs-bun",
+			"fork-locs-top+fork-locs-long",
+		],
+	},
+	"fork-locs-bun": {
+		t: "c",
+		near: ["fork-locs-budding", "fork-locs-top+fork-locs-long"],
+	},
+	"fork-waves-part": {
+		t: "c",
+		near: ["fork-waves-fade", "fork-waves", "fork-line-up"],
+	},
+	"fork-cornrows-ponytail": {
+		t: "c",
+		near: ["cornrows", "fork-cornrows-curved", "fork-feed-in-braids"],
+	},
+	"fork-afro-pick": { t: "cu", near: ["afro", "afro2", "fork-afro-taper"] },
+	"fork-curly-undercut": {
+		t: "u",
+		near: ["fork-curly-fringe", "curly", "fork-curly-top-knot"],
+	},
+	"fork-curtain-bangs": {
+		t: "s",
+		near: ["middle-part", "fork-side-swoop", "emo"],
+	},
+	"fork-buzz-lineup": {
+		t: "su",
+		near: ["short-fade", "fork-crew-part", "crop-fade"],
+	},
+	"fork-crew-part": {
+		t: "s",
+		near: ["fork-ivy-league", "fork-buzz-lineup", "short"],
+	},
+	"fork-ivy-league": {
+		t: "s",
+		near: ["fork-crew-part", "parted", "fork-side-part"],
+	},
+	"fork-slick-part": {
+		t: "s",
+		near: ["fork-side-part", "fork-slick-back", "fork-ivy-league"],
+	},
+	"fork-gelled-spikes": {
+		t: "s",
+		near: ["spike", "fork-frosted-tips", "short"],
+	},
+	"fork-shag+fork-shag-back": {
+		t: "s",
+		near: ["shaggy1", "shaggy1+shaggy", "fork-wolf-cut"],
+	},
+	"fork-caesar-fade": {
+		t: "su",
+		near: ["crop", "crop-fade", "fork-low-fade"],
+	},
+	"fork-textured-crop": {
+		t: "su",
+		near: ["fork-two-block", "crop-fade", "fork-edgar"],
+	},
 };
+
+// Styles that cover the forehead (fringes, bangs, long hair over the face) or have no front hairline: the hairline layer
+// doesn't apply to them (face aging uses the receding hair styles for them instead)
+export const NO_HAIRLINE_STYLES = new Set([
+	"bald",
+	"short-bald",
+	"shortBangs",
+	"emo",
+	"shaggy1",
+	"shaggy2",
+	"messy",
+	"middle-part",
+	"longHair",
+	"fork-mohawk",
+	"fork-frohawk",
+	"fork-curtains",
+	"fork-curtain-bangs",
+	"fork-shag",
+	"fork-locs-fringe",
+	"fork-curly-fringe",
+	"fork-curly-mop",
+	"fork-side-swoop",
+	"fork-bowl-cut",
+	"fork-two-block",
+	"fork-wolf-cut",
+	"fork-middle-part-long",
+	"fork-edgar",
+	"fork-textured-crop",
+	"fork-braided-mohawk",
+	"fork-viking-braids",
+	// Twists and locs whose fringe hangs below the hairline
+	"fork-twists-medium",
+	"fork-locs-budding",
+	"fork-curly-undercut",
+	"fork-locs-top",
+	"fork-locs-back",
+	"dreads",
+	"fork-recede-light",
+	"fork-widows-peak",
+	"fork-recede-medium",
+	"fork-receding",
+	"fork-thinning-crown",
+	"fork-comb-over",
+]);
+
+export const hairlineApplies = (hairId: string) =>
+	!NO_HAIRLINE_STYLES.has(hairId) && !hairId.startsWith("female");
+
+// Light skin (facesjs' white palette): sun spots and rosacea with age
+export const SKIN_LIGHT = ["#f2d6cb", "#ddb7a0"];
 
 // What a thinning player may still switch to: cutting it short, never growing it back
 const THINNING_STYLES = ["short-fade", "bald"];
@@ -543,11 +664,21 @@ export type StyleEventInput = {
 	staff?: boolean;
 	// Seasons with an eye injury
 	eyeInjurySeasons?: readonly number[];
+	// Style events from outside (p.faceAging.x, by season): copying a star teammate's style after a title, or a change of
+	// style when too many teammates share his (worker/util/faceAging.ts). A style key, as in HAIR_NEIGHBOURS.
+	external?: Readonly<Record<number, string>>;
 };
 
 export type StyleEvent = {
 	season: number;
-	kind: "hair" | "beard" | "signature" | "shave" | "headband" | "goggles";
+	kind:
+		| "hair"
+		| "beard"
+		| "signature"
+		| "shave"
+		| "headband"
+		| "goggles"
+		| "team";
 	to: string;
 };
 
@@ -580,6 +711,17 @@ export const styleEventsAt = (input: StyleEventInput): StyleEventResult => {
 	let last = -Infinity;
 	for (let a = R.startAge; a <= age; a++) {
 		const season = born + a;
+		// A style from outside (a teammate's, or a change for variety): taken whatever the season's own draw, unless his
+		// hairline has gone (then only shorter styles)
+		const outside = input.external?.[season];
+		if (outside !== undefined && a < input.thinningAge) {
+			if (outside !== style) {
+				style = outside;
+				events.push({ season, kind: "team", to: style });
+				last = a;
+			}
+			continue;
+		}
 		if (a - last < R.minGap) {
 			continue;
 		}
@@ -719,3 +861,65 @@ export const styleEventsAt = (input: StyleEventInput): StyleEventResult => {
 		events,
 	};
 };
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Playoff beards (display only, never stored): some players stop shaving for the playoffs, the beard fills out round by
+// round, and comes off once his team is out or has won it all (until the next preseason, when face aging draws his face again)
+
+export const PLAYOFF_BEARD_SHARE = 0.4;
+
+export type PlayoffBeardState =
+	// rounds: playoff rounds his team has played or is playing (1 in the first round)
+	| { kind: "playing"; rounds: number }
+	// After his team was eliminated or won the title, before the next season
+	| { kind: "done" }
+	| undefined;
+
+export const growsPlayoffBeard = (seed: number | string) =>
+	seededUniform("playoffBeard", seed) < PLAYOFF_BEARD_SHARE;
+
+export const playoffBeard = (
+	facialHair: string,
+	seed: number | string,
+	state: PlayoffBeardState,
+): string => {
+	if (state === undefined || !growsPlayoffBeard(seed)) {
+		return facialHair;
+	}
+	if (state.kind === "done") {
+		// Shaved off: clean, unless he wears a goatee or a beard anyway (only the playoff growth goes)
+		return facialHairTier(facialHair) >= 2 ? facialHair : "none";
+	}
+	const tier = facialHairTier(facialHair);
+	const grown =
+		state.rounds <= 1
+			? "fork-heavy-stubble"
+			: state.rounds === 2
+				? "fork-boxed-beard"
+				: "fork-full-beard";
+	return facialHairTier(grown) > tier ? grown : facialHair;
+};
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Expressions (display only, never stored; drawn by common/faceExtras.ts applyExpression)
+
+export type Expression = "smile" | "grimace" | "focused" | "stoic" | "laugh";
+export const EXPRESSIONS: readonly Expression[] = [
+	"smile",
+	"grimace",
+	"focused",
+	"stoic",
+	"laugh",
+];
+
+// Which expression a context calls for (player page): a grimace while hurt, a smile after a win streak or an award
+export const expressionFor = ({
+	injured,
+	winStreak = 0,
+	award,
+}: {
+	injured?: boolean;
+	winStreak?: number;
+	award?: boolean;
+}): Expression | undefined =>
+	injured ? "grimace" : award || winStreak >= 5 ? "smile" : undefined;

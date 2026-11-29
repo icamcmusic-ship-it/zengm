@@ -12,11 +12,16 @@ import { svgs } from "facesjs";
 import type { FaceWithExtra } from "./faceAging.ts";
 import { BATCH_D_PARTS } from "./faceParts.batchd.ts";
 import {
+	cachedHeadProfile,
 	FIT_REFERENCE_HEAD,
 	fitFacialHairSvg,
-	headProfile,
 } from "./faceFit.ts";
 import { migrateRetiredFaceParts } from "./faceRetired.ts";
+import {
+	applyExpression,
+	applyFaceExtras,
+	type Expression,
+} from "./faceExtras.ts";
 
 const table = svgs as unknown as Record<string, Record<string, string>>;
 
@@ -69,14 +74,8 @@ const recolor = (
 
 // Facial hair fitted to the head's jaw (common/faceFit.ts): a derived part "<id>~fit-<head id>", made once per (facial hair,
 // head) and never listed in svgsIndex. Head outlines are measured once per head.
-const profiles = new Map<string, ReturnType<typeof headProfile>>();
-const profileOf = (headId: string) => {
-	if (!profiles.has(headId)) {
-		const svg = table.head?.[headId];
-		profiles.set(headId, svg === undefined ? undefined : headProfile(svg));
-	}
-	return profiles.get(headId);
-};
+const profileOf = (headId: string) =>
+	cachedHeadProfile(headId, table.head?.[headId]);
 
 const fitFacialHair = (face: FaceConfig): FaceConfig => {
 	const part = face.facialHair as { id: string } | undefined;
@@ -107,24 +106,43 @@ export type DisplayOptions = {
 	// Fit the facial hair to the head's jaw (League Extras "New Face Styles" or "Face Aging" on). Off, a face that only uses
 	// facesjs parts and has no fork extras is drawn exactly as facesjs draws it.
 	fitFacialHair?: boolean;
+	// A display-only expression (common/faceExtras.ts), never stored
+	expression?: Expression;
+	// His age, when the caller knows it: a beard shadow (facesjs' head shave over the lower face) is not drawn before
+	// YOUNG_SHADOW_AGE on a face that has no fork.nf decision yet (faces from before the rule)
+	age?: number;
 };
+
+// Below this age the lower-face beard shadow isn't drawn on faces from before the young-face rule (common/faceStyles.ts)
+export const YOUNG_SHADOW_AGE = 24;
 
 export const prepareFaceForDisplay = (
 	face: FaceConfig,
 	options: DisplayOptions = {},
 ): FaceConfig => {
-	const extra = (face as FaceWithExtra).fork;
+	let extra = (face as FaceWithExtra).fork;
 	// Retired parts (faceRetired.ts) are drawn as their replacement
 	let out = migrateRetiredFaceParts(face);
+	const originalHairId = out.hair?.id;
+	if (
+		options.age !== undefined &&
+		options.age < YOUNG_SHADOW_AGE &&
+		extra?.nf === undefined &&
+		out.head?.shave &&
+		!/,\s*0\)$/.test(out.head.shave)
+	) {
+		extra = { ...extra, nf: 1 };
+	}
 	if (extra) {
 		out = recolor(out, "facialHair", extra.beard, "~fb");
 		out = recolor(out, "hair", extra.hair, "~fd");
 		out = recolor(out, "hairBg", extra.hair, "~fd");
 	}
-	if (options.fitFacialHair) {
-		out = fitFacialHair(out);
-	}
-	return out;
+	out = applyFaceExtras(out, extra, {
+		originalHairId: originalHairId ?? "none",
+		fit: options.fitFacialHair ? fitFacialHair : (f) => f,
+	});
+	return applyExpression(out, options.expression);
 };
 
 // Facial injuries: a clear protective mask while he's out and for the rest of the season once he's back

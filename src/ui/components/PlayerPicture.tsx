@@ -1,5 +1,6 @@
 import type { FaceConfig } from "facesjs";
 import { MyFace } from "./MyFace.tsx";
+import type { Expression } from "../../common/faceExtras.ts";
 
 const imgStyle = {
 	maxHeight: "100%",
@@ -7,13 +8,17 @@ const imgStyle = {
 };
 
 export const PlayerPicture = ({
+	age,
 	colors,
+	expression,
 	face,
 	imgURL,
 	jersey,
 	lazy,
 }: {
+	age?: number;
 	colors?: [string, string, string];
+	expression?: Expression;
 	face?: FaceConfig;
 	imgURL?: string;
 	jersey?: string;
@@ -24,7 +29,16 @@ export const PlayerPicture = ({
 	}
 
 	if (face) {
-		return <MyFace colors={colors} face={face} jersey={jersey} lazy={lazy} />;
+		return (
+			<MyFace
+				age={age}
+				colors={colors}
+				expression={expression}
+				face={face}
+				jersey={jersey}
+				lazy={lazy}
+			/>
+		);
 	}
 
 	return null;
