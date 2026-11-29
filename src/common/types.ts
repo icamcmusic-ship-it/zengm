@@ -2288,6 +2288,10 @@ export type PlayerFormatOptions = {
 
 	// Stats rows from before the player was drafted (college seasons, tid DOES_NOT_EXIST). "exclude" (default) hides them so they can't affect career totals etc, "only" returns just them, "include" returns everything
 	preDraftStats?: "exclude" | "only" | "include";
+
+	// With no season: skip the career totals (careerStats, careerStatsPlayoffs, careerStatsCombined), for callers that only read
+	// the per-season rows (speed: the award races read every season's rows every week)
+	noCareerStats?: boolean;
 };
 
 // Is SeasonType one of the values in the seasonType option? Distributes over unions, so if seasonType is a union of single values (like "playoffs" | "regularSeason"), the result is boolean because it's not known which one it is

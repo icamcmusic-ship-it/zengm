@@ -890,7 +890,7 @@ season). Never for an edited face. Measured over 3,000 seeds:
 - **Late-game isolation wording** (`actions.ts` `isoSet`, `session.ts` `lateIso`, `clutch.ts` `isoShotPhrase`): an unassisted half-court shot with 24 seconds or less left in the final period or overtime, by a team tied or behind by 1-3, gets an isolation set most of the time (80% of makes, 50% of misses, against 20% / 16% for any other shot). The set goes before any lead-in ("Out of the timeout: the Celtics clear out and let Smith go to work. Smith hits a pull-up jumper."), with new lines: "Smith's teammates clear to one side", "Smith sizes up Jones at the top of the key", "Smith waves everyone away and goes one-on-one with Jones", "Everybody clears out: it's Smith against Jones", "Smith calls for the ball, and the floor empties out for him", "Smith jab-steps at Jones, then jab-steps again" (jumpers only). It isn't used when the shot line already names a screen, pass, post-up, the break or another isolation word. An unassisted game-winning or tying shot with 24 s or less left reads as an isolation 65% of the time ("X clears out, sizes up his man and buries a step-back three with 3.1 seconds left to win it"). An assisted shot is never worded as an isolation. Made go-ahead or tying shots in the last 24 s (same 4,000 games): isolation wording .023 → .312, pick-and-roll words .053 → .025, drive-and-kick words .074 → .040; isolation words in the clutch-play lines .058 → .315. Text only.
 - **Live play-by-play** (`pbpLiveGame`): show the feed when watching a game live. When off, the score, clock and box score still update.
 - **Box score play-by-play** (`featurePbpBoxScore`, option `pbpBoxScore`): _Always show_ the play-by-play as a box score tab, or _Show on button press_ (the text is only made after pressing _Show play-by-play_, remembered per game for the browser session). When the switch is off, box scores have no play-by-play at all.
-- **Save play-by-play** (`storePlayByPlay`, option `pbpStore`): which games keep their play-by-play with the box score: _All games_, _My team's games only_, _None_. About 7 KB per game, deleted with the box score. `storePlayByPlay` off (the old on/off setting) still means _None_ and is kept in step with the scope by `setGameAttributes`. Helpers and tests: `src/common/pbpSettings.ts`. A game whose play-by-play is neither stored nor watched live logs no events at all (`game/play.ts` passes `storePbp` to GameSim, the same `shouldStorePbp` call as `writeGameStats`), and `loadTeams` skips what only the text reads for its teams (former teams, career numbers, badge tiers); the result is the same either way (`outcomeInvariance.test.ts`), and rivalry stories count technicals and ejections from the sim's `techCounts`, not from the events. Preview sims and All-Star mini games never log. Cost (`pbpCost.script.test.ts`, `PBP_COST=1`; CPU time, a busy machine): logging was about 0.2-0.9 ms of a 7-9 ms game sim (2-9%, within noise on a run), plus the career and former-team pass over each player's stats rows in loadTeams, which grows with the league's history.
+- **Save play-by-play** (`storePlayByPlay`, option `pbpStore`): which games keep their play-by-play with the box score: _All games_, _My team's games, other games for a week_ (`recent`, the default for new leagues, see perf6 under Performance), _My team's games only_, _None_. About 7 KB per game, deleted with the box score. `storePlayByPlay` off (the old on/off setting) still means _None_ and is kept in step with the scope by `setGameAttributes`. Helpers and tests: `src/common/pbpSettings.ts`. A game whose play-by-play is neither stored nor watched live logs no events at all (`game/play.ts` passes `storePbp` to GameSim, the same `shouldStorePbp` call as `writeGameStats`), and `loadTeams` skips what only the text reads for its teams (former teams, career numbers, badge tiers); the result is the same either way (`outcomeInvariance.test.ts`), and rivalry stories count technicals and ejections from the sim's `techCounts`, not from the events. Preview sims and All-Star mini games never log. Cost (`pbpCost.script.test.ts`, `PBP_COST=1`; CPU time, a busy machine): logging was about 0.2-0.9 ms of a 7-9 ms game sim (2-9%, within noise on a run), plus the career and former-team pass over each player's stats rows in loadTeams, which grows with the league's history.
 - **Download game data** (Game Log, under the box score; `GameLog.tsx DownloadGame`, worker `api/index.ts exportGame` → `worker/util/gameExport/`, layout and helpers in `common/gameExport/`): JSON (everything) or a CSV zip (`box_score.csv`, `play_by_play.csv`, `shot_chart.csv`, `lineups.csv`, `on_off.csv`) for the game on screen. Built in the worker (it yields between parts); typical size about 300 KB of JSON for a stored basketball game.
   - **Format:** `format: "zengm-game"`, `schemaVersion: 2` (1 was box score and play-by-play only), a `dataDictionary` (what every section means) and `unavailable` (each section left null or out, with the reason). Still there: `teams` (home first), `game` (everything stored with it) and `playByPlay` (`lines` as the Play-By-Play tab reads, the sim's `events`, `players` with their career numbers before the game; their stored true ratings are left out).
   - **pregame:** `stakes` (day, game numbers, records, streak, last ten, conference/division/league rank by winning percentage and games back, all from the season's stored games, so as they were before the tip; pregame win probability and spread from `seasonOdds/strength.ts` with home court); `odds` (regular season: playoff and title odds before and after the game, Season Odds' simulation run twice with a generator seeded from the game id, never Math.random, and only when the whole season's schedule is stored; playoffs: series win probability before and after, exact; title odds in the playoffs are left out because the bracket as it stood isn't stored per game); `series` (`seriesState.ts`: game number, wins before and after, deciding game, Game 7, who can clinch or faces elimination, `playoffExtras` storylines); `scheduleLoad` (rest days, back-to-back, three in four, games in the last 7 days, km from the previous game's city as the sim's travel does it, homestand or road trip game and length); `headToHead` (season series, last meeting, rivalry tier, score and history as of export); `venue` (city, neutral site, All-Star, attendance and capacity, Marquee, rivalry, big game, crowd boost, hype).
@@ -3182,6 +3182,59 @@ concept's word groups (`compatible`).
   Scouting's first load), spread over the earlier reading's scoring of every build with no single hot spot; potential's
   Monte Carlo (`monteCarloPot`, about a third of a class now) draws random numbers, so it can't be skipped or cached without
   changing classes; GameSim is as perf4 left it.
+
+**Sim speed in the browser and in long leagues (perf6).** Measured with the sim benchmark (node, new league defaults), a 30-season
+`longRun.script.test.ts` (`LONG_RUN_SIM_PROF=prefix` profiles the regular season and playoffs of every `LONG_RUN_SIM_PROF_EVERY`-th
+season, `LONG_RUN_PROF_EVERY` the offseason likewise) and the built app in Playwright (new league, "One month", "Until playoffs",
+the worker profiled over the Chrome DevTools protocol). Findings: in the browser the sim waited for the open page after every day
+(the UI loading the page again, the worker working out its data): the worker was idle about 18% of a month's sim and the UI thread
+busy 40%. In a long league the regular season got 1.7-2x slower by season 10-20 (node CPU 46 s → 78-90 s): the award race
+snapshot (weekly, from Power Rankings) formatted every season of every active player (skills and 2K badges of every ratings row,
+career totals that were thrown away), 1.8 s a season at the start, 9.6 s by season 4; the play-by-play career numbers went over
+every stats row before every game; the rest is saving players with longer histories (structured clone) and garbage collection.
+
+- UI refresh during sims (`game/play.ts`): during a multi-day sim the open page is refreshed at most every second (the update
+  events of the days in between are sent together with the next refresh), and always after the last day, when the sim stops or
+  fails. Visible change: the page skips some in-between days while a long sim runs. Game results are the same.
+- Award races (`awards/getPlayers.ts`): only the season's ratings row (with the first and last, which the badge logic compares
+  against) is formatted, and `noCareerStats` (new `player.format` option) skips the career totals. Same award results.
+- Play-by-play career numbers (`common/pbpFlavor/career.ts`): the past seasons' part of a player's stats is kept per stats array
+  (order independent sums, maxima and unknowns), checked against the straightforward version (`careerFromStatsReference`) on
+  random growing rows in `career.test.ts`.
+- Cache indexes (`db/Cache.ts`): a put that changes a row's index keys (a signing, trade, release, retirement) moved the store
+  to "dirty" and the next index query rebuilt every index of the store (all players). Now the row is moved in place (binary
+  insert by primary key, so the arrays are in the same order a rebuild makes, and non-numeric keys are put back in the rebuild's
+  key order); multiEntry key changes, unique index changes, deletes and clears still rebuild. Because the old rebuild also picked up
+  rows changed in place but not put yet (`player.sign` sets `tid` and reads the roster before putting him), the first query after
+  such a move checks every row's keys against the indexes (`_reconcileIndexes`, no allocation unless a key changed). A test does 400
+  random puts and compares with a full rebuild; the sim benchmark's `hash`, `hash2` and `hash3` are identical with and without it.
+- NaN check on every IndexedDB write (`util/checkNaNs.ts`, browser only): arrays by index and plain objects with `for...in`, no key
+  array per object (about 4% of the worker during a sim).
+- Save Play-By-Play (`pbpStore`, League Settings, General): new option "My team's games, other games for a week" (`recent`), the
+  default for new basketball leagues; existing leagues keep their setting. Every game stores its play-by-play at first; after each
+  day, the other teams' regular season games played 7 or more days before lose it and their shot log (`game/pruneOldPbp.ts`), unless
+  they have a note or a statistical feat; the user's teams', playoff and All-Star games keep it. Box scores, clutch plays and stats
+  stay. Readers of stored play-by-play (box score page, Best Games, top plays, game downloads) already handle a game without it (as
+  with "My team's games only"). It cuts the memory of the season's box scores in the cache, what each save writes and what a league
+  load reads; peak memory of the sim benchmark 1.75-2.2 GB → 1.84-1.97 GB in node (fake-indexeddb keeps the database in the same heap,
+  so this understates it).
+- Measured (CPU, node, same seed, base and change alternately): a fresh league's season, playoffs, draft, re-signing, free agency and
+  preseason are unchanged within noise (the season 41.3-42.5 s → 41.8-42.6 s; the node harness has no UI and no real IndexedDB).
+  Long league (one 30-season run before, one after, shared machine): regular season and playoffs at season 8-11 70.5-77.8 s → 62.8-65.0 s
+  of CPU. Browser (built app, Playwright, new league, the base build and this one alternately, 2 runs each, wall time): "Until
+  playoffs" from a month in 35.5-35.7 s → 23.9-27.8 s (−27%), the playoffs 3.6-3.8 s → 3.2-3.3 s, a new league 13.8-14.3 s →
+  12.9 s, opening the league again 2.24-2.26 s → 1.7-2.2 s; the worker's heap after opening it 90 MB → 69-71 MB (after a GC).
+- Cost of the heavy League Extras (sim benchmark, node CPU, one run each, `SIM_BENCH=off SIM_BENCH_FEATURE=<id>`: everything off
+  plus that one; noise about ±1 s). All off: new league 4.0 s, regular season + playoffs 11.6 s, offseason 2.0 s; all on: 16-18 s,
+  47-50 s, 13-15 s (more than the sum of the single features: the sim layers cost more together). Season cost added by one feature:
+  Save Play-By-Play (all games) +4.8 s, Player Traits +3.3 s (offseason +0.7 s), Injury Depth +2.4 s, Matchup Defense +2.2 s,
+  Shot Share Model +1.9 s, Advanced Tracking Stats +1.8 s, 2K Badges +1.7 s, Expanded Ratings +1.2 s (new league +0.9 s), Coaching
+  Systems +0.7 s, Coach Decisions +0.6 s, Realistic Possessions +0.6 s, Sub-Ratings in the sim +0.5 s, Spacing & Creation +0.4 s,
+  Play-by-Play Flavor +0.3 s; Archetypes nothing in the season but new league +8.0 s and offseason +5.9 s; College Stats new league
+  +0.9 s; Scouting System and Newspaper within noise. (Several of these are core features, always on in real leagues.)
+- Left: GameSim itself (about 45% of a fresh season in node), saving players with long histories and garbage collection in long
+  leagues, the preseason archetype update (4-6 s, every player is classified again after development), monteCarloPot in new draft
+  classes (random numbers, can't be skipped without changing classes), the draft phase's read of every retired player (deaths).
 
 Wrapped and Storylines read the whole league into a snapshot. Converted pieces that can't change any more (retired players, finished seasons' box scores and team seasons) are cached in a separate IndexedDB database (`wrapped-cache`), versioned by the converter code and invalidated through the league's change log, so later sessions only read what changed. Idle snapshots are evicted from memory. `tools/perf/wrapped/` holds the Playwright benchmark scripts (see the header of `bench.cjs`).
 

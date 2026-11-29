@@ -177,6 +177,21 @@ const getIndexKeys = (index: IndexInfo, row: any): unknown[] => {
 	return Array.isArray(key) ? Array.from(new Set(key)) : [];
 };
 
+// A property name that objects enumerate first, in ascending numeric order (an array index)
+const isIndexLike = (key: unknown) => {
+	if (typeof key === "number") {
+		return Number.isInteger(key) && key >= 0 && key < 4294967295;
+	}
+	return (
+		typeof key === "string" &&
+		/^(?:0|[1-9]\d*)$/.test(key) &&
+		Number(key) < 4294967295
+	);
+};
+
+// A row left out of an index by its filter (Cache._rowKeys)
+const FILTERED = Symbol("filtered");
+
 const sameKeys = (a: unknown[], b: unknown[]) => {
 	return a.length === b.length && a.every((key, i) => key === b[i]);
 };
@@ -550,6 +565,22 @@ class Cache {
 	// For multiEntry indexes, the keys each row was indexed under. Rows are usually mutated in place before being put back in the cache, so this is the only way to tell if a key was removed from a row.
 	_multiEntryKeys: Partial<Record<Index, Map<object, unknown[]>>>;
 
+	// perf6: for the other indexes, the key (as the property name) each row is indexed under, or FILTERED, so a put can move just that
+	// row in the index instead of the next query rebuilding every index of the store (see _updateIndexesIncremental)
+	_rowKeys: Partial<Record<Index, Map<object, string | typeof FILTERED>>>;
+
+	// perf6: stores whose primary keys are all array index-like numbers, so Object.values(this._data[store]) (the order of the rows
+	// in an index's arrays after _refreshIndexes) is ascending primary key order
+	_intPks: Set<Store>;
+
+	// perf6: stores where a put moved a row in the indexes since they were last made whole. The old code rebuilt every index at the
+	// next query then, so a row changed in place but not put yet (sign.ts sets tid and reads the roster before putting him) was
+	// indexed by its new keys. To give the same answers, that query first checks every row's keys against the indexes and moves the
+	// few that changed (_reconcileIndexes), which is much cheaper than a rebuild
+	_reconcile: Set<Store>;
+
+	_moved: boolean;
+
 	_maxIds: Record<Store, number>;
 
 	newLeague: boolean;
@@ -650,6 +681,10 @@ class Cache {
 		this._dirtyRecords = {} as Record<Store, Set<number | string>>;
 		this._indexes = {} as Record<Index, any>;
 		this._multiEntryKeys = {};
+		this._rowKeys = {};
+		this._intPks = new Set();
+		this._reconcile = new Set();
+		this._moved = false;
 		this._maxIds = {} as Record<Store, number>;
 		this.newLeague = false;
 		this._requestQueue = new Map();
@@ -734,45 +769,187 @@ class Cache {
 			return;
 		}
 
-		if (row) {
-			// Indexes reference the previous object, so they need to be rebuilt no matter what the keys are
-			if (prevRow !== undefined && prevRow !== row) {
-				this._dirtyIndexes.add(store);
-				return;
-			}
+		if (this._reconcile.has(store) && row && prevRow === row) {
+			// (the reconcile at the next query sees this row's keys anyway)
+			return;
+		}
 
+		this._moved = prevRow !== row;
+		if (!row || !this._updateIndexesIncremental(store, row, prevRow)) {
+			this._dirtyIndexes.add(store);
+			this._reconcile.delete(store);
+		} else if (this._moved) {
+			this._reconcile.add(store);
+		}
+	}
+
+	// See _reconcile. Returns false if the indexes need a full rebuild
+	_reconcileIndexes(store: Store): boolean {
+		const storeInfo = storeInfos[store];
+		const indexes = storeInfo.indexes!;
+		for (const row of Object.values(this._data[store]) as any[]) {
+			let changed = false;
 			for (const index of indexes) {
 				if (index.multiEntry) {
 					const prevKeys = this._multiEntryKeys[index.name]?.get(row) ?? [];
-					if (!sameKeys(prevKeys, getIndexKeys(index, row))) {
-						this._dirtyIndexes.add(store);
-
-						break;
+					const newKeys =
+						index.filter && !index.filter(row) ? [] : getIndexKeys(index, row);
+					if (!sameKeys(prevKeys, newKeys)) {
+						return false;
 					}
-
 					continue;
 				}
-
-				const key = getIndexKey(index, row);
-
-				if (!index.unique) {
-					if (
-						!Object.hasOwn(this._indexes[index.name], key) ||
-						!this._indexes[index.name][key].includes(row)
-					) {
-						this._dirtyIndexes.add(store);
-
-						break;
-					}
-				} else if (this._indexes[index.name][key] !== row) {
-					this._dirtyIndexes.add(store);
-
+				const newKey =
+					index.filter && !index.filter(row)
+						? FILTERED
+						: String(getIndexKey(index, row));
+				if (this._rowKeys[index.name]?.get(row) !== newKey) {
+					changed = true;
 					break;
 				}
 			}
-		} else {
-			this._dirtyIndexes.add(store);
+			if (changed && !this._updateIndexesIncremental(store, row, row)) {
+				return false;
+			}
 		}
+		return true;
+	}
+
+	// perf6: a put of one row moves just that row in the store's indexes, leaving them exactly as _refreshIndexes would make them (the
+	// same rows, keys and key order), or returns false and the indexes are rebuilt before the next query, as before. Every player whose
+	// team changed (a signing, a trade, a release) used to rebuild every players index at the next index query.
+	_updateIndexesIncremental(store: Store, row: any, prevRow: any): boolean {
+		const storeInfo = storeInfos[store];
+		const pk = storeInfo.pk;
+		const id = row[pk];
+		if (!this._intPks.has(store) || !isIndexLike(id)) {
+			return false;
+		}
+		const oldRef = prevRow ?? row;
+		for (const index of storeInfo.indexes!) {
+			const values = this._indexes[index.name];
+			if (index.multiEntry) {
+				const map = this._multiEntryKeys[index.name];
+				const prevKeys = map?.get(oldRef) ?? [];
+				const newKeys =
+					index.filter && !index.filter(row) ? [] : getIndexKeys(index, row);
+				if (!sameKeys(prevKeys, newKeys)) {
+					return false;
+				}
+				if (prevRow === undefined && newKeys.length > 0) {
+					return false;
+				}
+				if (prevRow !== undefined && prevRow !== row) {
+					for (const key of newKeys) {
+						const arr = values[key as string];
+						const i = arr ? arr.indexOf(prevRow) : -1;
+						if (i < 0) {
+							return false;
+						}
+						arr[i] = row;
+					}
+					if (map && newKeys.length > 0) {
+						map.delete(prevRow);
+						map.set(row, newKeys);
+					}
+				}
+				continue;
+			}
+
+			const rowKeys = this._rowKeys[index.name];
+			if (!rowKeys) {
+				return false;
+			}
+			const newKey =
+				index.filter && !index.filter(row)
+					? FILTERED
+					: String(getIndexKey(index, row));
+			const oldKey = prevRow === undefined ? undefined : rowKeys.get(oldRef);
+			if (prevRow !== undefined && oldKey === undefined) {
+				return false;
+			}
+
+			if (index.unique) {
+				if (oldKey !== newKey) {
+					return false;
+				}
+				if (newKey !== FILTERED) {
+					if (values[newKey] === prevRow) {
+						values[newKey] = row;
+					} else if (values[newKey] !== row) {
+						return false;
+					}
+				}
+			} else {
+				let reorder = false;
+				if (oldKey !== undefined && oldKey !== FILTERED) {
+					const arr = values[oldKey];
+					const i = arr ? arr.indexOf(oldRef) : -1;
+					if (i < 0) {
+						return false;
+					}
+					if (oldKey === newKey) {
+						arr[i] = row;
+					} else {
+						arr.splice(i, 1);
+						if (arr.length === 0) {
+							delete values[oldKey];
+						}
+						reorder ||= i === 0 && !isIndexLike(oldKey);
+					}
+				}
+				if (oldKey !== newKey) {
+					this._moved = true;
+				}
+				if (newKey !== FILTERED && newKey !== oldKey) {
+					let arr = values[newKey];
+					if (!arr) {
+						arr = [];
+						values[newKey] = arr;
+					}
+					// (rows by ascending primary key, as _refreshIndexes pushes them)
+					let lo = 0;
+					let hi = arr.length;
+					while (lo < hi) {
+						const mid = (lo + hi) >>> 1;
+						if (arr[mid][pk] < id) {
+							lo = mid + 1;
+						} else {
+							hi = mid;
+						}
+					}
+					if (arr[lo] === row) {
+						return false;
+					}
+					arr.splice(lo, 0, row);
+					reorder ||= lo === 0 && !isIndexLike(newKey);
+				}
+				if (reorder) {
+					// Other keys are enumerated in the order _refreshIndexes first met them: by their first (lowest primary key) row.
+					// Index-like keys come first in ascending order whatever the insertion order, so they need nothing
+					const ordered: Record<string, any> = {};
+					const others: string[] = [];
+					for (const key of Object.keys(values)) {
+						if (isIndexLike(key)) {
+							ordered[key] = values[key];
+						} else {
+							others.push(key);
+						}
+					}
+					others.sort((a, b) => values[a][0][pk] - values[b][0][pk]);
+					for (const key of others) {
+						ordered[key] = values[key];
+					}
+					this._indexes[index.name] = ordered;
+				}
+			}
+
+			if (prevRow !== undefined && prevRow !== row) {
+				rowKeys.delete(prevRow);
+			}
+			rowKeys.set(row, newKey);
+		}
+		return true;
 	}
 
 	_refreshIndexes(store: Store) {
@@ -780,6 +957,14 @@ class Cache {
 
 		if (storeInfo.indexes) {
 			const rows = Object.values(this._data[store]);
+			if (
+				storeInfo.pkType === "number" &&
+				Object.keys(this._data[store]).every(isIndexLike)
+			) {
+				this._intPks.add(store);
+			} else {
+				this._intPks.delete(store);
+			}
 			for (const index of storeInfo.indexes) {
 				const values: Record<string, any> = {};
 				this._indexes[index.name] = values;
@@ -804,12 +989,16 @@ class Cache {
 					continue;
 				}
 
+				const rowKeys = new Map<object, string | typeof FILTERED>();
+				this._rowKeys[index.name] = rowKeys;
 				for (const row of rows) {
 					if (index.filter && !index.filter(row)) {
+						rowKeys.set(row, FILTERED);
 						continue;
 					}
 
 					const key = getIndexKey(index, row);
+					rowKeys.set(row, String(key));
 
 					if (!index.unique) {
 						values[key] ??= [];
@@ -821,6 +1010,7 @@ class Cache {
 			}
 
 			this._dirtyIndexes.delete(store);
+			this._reconcile.delete(store);
 		}
 	}
 
@@ -1105,6 +1295,14 @@ class Cache {
 	_checkIndexFreshness(index: Index) {
 		const store = index2store[index];
 
+		if (
+			!this._dirtyIndexes.has(store) &&
+			this._reconcile.has(store) &&
+			!this._reconcileIndexes(store)
+		) {
+			this._dirtyIndexes.add(store);
+		}
+		this._reconcile.delete(store);
 		if (this._dirtyIndexes.has(store)) {
 			this._refreshIndexes(store);
 		}

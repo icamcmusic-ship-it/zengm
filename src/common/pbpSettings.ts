@@ -1,6 +1,10 @@
 // Basketball play-by-play display and storage settings (see docs/native-features.md, "Play-by-play settings")
 
-export type PbpStoreScope = "all" | "user" | "none";
+// "recent" (perf6, the new league default): every game keeps it at first; the user's team's games, playoff games, games with a
+// note or a statistical feat keep it for good, and the other regular season games lose it (and the shot log) RECENT_PBP_DAYS days
+// later (game/pruneOldPbp.ts). Box scores, clutch plays and everything else are kept.
+export type PbpStoreScope = "all" | "recent" | "user" | "none";
+export const RECENT_PBP_DAYS = 7;
 export type PbpBoxScoreMode = "always" | "button";
 
 // Leagues from before pbpStore existed only had storePlayByPlay, so it still turns storage off
@@ -23,7 +27,7 @@ export const shouldStorePbp = (
 	tids: readonly number[],
 	userTids: readonly number[],
 ) => {
-	if (scope === "all") {
+	if (scope === "all" || scope === "recent") {
 		return true;
 	}
 	if (scope === "user") {

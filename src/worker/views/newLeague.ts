@@ -249,7 +249,11 @@ export const getDefaultSettings = () => {
 		),
 		pbpLiveGame: unwrapGameAttribute(defaultGameAttributes, "pbpLiveGame"),
 		pbpBoxScore: unwrapGameAttribute(defaultGameAttributes, "pbpBoxScore"),
-		pbpStore: unwrapGameAttribute(defaultGameAttributes, "pbpStore"),
+		// New leagues (perf6): the other teams' regular season games keep their play-by-play for a week, see pbpSettings.ts
+		pbpStore:
+			__SPORT === "basketball"
+				? ("recent" as const)
+				: unwrapGameAttribute(defaultGameAttributes, "pbpStore"),
 		// Off by default for existing leagues, on for new ones
 		technicalFouls: true,
 		// Off by default for existing leagues, on for new ones

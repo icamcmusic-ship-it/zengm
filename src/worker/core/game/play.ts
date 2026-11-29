@@ -85,6 +85,7 @@ import { nativeFeatureEnabled } from "../../../common/nativeFeatures.ts";
 import { advStats } from "../../util/advStats.ts";
 import { afterDay as rumorsAfterDay } from "../rumors/index.ts";
 import { hotSeatNewsMidSeason } from "../gm/index.ts";
+import { pruneOldPbp } from "./pruneOldPbp.ts";
 import { afterDay as staffDepthAfterDay } from "../staffDepth/index.ts";
 import { getDayTicks, scheduleDaysSpread } from "../season/scheduleDayScale.ts";
 import { grantDisabledPlayerExceptions } from "../contract/capExceptions.ts";
@@ -107,6 +108,34 @@ export const flushBetweenDays = async () => {
 	return false;
 };
 
+// Speed: during a multi-day sim, the open page used to be loaded again after every day, and the sim waited for it (the worker
+// working out the page's data, the UI drawing it) before the next day. Now it is refreshed at most every UI_REFRESH_MS: the
+// update events of the days in between are kept and sent together with the next refresh, and always after the last day, when
+// the sim stops, or fails. Game results are the same; the page just skips some in-between days.
+const UI_REFRESH_MS = 1000;
+let pendingUiEvents: UpdateEvents | undefined;
+let lastUiRefresh = 0;
+const mergeUiEvents = (updateEvents: UpdateEvents): UpdateEvents => {
+	if (!pendingUiEvents) {
+		return updateEvents;
+	}
+	const merged = [...pendingUiEvents];
+	for (const event of updateEvents) {
+		if (!merged.includes(event)) {
+			merged.push(event);
+		}
+	}
+	return merged;
+};
+const sendPendingUiUpdate = async () => {
+	if (pendingUiEvents) {
+		const updateEvents = pendingUiEvents;
+		pendingUiEvents = undefined;
+		lastUiRefresh = performance.now();
+		await toUI("realtimeUpdate", [updateEvents]);
+	}
+};
+
 /**
  * Play one or more days of games.
  *
@@ -127,6 +156,7 @@ const play = async (
 ) => {
 	// This is called when there are no more games to play, either due to the user's request (e.g. 1 week) elapsing or at the end of the regular season
 	const cbNoGames = async (playoffsOver: boolean = false) => {
+		await sendPendingUiUpdate();
 		await lock.set("gameSim", false);
 
 		// Check to see if the season is over
@@ -263,6 +293,20 @@ const play = async (
 		// Delete finished games from schedule
 		for (const { gid } of results) {
 			await idb.cache.schedule.delete(gid);
+		}
+
+		// Save Play-By-Play "recent": older games of the other teams lose their play-by-play (pruneOldPbp.ts)
+		if (dayOver) {
+			let today: number | undefined;
+			for (const result of results) {
+				if (
+					typeof result.day === "number" &&
+					(today === undefined || result.day > today)
+				) {
+					today = result.day;
+				}
+			}
+			await pruneOldPbp(today);
 		}
 
 		// Invalidate leaders cache, if it exists
@@ -553,10 +597,25 @@ const play = async (
 			}
 
 			// This is not ideal... it means no event will be sent to other open tabs. But I don't have a way of saying "send this update to all tabs except X" currently
-			await toUI("realtimeUpdate", [updateEvents, url, raw], conditions);
+			const merged = mergeUiEvents(updateEvents);
+			pendingUiEvents = undefined;
+			lastUiRefresh = performance.now();
+			await toUI("realtimeUpdate", [merged, url, raw], conditions);
 		} else {
 			url = undefined;
-			await toUI("realtimeUpdate", [updateEvents]);
+			const merged = mergeUiEvents(updateEvents);
+			const now = performance.now();
+			if (
+				numDays - 1 <= 0 ||
+				playoffsOver ||
+				now - lastUiRefresh >= UI_REFRESH_MS
+			) {
+				pendingUiEvents = undefined;
+				lastUiRefresh = now;
+				await toUI("realtimeUpdate", [merged]);
+			} else {
+				pendingUiEvents = merged;
+			}
 		}
 
 		if (numDays - 1 <= 0 || playoffsOver) {
@@ -986,6 +1045,7 @@ const play = async (
 				await cbNoGames(playoffsOver);
 			}
 		} else {
+			await sendPendingUiUpdate();
 			await lock.set("gameSim", false); // Counteract auto-start in lock.canStartGames
 			await updatePlayMenu();
 			await updateStatus();
@@ -1010,6 +1070,7 @@ const play = async (
 				await cbRunDay();
 			} catch (error) {
 				// Otherwise the game looks stuck: still "Playing...", and the play menu only offers Stop
+				await sendPendingUiUpdate();
 				await lock.set("gameSim", false);
 				await updateStatus();
 				await updatePlayMenu();

@@ -821,7 +821,7 @@ export const MANUAL_SECTIONS: ManualSection[] = [
 			{
 				title: "Play-by-play",
 				where: "Live game view; box scores",
-				toggle: `${sw("Play-by-Play Flavor", "on", "on")}; ${sw("Play-by-Play in Live Games", "on", "on")}; ${sw("Play-by-Play in Box Scores", "on", "on", "Always show / Show on button press")}; Games to Save Play-by-Play For: all games (or my team's games, none)`,
+				toggle: `${sw("Play-by-Play Flavor", "on", "on")}; ${sw("Play-by-Play in Live Games", "on", "on")}; ${sw("Play-by-Play in Box Scores", "on", "on", "Always show / Show on button press")}; Save Play-By-Play: all games; my team's games, other games for a week (new-league default); my team's games; none`,
 				body: [
 					"Varied, ratings-aware wording for every play: shot types, passes, fouls with foul counts, the bonus, runs, milestones, quarter summaries, starting lineups at the tip and real charges. Text only: results are identical with or without it.",
 				],
@@ -830,7 +830,7 @@ export const MANUAL_SECTIONS: ManualSection[] = [
 					'Hotheads (low temper) talk trash after dunks and blocks and jaw with opponents after fouls, more in the playoffs, in rivalries and in close games late. Bench players who get hot get their own lines ("X is feeling it off the bench").',
 				],
 				tips: [
-					"To save storage in a long league, save play-by-play for your team's games only.",
+					"New leagues keep other teams' play-by-play for a week (League Settings → General → Save Play-By-Play). For the least storage in a long league, save it for your team's games only.",
 				],
 			},
 			{
@@ -2233,6 +2233,17 @@ export const MANUAL_SECTIONS: ManualSection[] = [
 				title: "Face Style Gallery",
 				where: "Tools → Face Style Gallery (in or out of a league)",
 				body: ["See every option of each face part drawn on sample faces."],
+			},
+			{
+				title: "Performance tips",
+				where:
+					"Tools → League Settings (General: Save Play-By-Play) and the League Extras tab",
+				body: [
+					'Save Play-By-Play: "My team\'s games, other games for a week" (the default for new leagues) keeps play-by-play for good only for your team\'s games, playoff games and games with a note or a statistical feat. It is the biggest part of a box score, so this cuts memory, disk use, saving and loading time a lot in long leagues. "My team\'s games only" or "None" save even more; "All games" keeps everything as before.',
+					"While a long sim runs, the page you have open is redrawn about once a second instead of after every day, so simming from a heavy page (Newspaper, Power Rankings, a big table) costs much less. For the fastest sims, sim from the dashboard or a light page.",
+					"Measured costs of a simmed season (on a fast machine, the whole regular season and playoffs take about 50 s of CPU with everything on): saving play-by-play for all games about +5 s, Player Traits +3 s, Injury Depth +2.5 s, Matchup Defense, Shot Share Model, Advanced Tracking Stats and 2K Badges about +2 s each; Archetypes cost nothing during the season but about +8 s when a league is created and +6 s each offseason. Newsroom pages (Newspaper, Storylines, Wrapped) and the Scouting System cost very little; switching one off stops its background work.",
+					"Delete Old Data (Tools → Danger) shows which kinds of data take the most space and can remove old box scores and logs, which makes long leagues load and save faster.",
+				],
 			},
 			{
 				title: "Delete Old Data storage sizes",

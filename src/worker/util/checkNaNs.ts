@@ -11,6 +11,39 @@ const checkObject = (
 		return foundNaN;
 	}
 
+	// Speed (every record written to IndexedDB goes through this): arrays by index and plain objects with for...in, no key array
+	// per object, each value read once. The same values are found and replaced as with Object.keys: a plain object has no inherited
+	// enumerable keys, and an array's holes read as undefined (the stored arrays carry no extra named properties)
+	if (Array.isArray(obj)) {
+		for (let i = 0; i < obj.length; i++) {
+			const value = obj[i];
+			if (typeof value === "object" && value !== null) {
+				foundNaN = checkObject(value, foundNaN, replace);
+			} else if (Number.isNaN(value)) {
+				foundNaN = true;
+				if (replace) {
+					obj[i] = 0;
+				}
+			}
+		}
+		return foundNaN;
+	}
+	const proto = Object.getPrototypeOf(obj);
+	if (proto === Object.prototype || proto === null) {
+		for (const prop in obj) {
+			const value = obj[prop];
+			if (typeof value === "object" && value !== null) {
+				foundNaN = checkObject(value, foundNaN, replace);
+			} else if (Number.isNaN(value)) {
+				foundNaN = true;
+				if (replace) {
+					obj[prop] = 0;
+				}
+			}
+		}
+		return foundNaN;
+	}
+
 	for (const prop of Object.keys(obj)) {
 		if (typeof obj[prop] === "object" && obj[prop] !== null) {
 			foundNaN = checkObject(obj[prop], foundNaN, replace);
