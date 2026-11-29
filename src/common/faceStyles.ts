@@ -84,7 +84,6 @@ export const HAIR_ERAS: Record<string, readonly (readonly [number, number])[]> =
 		"fork-skin-fade-part": [[2008, 2035]],
 		"fork-line-up": [[1988, 2035]],
 		"fork-waves-fade": [[1995, 2035]],
-		"fork-twists-fade": [[2012, 2035]],
 		"fork-afro-taper": [[2014, 2035]],
 		"crop-fade": [[2008, 2035]],
 		"crop-fade2": [[2008, 2035]],
@@ -595,25 +594,6 @@ const ageWeight = (fit: AgeFit | undefined, age: number | undefined) => {
 	return age >= 30 ? 1.8 : age <= 24 ? 0.5 : 1;
 };
 
-const pickWeighted = <T>(
-	items: readonly T[],
-	weight: (item: T) => number,
-	u: number,
-): T | undefined => {
-	let total = 0;
-	for (const item of items) {
-		total += weight(item);
-	}
-	let x = u * total;
-	for (const item of items) {
-		x -= weight(item);
-		if (x < 0) {
-			return item;
-		}
-	}
-	return items.at(-1);
-};
-
 export const hairStylesFor = (texture: Texture) =>
 	HAIR_STYLES.filter((style) => style.textures.includes(texture));
 
@@ -696,12 +676,8 @@ const pickHairAndBeard = (
 	const texture = hairTexture(face, random(), country);
 
 	// Hair (and what's drawn behind the head with it)
-	const style = pickWeighted(
-		hairStylesFor(texture),
-		(s) =>
-			RARITY_WEIGHT[s.rarity] * ageWeight(s.age, age) * eraWeight(s.id, season),
-		random(),
-	);
+	const table = hairTable(texture, age, season);
+	const style = pickWeightedTable(table.styles, table.weights, random());
 	if (style) {
 		face.hair.id = style.id;
 		face.hairBg.id = style.hairBg ?? "none";
@@ -710,25 +686,98 @@ const pickHairAndBeard = (
 	// Facial hair: whether he has any stays facesjs' call; which one is by rarity (and era). A beard shadow is a grown-in
 	// look, so a young player rarely has one as his own style (face aging draws his youth look either way)
 	if (face.facialHair.id !== "none") {
-		const ids = [
-			...facialHairIds.filter((id) => id !== "none"),
-			...FORK_FACIAL,
-		];
-		const id = pickWeighted(
-			ids,
-			(id) =>
-				RARITY_WEIGHT[facialHairRarity(id)] *
-				facialEraWeight(id, season) *
-				(age !== undefined && age < SHADOW_AGE && SHADOW_FACIAL_HAIR.has(id)
-					? 0.25
-					: 1),
-			random(),
-		);
+		const young = age !== undefined && age < SHADOW_AGE;
+		const { ids, weights } = facialHairTable(facialHairIds, season, young);
+		const id = pickWeightedTable(ids, weights, random());
 		if (id !== undefined) {
 			face.facialHair.id = id;
 		}
 	}
 	return texture;
+};
+
+// Hair styles of a texture and their weights (rarity, age fit, era), made once per (texture, age, season)
+const hairTables = new Map<
+	string,
+	{ styles: readonly HairStyle[]; weights: number[] }
+>();
+const hairTable = (
+	texture: Texture,
+	age: number | undefined,
+	season: number | undefined,
+) => {
+	const key = `${texture}|${age}|${season}`;
+	let out = hairTables.get(key);
+	if (!out) {
+		const styles = hairStylesFor(texture);
+		out = {
+			styles,
+			weights: styles.map(
+				(s) =>
+					RARITY_WEIGHT[s.rarity] *
+					ageWeight(s.age, age) *
+					eraWeight(s.id, season),
+			),
+		};
+		hairTables.set(key, out);
+	}
+	return out;
+};
+
+// Facial hair ids and their weights (rarity, era, young), made once per (index, season, young): face generation runs for
+// every new player, so the per-id rarity lookups and era patterns aren't redone for each face
+const facialHairTables = new Map<
+	string,
+	{ ids: string[]; weights: number[] }
+>();
+let facialHairIndex: readonly string[] | undefined;
+const facialHairTable = (
+	facialHairIds: readonly string[],
+	season: number | undefined,
+	young: boolean,
+) => {
+	if (facialHairIndex !== facialHairIds) {
+		facialHairIndex = facialHairIds;
+		facialHairTables.clear();
+	}
+	const key = `${season}|${young}`;
+	let out = facialHairTables.get(key);
+	if (!out) {
+		const ids = [
+			...facialHairIds.filter((id) => id !== "none"),
+			...FORK_FACIAL,
+		];
+		out = {
+			ids,
+			weights: ids.map(
+				(id) =>
+					RARITY_WEIGHT[facialHairRarity(id)] *
+					facialEraWeight(id, season) *
+					(young && SHADOW_FACIAL_HAIR.has(id) ? 0.25 : 1),
+			),
+		};
+		facialHairTables.set(key, out);
+	}
+	return out;
+};
+
+const pickWeightedTable = <T>(
+	items: readonly T[],
+	weights: readonly number[],
+	u: number,
+) => {
+	let total = 0;
+	for (const w of weights) {
+		total += w;
+	}
+	let x = u * total;
+	for (const [i, item] of items.entries()) {
+		x -= weights[i]!;
+		if (x < 0) {
+			return item;
+		}
+	}
+	return items.at(-1);
 };
 
 // The beard shadow (facesjs' head shave over the lower face) shows from a per-face age (the scalp part of it, a buzzed head,

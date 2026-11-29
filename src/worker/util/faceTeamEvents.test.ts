@@ -82,7 +82,7 @@ describe("team style events", () => {
 		// Stored as outside events for this season only, his base (signature look) untouched
 		for (const p of changed) {
 			expect(Object.keys((p.faceAging as any).x)).toEqual([String(season)]);
-			expect(p.faceAging.b).toEqual(extractAgingFields(p.face));
+			expect(p.faceAging!.b).toEqual(extractAgingFields(p.face));
 		}
 	});
 
