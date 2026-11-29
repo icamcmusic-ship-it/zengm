@@ -262,3 +262,61 @@ describe("multiEntry index", () => {
 		);
 	});
 });
+
+// perf6: a put moves just that row in the store's indexes (_updateIndexesIncremental). After any mix of puts (in place or a new
+// object, changing tid, draft year, retired year, owedByTids) the indexes are exactly what a full rebuild makes: the same keys in
+// the same enumeration order, the same rows in the same order
+describe("incremental index updates", () => {
+	test("match a full rebuild", async () => {
+		resetG();
+		const players = Array.from({ length: 40 }, (_, i) =>
+			player.generate(i % 5, 25, 2017 - (i % 4), true, DEFAULT_LEVEL),
+		);
+		await resetCache({ players });
+		idb.cache._status = "full";
+		let seed = 3;
+		const rand = () => {
+			seed = (seed * 16807) % 2147483647;
+			return seed / 2147483647;
+		};
+		const snapshot = () =>
+			Object.fromEntries(
+				Object.entries(idb.cache._indexes).map(([name, values]) => [
+					name,
+					Object.entries(values as Record<string, any>).map(([key, val]) => [
+						key,
+						Array.isArray(val) ? val.map((p) => p.pid) : val.pid,
+					]),
+				]),
+			);
+		let incremental = 0;
+		for (let step = 0; step < 400; step++) {
+			const all = await idb.cache.players.getAll();
+			const p0 = all[Math.floor(rand() * all.length)]!;
+			const p = rand() < 0.5 ? p0 : { ...p0 };
+			const r = rand();
+			if (r < 0.4) {
+				p.tid = [-3, -2, -1, 0, 1, 2, 3, 4][Math.floor(rand() * 8)]!;
+			} else if (r < 0.55) {
+				p.draft = { ...p.draft, year: 2010 + Math.floor(rand() * 10) };
+			} else if (r < 0.7) {
+				p.retiredYear = rand() < 0.5 ? Infinity : 2018;
+			} else if (r < 0.8) {
+				p.owedByTids = rand() < 0.5 ? undefined : [Math.floor(rand() * 3)];
+			}
+			await idb.cache.players.put(p);
+			if (!idb.cache._dirtyIndexes.has("players")) {
+				incremental += 1;
+			}
+			// Read through the indexes (rebuilding them if a put fell back), then compare with a rebuild from scratch
+			await idb.cache.players.indexGetAll("playersByTid", [
+				-Infinity,
+				Infinity,
+			]);
+			const after = snapshot();
+			idb.cache._refreshIndexes("players");
+			assert.deepStrictEqual(after, snapshot());
+		}
+		assert.isAbove(incremental, 100);
+	});
+});

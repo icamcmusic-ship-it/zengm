@@ -54,8 +54,131 @@ type StatsRow = Record<string, any>;
 const num = (x: unknown): x is number =>
 	typeof x === "number" && Number.isFinite(x);
 
-// The numbers the sim sends for a player, from his stats rows as they are before the game
+// What his played rows of some seasons add up to (careerFromStats). Every part is order independent (sums of whole numbers, maxima,
+// "unknown" absorbing), so the past seasons' part can be kept and combined with this season's
+type CareerPart = {
+	n: number;
+	firstSeason: number;
+	gp: number;
+	td: number | undefined;
+	high: (number | undefined)[];
+	total: (number | undefined)[];
+};
+
+const careerPart = (
+	rows: readonly StatsRow[],
+	past: boolean,
+	season: number,
+) => {
+	const part: CareerPart = {
+		n: 0,
+		firstSeason: Infinity,
+		gp: 0,
+		td: 0,
+		high: CAREER_STATS.map(() => 0),
+		total: TOTAL_STATS.map(() => 0),
+	};
+	for (const r of rows) {
+		if (!(r && num(r.gp) && r.gp > 0) || (r.season !== season) !== past) {
+			continue;
+		}
+		part.n += 1;
+		part.firstSeason = Math.min(
+			part.firstSeason,
+			num(r.season) ? r.season : -Infinity,
+		);
+		part.gp += r.gp;
+		if (part.td !== undefined) {
+			part.td = num(r.td) ? part.td + r.td : undefined;
+		}
+		for (let i = 0; i < MAX_KEYS.length; i++) {
+			const m = r[MAX_KEYS[i]!];
+			const v = Array.isArray(m) && num(m[0]) ? m[0] : undefined;
+			const h = part.high[i];
+			part.high[i] =
+				v === undefined || h === undefined ? undefined : Math.max(h, v);
+		}
+		if (!r.playoffs) {
+			for (let i = 0; i < TOTAL_STATS.length; i++) {
+				const stat = TOTAL_STATS[i]!;
+				const v =
+					stat === "trb"
+						? (r.orb ?? Number.NaN) + (r.drb ?? Number.NaN)
+						: r[stat];
+				const t = part.total[i];
+				part.total[i] = !num(v) || t === undefined ? undefined : t + v;
+			}
+		}
+	}
+	return part;
+};
+
+// Speed (long careers): the past seasons' part of each stats array, kept while the array is the same and has the same number of
+// past rows (past rows are not written to during a season)
+const pastParts = new WeakMap<
+	readonly StatsRow[],
+	{ season: number; numPast: number; part: CareerPart }
+>();
+
+const pastPartOf = (rows: readonly StatsRow[], season: number) => {
+	let numPast = 0;
+	for (const r of rows) {
+		if (r && r.season !== season) {
+			numPast += 1;
+		}
+	}
+	const kept = pastParts.get(rows);
+	if (kept && kept.season === season && kept.numPast === numPast) {
+		return kept.part;
+	}
+	const part = careerPart(rows, true, season);
+	pastParts.set(rows, { season, numPast, part });
+	return part;
+};
+
+// The numbers the sim sends for a player, from his stats rows as they are before the game. The same numbers as
+// careerFromStatsReference (career.test.ts), with the past seasons added up once
 export const careerFromStats = (
+	rows: readonly StatsRow[],
+	info: { season: number; draftYear: number | undefined; age?: number },
+): number[] => {
+	const out: number[] = Array.from({ length: CAREER_LENGTH }, () => -1);
+	const past = pastPartOf(rows, info.season);
+	const cur = careerPart(rows, false, info.season);
+	const numPlayed = past.n + cur.n;
+	const firstSeason = Math.min(past.firstSeason, cur.firstSeason);
+	const newcomer = num(info.draftYear) && info.draftYear >= info.season - 1;
+	// (a player's first season is the one after his draft)
+	const complete =
+		numPlayed === 0
+			? newcomer
+			: num(info.draftYear) && firstSeason <= info.draftYear + 1;
+	const rookie = complete && newcomer && past.n === 0;
+	out[FLAGS] = (complete ? FLAG_COMPLETE : 0) + (rookie ? FLAG_ROOKIE : 0);
+	out[GP] = past.gp + cur.gp;
+	out[GP_SEASON] = cur.gp;
+	const td =
+		past.td === undefined || cur.td === undefined
+			? undefined
+			: past.td + cur.td;
+	out[TD] = td ?? -1;
+	out[AGE] = num(info.age) && info.age >= 0 ? Math.round(info.age) : -1;
+	for (let i = 0; i < CAREER_STATS.length; i++) {
+		const p = past.high[i];
+		const c = cur.high[i];
+		out[HIGH + i] = p === undefined || c === undefined ? -1 : Math.max(p, c);
+		out[SEASON_HIGH + i] = c ?? -1;
+	}
+	for (let i = 0; i < TOTAL_STATS.length; i++) {
+		const p = past.total[i];
+		const c = cur.total[i];
+		out[TOTAL + i] = p === undefined || c === undefined ? -1 : p + c;
+	}
+	return out.map((x) => (num(x) && x >= 0 ? Math.round(x) : -1));
+};
+
+// The straightforward version of careerFromStats (one pass over every row), kept for the test that checks the split one against it
+export const careerFromStatsReference = (
 	rows: readonly StatsRow[],
 	info: { season: number; draftYear: number | undefined; age?: number },
 ): number[] => {

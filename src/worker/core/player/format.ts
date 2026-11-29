@@ -1365,6 +1365,7 @@ const processStats = (
 		stats,
 		seasonRange,
 		preDraftStats,
+		noCareerStats,
 	}: PlayerFormatOptionsRequired,
 	keepWithNoStats: boolean,
 	abbrevsCache: AbbrevsCache | undefined,
@@ -1449,7 +1450,7 @@ const processStats = (
 	if (season !== undefined && singleSeasonType) {
 		// Take last value, because unless mergeStats is enabled there could be multiple
 		output.stats = output.stats.at(-1);
-	} else if (season === undefined) {
+	} else if (season === undefined && !noCareerStats) {
 		// Aggregate annual stats and ignore other things
 		const ignoredKeys = new Set([
 			"season",
@@ -1711,6 +1712,7 @@ const normalizeOptions = (
 		statType = "perGame",
 		mergeStats = "none",
 		preDraftStats = "exclude",
+		noCareerStats = false,
 	} = optionsInput;
 
 	if (mergeStats === "totAndTeams" && season !== undefined) {
@@ -1742,6 +1744,7 @@ const normalizeOptions = (
 		statType,
 		mergeStats,
 		preDraftStats,
+		noCareerStats,
 	};
 };
 

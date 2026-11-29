@@ -1392,6 +1392,24 @@ describe.skipIf(!ENABLED)("long run", () => {
 			const s = g.get("season");
 			const preseason = await ratingsInfo(s);
 			await phase.newPhase(PHASE.REGULAR_SEASON, {});
+			// LONG_RUN_SIM_PROF=prefix: CPU profile of the regular season and playoffs of every LONG_RUN_SIM_PROF_EVERY-th season
+			// (default 10), to <prefix>-<season index>.cpuprofile (how the sim's cost grows with league history)
+			let simSession: any;
+			if (
+				env.LONG_RUN_SIM_PROF &&
+				(i + 1) % Number(env.LONG_RUN_SIM_PROF_EVERY ?? 10) === 0
+			) {
+				const { Session } = await import(
+					/* @vite-ignore */ "node:inspector/promises" as string
+				);
+				simSession = new Session();
+				simSession.connect();
+				await simSession.post("Profiler.enable");
+				await simSession.post("Profiler.setSamplingInterval", {
+					interval: 500,
+				});
+				await simSession.post("Profiler.start");
+			}
 			// LONG_RUN_FORCEWIN=1: God Mode forced results (the away team) for the first 40 games of the season
 			const forced = new Map<number, number>();
 			if (env.LONG_RUN_FORCEWIN) {
@@ -1421,6 +1439,16 @@ describe.skipIf(!ENABLED)("long run", () => {
 				}
 			}
 			const simCpu = cpuMs() - cs;
+			if (simSession) {
+				const result = await simSession.post("Profiler.stop");
+				const { writeFileSync } = await import(
+					/* @vite-ignore */ "node:fs" as string
+				);
+				writeFileSync(
+					`${env.LONG_RUN_SIM_PROF}-${i}.cpuprofile`,
+					JSON.stringify(result.profile),
+				);
+			}
 			for (const [gid, tid] of forced) {
 				const gm = await idb.cache.games.get(gid);
 				if (!gm) {
@@ -1526,9 +1554,15 @@ describe.skipIf(!ENABLED)("long run", () => {
 					}),
 				);
 			}
-			// LONG_RUN_PROF=prefix: CPU profile of the offseason of the last season
+			// LONG_RUN_PROF=prefix: CPU profile of the offseason of the last season (LONG_RUN_PROF_EVERY=n: of every n-th season, to
+			// <prefix>-<season index>.cpuprofile)
 			let session: any;
-			if (env.LONG_RUN_PROF && i === SEASONS - 1) {
+			if (
+				env.LONG_RUN_PROF &&
+				(env.LONG_RUN_PROF_EVERY
+					? (i + 1) % Number(env.LONG_RUN_PROF_EVERY) === 0
+					: i === SEASONS - 1)
+			) {
 				const { Session } = await import(
 					/* @vite-ignore */ "node:inspector/promises" as string
 				);
@@ -1555,7 +1589,9 @@ describe.skipIf(!ENABLED)("long run", () => {
 					/* @vite-ignore */ "node:fs" as string
 				);
 				writeFileSync(
-					`${env.LONG_RUN_PROF}.cpuprofile`,
+					env.LONG_RUN_PROF_EVERY
+						? `${env.LONG_RUN_PROF}-${i}.cpuprofile`
+						: `${env.LONG_RUN_PROF}.cpuprofile`,
 					JSON.stringify(result.profile),
 				);
 				session.disconnect();

@@ -4,6 +4,7 @@ import {
 	CAREER_RULES,
 	CareerNotes,
 	careerFromStats,
+	careerFromStatsReference,
 	careerTemplatesForTests,
 	makeCareer,
 	parseCareer,
@@ -343,5 +344,48 @@ test("every template fills in", () => {
 	for (const t of all) {
 		assert.notMatch(t, /undefined|NaN|\${|null/);
 		assert.include(t, "\u0001");
+	}
+});
+
+// perf6: careerFromStats keeps the past seasons' part of a stats array; the same numbers as the one pass over every row, also as
+// the array grows game by game and season by season, with unknown values (missing highs, td, orb) anywhere
+test("careerFromStats matches the reference as the rows grow", () => {
+	let seed = 7;
+	const rand = () => {
+		seed = (seed * 16807) % 2147483647;
+		return seed / 2147483647;
+	};
+	const int = (n: number) => Math.floor(rand() * n);
+	for (let trial = 0; trial < 200; trial++) {
+		const rows: Record<string, any>[] = [];
+		const draftYear = rand() < 0.1 ? undefined : 2020 + int(4);
+		const numSeasons = 1 + int(8);
+		for (let season = 2021; season < 2021 + numSeasons; season++) {
+			for (const playoffs of [false, true]) {
+				if (playoffs && rand() < 0.5) {
+					continue;
+				}
+				const row: Record<string, any> = { season, playoffs, gp: 0 };
+				rows.push(row);
+				for (let game = 0; game < 1 + int(6); game++) {
+					row.gp += rand() < 0.1 ? 0 : 1;
+					for (const stat of ["pts", "ast", "tp", "orb", "drb", "td"]) {
+						if (rand() < 0.03) {
+							delete row[stat];
+						} else {
+							row[stat] = (row[stat] ?? 0) + int(5);
+						}
+					}
+					for (const stat of ["pts", "trb", "ast", "tp", "blk", "stl"]) {
+						row[stat + "Max"] = rand() < 0.03 ? undefined : [int(40), 1];
+					}
+					const info = { season, draftYear, age: 20 + int(10) };
+					assert.deepEqual(
+						careerFromStats(rows, info),
+						careerFromStatsReference(rows, info),
+					);
+				}
+			}
+		}
 	}
 });

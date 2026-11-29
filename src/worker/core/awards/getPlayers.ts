@@ -176,11 +176,29 @@ const fixMax = (stats: Record<string, unknown> | undefined) => {
 	}
 };
 
+// Speed (long leagues): the awards read only the season's ratings row (and the last one as a fallback), so only those rows (and
+// the first, which a draft row's live badges compare against) are formatted, not every season's skills and badges again. Same
+// rows, same order, same objects
+const ratingsForSeason = (p: Player, season: number): Player => {
+	const rows = p.ratings;
+	if (rows.length <= 2) {
+		return p;
+	}
+	const kept = rows.filter(
+		(row, i) => i === 0 || i === rows.length - 1 || row.season === season,
+	);
+	return kept.length === rows.length
+		? p
+		: ({ ...p, ratings: kept } as unknown as Player);
+};
+
 const getProcessedPlayers = async (
-	playersAll: Player[],
+	playersAllInput: Player[],
 	statRanges: Set<StatRange>,
 	variables: Set<string> | undefined,
+	season: number,
 ) => {
+	const playersAll = playersAllInput.map((p) => ratingsForSeason(p, season));
 	const statsFromVariables = variables
 		? new Set(AWARD_STATS).intersection(variables)
 		: AWARD_STATS;
@@ -218,6 +236,8 @@ const getProcessedPlayers = async (
 		seasonType,
 		fuzz: true,
 		mergeStats: "totOnly",
+		// (deleted below anyway)
+		noCareerStats: true,
 	})) as unknown as (Pick<
 		Player,
 		| "pid"
@@ -408,6 +428,7 @@ export const getPlayers = async (
 					...(trk?.stats ?? []),
 				])
 			: variables?.normal,
+		season,
 	);
 
 	// Cache some stuff for later
