@@ -409,7 +409,7 @@ describe("2K Badges display helpers", () => {
 		);
 	});
 
-	test("a player keeps his best MAX_BADGES: highest tier, then badges with a sim effect, then furthest into it", () => {
+	test("a player keeps his best MAX_BADGES: highest tier, then furthest into it (every badge has a sim effect)", () => {
 		const t: Record<string, Tier> = {
 			glove: 1,
 			clamps: 3,
@@ -430,16 +430,17 @@ describe("2K Badges display helpers", () => {
 		]);
 		const kept = keepBest(t, progress);
 		assert.strictEqual(MAX_BADGES, 6);
-		// Pogo Stick (no sim effect) is the furthest into Silver, but Handles and Post Lockdown (sim effects) take the last two slots
+		// Every badge has a sim effect now (the tie-break ties), so within Silver the furthest in, Pogo Stick and Handles, take the last two
+		// slots (before, Handles and Post Lockdown did: Pogo Stick had no effect)
 		assert.deepEqual(Object.keys(kept), [
 			"brickWall",
 			"acrobat",
 			"dimer",
 			"clamps",
+			"pogoStick",
 			"handles",
-			"postLockdown",
 		]);
-		assert.strictEqual(simRelevant("pogoStick"), 0);
+		assert.strictEqual(simRelevant("pogoStick"), 1);
 		assert.strictEqual(simRelevant("handles"), 1);
 		assert.deepEqual(
 			sortedBadges(kept).map((b) => b.key),

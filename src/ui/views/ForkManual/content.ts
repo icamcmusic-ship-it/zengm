@@ -1236,11 +1236,11 @@ export const MANUAL_SECTIONS: ManualSection[] = [
 					"Player tables (next to a name); player page Badges; Player Ratings → Skill Badges",
 				toggle: `Badges always shown. ${sw("2K Badge Effects in Sim", "on", "off")}`,
 				body: [
-					"68 NBA 2K-style badges in 7 categories (Finishing, Shooting, Playmaking, Defense, Rebounding, Physicals, Mental) with Bronze, Silver, Gold, Hall of Fame and Legend tiers; each player shows at most 6. Click a badge for its description, what it does in games at that tier, and the score needed. With 2K Badge Effects in Sim on, badges change how players perform in games.",
+					"68 NBA 2K-style badges in 7 categories (Finishing, Shooting, Playmaking, Defense, Rebounding, Physicals, Mental) with Bronze, Silver, Gold, Hall of Fame and Legend tiers; each player shows at most 6. Click a badge for its description, what it does in games at that tier, and the score needed. With 2K Badge Effects in Sim on, every badge has a small in-game effect (bigger at higher tiers, balanced so league averages stay the same).",
 				],
 				how: [
 					"Each badge has a score from the ratings, sub-ratings and known traits that drive it, and some have minimum gates (Catch & Shoot needs a three-point rating of 50+). Tiers are league-relative: Bronze from the 85th percentile of rotation players, Silver 93rd, Gold 97.5th, Hall of Fame 99.3rd, Legend 99.9th, recomputed every preseason.",
-					"Badge points (Bronze 1 ... Legend 5) are capped by ovr: 16 at 70+, 8–14 for 60–69, 3–7 for 50–59, 1–3 below, so role players can't carry a wall of Golds. Then the best 6 are kept, badges with a game effect first.",
+					"Badge points (Bronze 1 ... Legend 5) are capped by ovr: 16 at 70+, 8–14 for 60–69, 3–7 for 50–59, 1–3 below, so role players can't carry a wall of Golds. Then the best 6 are kept (within a tier, the ones he is furthest into).",
 					"In the sim (effects scaled Bronze 0.3, Silver 0.55, Gold 0.8, Hall of Fame 1, Legend 1.15): at Hall of Fame, Catch & Shoot adds 1.2 points of make probability on assisted threes, Deadeye 1.0 on self-created threes, Post Control 2.2 on post-ups, Putback Boss 3.0 on putbacks; on defense Clamps takes 2.0 off his man's jumpers and Rim Protector 1.6 off shots at the rim. A shot's total is capped at ±4.5 points. League averages stay the same.",
 					"Hidden traits only feed a badge once your scouts know them exactly, so badges never leak them.",
 				],

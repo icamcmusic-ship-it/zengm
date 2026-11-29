@@ -105,9 +105,12 @@ import {
 	BADGE_SIM,
 	BI,
 	badgeDiag,
+	badgeHolderDiag,
 	calKey,
 	maxScale,
 	meanScale,
+	SIT_LATE_CLOCK,
+	SIT_TRANSITION,
 	shotMakeEffect,
 	tierScale,
 } from "./tieredBadgesSim.ts";
@@ -4941,6 +4944,11 @@ class GameSim extends GameSimBase {
 		for (const t of teamNums) {
 			const playersOnCourt = this.playersOnCourt[t];
 			const teamStat = this.team[t].stat;
+			// 2K Badges: the opponents' best Brick Wall on the floor (once per team per update)
+			const brickWall = this.badgeSim
+				? BADGE_SIM.brickWall *
+					maxScale(this.playersOnCourt[t === 0 ? 1 : 0], BI.brickWall)
+				: 0;
 
 			// Update minutes (overall, court, and bench)
 			for (const p of this.team[t].player) {
@@ -4959,7 +4967,7 @@ class GameSim extends GameSimBase {
 						this.fatigueFactor *
 						(1 - p.compositeRating.endurance) *
 						(p.traitEffects?.energyDrainRate ?? 1) * // player traits (motor)
-						(this.badgeSim ? this.badgeEnergyMult(p) : 1); // 2K Badges (Iron Lungs, Workhorse)
+						(this.badgeSim ? this.badgeEnergyMult(p, brickWall) : 1); // 2K Badges (Iron Lungs, Workhorse, Brick Wall)
 
 					if (p.stat.energy < 0) {
 						p.stat.energy = 0;
@@ -5816,6 +5824,10 @@ class GameSim extends GameSimBase {
 			if (this.allStarGame) {
 				probTransition *= ALL_STAR_SIM.transition;
 			}
+			// 2K Badges: Outlet Passer, the rebounding team's best on the floor (centered)
+			if (this.badgeSim && prev === "drb" && probTransition > 0) {
+				probTransition *= this.badgeTransitionMult();
+			}
 			if (Math.random() < probTransition) {
 				shotAt = k * drawTransitionTime();
 				this.advTransition = true;
@@ -6077,14 +6089,15 @@ class GameSim extends GameSimBase {
 		if (this.allStarGame) {
 			prob2 *= ALL_STAR_SIM.tov;
 		}
-		// 2K Badges: the offense's Handles and Ball Security on the floor (centered)
+		// 2K Badges: the offense's Handles, Ball Security, Unpluckable and Bail Out on the floor (centered)
 		if (this.badgeSim) {
 			const o = this.playersOnCourt[this.o];
 			const x =
 				1 -
 				BADGE_SIM.ballSecurity *
 					(meanScale(o, BI.ballSecurity) + 0.5 * meanScale(o, BI.handles)) -
-				BADGE_SIM.unpluckable * meanScale(o, BI.unpluckable);
+				BADGE_SIM.unpluckable * meanScale(o, BI.unpluckable) -
+				BADGE_SIM.bailOut * meanScale(o, BI.bailOut);
 			if (BADGE_DIAG.on) {
 				badgeDiag("tov", x);
 			}
@@ -6172,13 +6185,15 @@ class GameSim extends GameSimBase {
 		if (this.allStarGame) {
 			prob2 *= ALL_STAR_SIM.stl;
 		}
-		// 2K Badges: the defense's best Glove and best Interceptor (centered)
+		// 2K Badges: the defense's best Glove and best Interceptor, the offense's Needle Threaders (centered)
 		if (this.badgeSim) {
 			const d = this.playersOnCourt[this.d];
 			const x =
 				1 +
 				BADGE_SIM.glove * maxScale(d, BI.glove) +
-				BADGE_SIM.interceptor * maxScale(d, BI.interceptor);
+				BADGE_SIM.interceptor * maxScale(d, BI.interceptor) -
+				BADGE_SIM.needleThreader *
+					meanScale(this.playersOnCourt[this.o], BI.needleThreader);
 			if (BADGE_DIAG.on) {
 				badgeDiag("stl", x);
 			}
@@ -6763,7 +6778,7 @@ class GameSim extends GameSimBase {
 				(this.subRatingsSim ? SUB_SIM_CAL.blk : 1) *
 				contestBlk *
 				(this.allStarGame ? ALL_STAR_SIM.blk : 1) *
-				(this.badgeSim ? this.badgeBlkMult(type) : 1) >
+				(this.badgeSim ? this.badgeBlkMult(type, p) : 1) >
 			Math.random()
 		) {
 			blocked = true;
@@ -7008,16 +7023,32 @@ class GameSim extends GameSimBase {
 				passer,
 				defender,
 				sc ? selfCreated : passer === undefined,
+				(this.advTransition ? SIT_TRANSITION : 0) |
+					(this.realPoss &&
+					!putBack &&
+					this.t > this.shotClock &&
+					this.shotClock <= BADGE_SIM.shotClockLate
+						? SIT_LATE_CLOCK
+						: 0),
+				currentFatigue,
 			);
 			if (type === "atRim") {
+				// Fearless Finisher, Bulldozer: the and-one; Quick First Step: the shooting foul on a miss
 				const andOne =
-					1 + BADGE_SIM.fearlessFinisher * tierScale(p, BI.fearlessFinisher);
+					1 +
+					BADGE_SIM.fearlessFinisher * tierScale(p, BI.fearlessFinisher) +
+					BADGE_SIM.bulldozer * tierScale(p, BI.bulldozer);
+				const foulDrawn =
+					1 + BADGE_SIM.quickFirstStep * tierScale(p, BI.quickFirstStep);
 				if (BADGE_DIAG.on) {
 					badgeDiag("andOne", andOne);
+					badgeDiag("foulDrawn", foulDrawn);
 				}
 				probAndOne *= andOne / BADGE_CAL.andOne;
+				probMissAndFoul *= foulDrawn / BADGE_CAL.foulDrawn;
 			}
 			probMake += this.badgeClutchDelta(p);
+			probMake += this.badgeBigStageDelta(p);
 		}
 
 		// Always valid probabilities (only clamped before when player traits applied). Compared with Math.random() in [0, 1), so this
@@ -7505,6 +7536,8 @@ class GameSim extends GameSimBase {
 		passer: PlayerGameSim | undefined,
 		defender: PlayerGameSim | undefined,
 		selfCreated: boolean,
+		situation: number,
+		fatigue: number,
 	) {
 		if (type === "ft") {
 			return 0;
@@ -7515,27 +7548,34 @@ class GameSim extends GameSimBase {
 			passer,
 			defender,
 			this.playersOnCourt[this.d],
+			this.playersOnCourt[this.o],
 			selfCreated,
+			situation,
+			fatigue,
 		);
 		const key = calKey(type);
 		if (BADGE_DIAG.on) {
 			badgeDiag(key, x);
+			badgeHolderDiag(key, p, x - BADGE_CAL[key]);
 		}
 		return x - BADGE_CAL[key];
 	}
 
-	// 2K Badges: the best rim protector on the floor blocks more shots inside (centered)
-	badgeBlkMult(type: ShotType) {
+	// 2K Badges: the best rim protector on the floor blocks more shots inside, the best Pterodactyl more of every shot, and a Slithery
+	// shooter is blocked less inside (centered)
+	badgeBlkMult(type: ShotType, p: PlayerGameSim) {
 		const inside =
 			type === "atRim" ||
 			type === "lowPost" ||
 			type === "putBack" ||
 			type === "tipIn";
-		const x = inside
-			? 1 +
-				BADGE_SIM.rimProtectorBlk *
-					maxScale(this.playersOnCourt[this.d], BI.rimProtector)
-			: 1;
+		const d = this.playersOnCourt[this.d];
+		let x = 1 + BADGE_SIM.pterodactyl * maxScale(d, BI.pterodactyl);
+		if (inside) {
+			x *=
+				(1 + BADGE_SIM.rimProtectorBlk * maxScale(d, BI.rimProtector)) *
+				(1 - BADGE_SIM.slithery * tierScale(p, BI.slithery));
+		}
 		if (BADGE_DIAG.on) {
 			badgeDiag("blk", x);
 		}
@@ -7564,12 +7604,39 @@ class GameSim extends GameSimBase {
 		return (x - BADGE_CAL.clutch) * w;
 	}
 
-	// 2K Badges: Iron Lungs and Workhorse, his energy drain on the court (relative, centered)
-	badgeEnergyMult(p: PlayerGameSim) {
+	// 2K Badges: Big Stage, his make probability in playoff games (centered; the calibration is measured over every shot, as a stand-in
+	// for playoff shots)
+	badgeBigStageDelta(p: PlayerGameSim) {
+		if (!this.bigGame && !BADGE_DIAG.on) {
+			return 0;
+		}
+		const x = BADGE_SIM.bigStage * tierScale(p, BI.bigStage);
+		if (BADGE_DIAG.on) {
+			badgeDiag("bigStage", x);
+		}
+		return this.bigGame ? x - BADGE_CAL.bigStage : 0;
+	}
+
+	// 2K Badges: Outlet Passer, the rebounding team's transition chance after a defensive rebound (relative, centered)
+	badgeTransitionMult() {
 		const x =
-			1 -
-			BADGE_SIM.ironLungs * tierScale(p, BI.ironLungs) -
-			BADGE_SIM.workhorse * tierScale(p, BI.workhorse);
+			1 +
+			BADGE_SIM.outletPasser *
+				maxScale(this.playersOnCourt[this.o], BI.outletPasser);
+		if (BADGE_DIAG.on) {
+			badgeDiag("transition", x);
+		}
+		return x / BADGE_CAL.transition;
+	}
+
+	// 2K Badges: Iron Lungs and Workhorse, his energy drain on the court, and the opponents' best Brick Wall (BADGE_SIM.brickWall x his
+	// scale, worked out once per team per update) (relative, centered)
+	badgeEnergyMult(p: PlayerGameSim, brickWall: number) {
+		const x =
+			(1 -
+				BADGE_SIM.ironLungs * tierScale(p, BI.ironLungs) -
+				BADGE_SIM.workhorse * tierScale(p, BI.workhorse)) *
+			(1 + brickWall);
 		if (BADGE_DIAG.on) {
 			badgeDiag("energy", x);
 		}
@@ -8923,12 +8990,13 @@ class GameSim extends GameSimBase {
 					(rating === "rebounding" && t === this.d)
 				) {
 					value *=
-						1 +
-						BADGE_SIM.rebWeight *
-							Math.max(
-								tierScale(p, BI.boxoutBeast),
-								tierScale(p, BI.reboundChaser),
-							);
+						(1 +
+							BADGE_SIM.rebWeight *
+								Math.max(
+									tierScale(p, BI.boxoutBeast),
+									tierScale(p, BI.reboundChaser),
+								)) *
+						(1 + BADGE_SIM.pogoStick * tierScale(p, BI.pogoStick));
 				} else if (rating === "offRebounding" || rating === "rebounding") {
 					value *=
 						(1 +
@@ -8937,7 +9005,8 @@ class GameSim extends GameSimBase {
 									tierScale(p, BI.putbackBoss),
 									tierScale(p, BI.reboundChaser),
 								)) *
-						(1 + BADGE_SIM.worm * tierScale(p, BI.worm));
+						(1 + BADGE_SIM.worm * tierScale(p, BI.worm)) *
+						(1 + BADGE_SIM.pogoStick * tierScale(p, BI.pogoStick));
 				} else if (rating === "fouling" && !this.pickingTechFoul) {
 					// Whistle Proof: fewer of his team's defensive fouls are his (only who, not how many)
 					value *= 1 - BADGE_SIM.whistleProof * tierScale(p, BI.whistleProof);

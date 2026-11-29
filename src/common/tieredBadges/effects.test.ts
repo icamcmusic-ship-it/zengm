@@ -3,6 +3,10 @@ import { assert, test } from "vitest";
 import {
 	BADGE_CAL as SIM_CAL,
 	BADGE_SIM,
+	type BadgeShotType,
+	SIT_LATE_CLOCK,
+	SIT_TRANSITION,
+	shotMakeEffect,
 	TIER_SCALE as SIM_TIER_SCALE,
 } from "../../worker/core/GameSim.basketball/tieredBadgesSim.ts";
 import {
@@ -12,7 +16,11 @@ import {
 	badgeNetEffect,
 	formatBadgeEffect,
 } from "./effects.ts";
-import { TIERED_BADGES_BY_KEY } from "./definitions.ts";
+import {
+	TIERED_BADGES,
+	TIERED_BADGES_BY_KEY,
+	TIERED_BADGE_INDEX,
+} from "./definitions.ts";
 
 test("the sim uses the shared tier scale and calibration (one constant each)", () => {
 	assert.strictEqual(SIM_TIER_SCALE, TIER_SCALE);
@@ -31,7 +39,15 @@ test("every effect's size comes from BADGE_SIM", () => {
 		ballSecurity: [sim.ballSecurity! / 5],
 		unpluckable: [sim.unpluckable! / 5],
 		challenger: [sim.challenger! / 5],
+		bailOut: [sim.bailOut! / 5],
+		needleThreader: [sim.needleThreader! / 5],
+		// (per 10% of fatigue)
+		relentless: [sim.relentless! * 0.1],
 	};
+	// Every badge has an effect
+	for (const key of Object.keys(TIERED_BADGES_BY_KEY)) {
+		assert.isDefined(BADGE_EFFECTS[key], key);
+	}
 	for (const [key, effects] of Object.entries(BADGE_EFFECTS)) {
 		assert.isDefined(TIERED_BADGES_BY_KEY[key], key);
 		const sizes = expected[key] ?? [sim[key]!];
@@ -84,5 +100,121 @@ test("formatting", () => {
 	assert.strictEqual(
 		formatBadgeEffect(BADGE_EFFECTS.whistleProof![0]!, 4),
 		"−30%",
+	);
+});
+
+test("the fourth set's shot effects apply only in their situation", () => {
+	const n = TIERED_BADGES.length;
+	// A Hall of Fame holder of one badge
+	const holder = (key: string) => {
+		const bt: number[] = new Array(n).fill(0);
+		bt[TIERED_BADGE_INDEX[key]!] = 4;
+		return { bt };
+	};
+	const none = { bt: new Array(n).fill(0) as number[] };
+	const floor = [none, none, none, none, none];
+	type P = { bt: number[] };
+	const fx = (
+		type: BadgeShotType,
+		shooter: P,
+		o: {
+			passer?: P;
+			defender?: P;
+			offense?: P[];
+			defense?: P[];
+			selfCreated?: boolean;
+			situation?: number;
+			fatigue?: number;
+		} = {},
+	) =>
+		shotMakeEffect(
+			type,
+			shooter,
+			o.passer,
+			o.defender,
+			o.defense ?? floor,
+			o.offense ?? floor,
+			o.selfCreated ?? false,
+			o.situation ?? 0,
+			o.fatigue ?? 1,
+		);
+	const k = BADGE_SIM;
+	// Transition Threat: at the rim in transition only
+	assert.closeTo(
+		fx("atRim", holder("transitionThreat"), { situation: SIT_TRANSITION }),
+		k.transitionThreat,
+		1e-12,
+	);
+	assert.strictEqual(fx("atRim", holder("transitionThreat")), 0);
+	// Steady Hand: late in the shot clock, not on putbacks
+	assert.closeTo(
+		fx("midRange", holder("steadyHand"), { situation: SIT_LATE_CLOCK }),
+		k.steadyHand,
+		1e-12,
+	);
+	assert.strictEqual(
+		fx("putBack", holder("steadyHand"), { situation: SIT_LATE_CLOCK }),
+		0,
+	);
+	// Shot Creator: self-created mid-range only
+	assert.closeTo(
+		fx("midRange", holder("shotCreator"), { selfCreated: true }),
+		k.shotCreator,
+		1e-12,
+	);
+	assert.strictEqual(
+		fx("midRange", holder("shotCreator"), { passer: none }),
+		0,
+	);
+	// Lob City Passer: assisted shots at the rim
+	assert.closeTo(
+		fx("atRim", none, { passer: holder("lobCityPasser") }),
+		k.lobCityPasser,
+		1e-12,
+	);
+	// Off-Ball Pest: his man's assisted jumpers; Pick Dodger: his man's pull-ups
+	assert.closeTo(
+		fx("threePointer", none, {
+			passer: none,
+			defender: holder("offBallPest"),
+		}),
+		-k.offBallPest,
+		1e-12,
+	);
+	assert.closeTo(
+		fx("threePointer", none, {
+			selfCreated: true,
+			defender: holder("pickDodger"),
+		}),
+		-k.pickDodger,
+		1e-12,
+	);
+	// Floor General / Coach on the Floor: the best on the floor, every shot
+	assert.closeTo(
+		fx("lowPost", none, {
+			offense: [holder("floorGeneral"), none, none, none, none],
+		}),
+		k.floorGeneral,
+		1e-12,
+	);
+	assert.closeTo(
+		fx("putBack", none, {
+			defense: [none, holder("coachOnTheFloor"), none, none, none],
+		}),
+		-k.coachOnTheFloor,
+		1e-12,
+	);
+	// Relentless: in proportion to his fatigue
+	assert.closeTo(
+		fx("atRim", holder("relentless"), { fatigue: 0.9 }),
+		k.relentless * 0.1,
+		1e-12,
+	);
+	assert.strictEqual(fx("atRim", holder("relentless")), 0);
+	// Tip-In Specialist: on putbacks too
+	assert.closeTo(
+		fx("putBack", holder("tipInSpecialist")),
+		k.tipInSpecialist,
+		1e-12,
 	);
 });
