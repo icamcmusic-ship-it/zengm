@@ -266,6 +266,10 @@ const flatCopy = (
 	cover = false,
 ) =>
 	(solidOnly ? svg.replace(/<g clip-path="[^"]*"[^>]*>.*?<\/g>/g, "") : svg)
+		// facesjs' newer parts colour some shapes with a style attribute instead
+		.replace(/\sstyle="([^"]*)"/g, (_, style: string) =>
+			/fill:\s*none/.test(style) ? ' fill="none"' : ` fill="${fill}"`,
+		)
 		// Not the scalp under braids (skin-coloured): it isn't hair
 		.replace(/<path [^>]*fill="\$\[skinColor\]"[^>]*\/>/g, "")
 		.replace(/\s(fill|stroke)-opacity="[^"]*"/g, "")
@@ -377,6 +381,57 @@ const withOffset = (
 	return id === undefined ? face : { ...face, [feature]: { ...part, id } };
 };
 
+// Asymmetric eyes: one eye a few px lower. facesjs draws both eyes from one part (mirrored), so both are drawn here into
+// the eye line slot (under the eyes' own slot, placed exactly as facesjs places eyes: the part's box centred on (140, 310)
+// and (260, 310), turned by the eye angle, the right one mirrored) and the eye slot draws nothing
+const EYE_SPOTS: readonly [number, number][] = [
+	[140, 310],
+	[260, 310],
+];
+const withAsymmetricEyes = (
+	face: FaceConfig,
+	drop: number,
+	spacing: number,
+): FaceConfig => {
+	const eye = face.eye.id;
+	const line = face.eyeLine?.id ?? "none";
+	const angle = face.eye.angle ?? 0;
+	const lineId = derive(
+		"eyeLine",
+		`${line}~ea${keyOf([eye, angle, drop, spacing])}`,
+		() => {
+			const svg = table.eye?.[eye];
+			const box = svg === undefined ? undefined : partBBox(svg);
+			if (svg === undefined || !box) {
+				return undefined;
+			}
+			const cx = (box[0] + box[2]) / 2;
+			const cy = (box[1] + box[3]) / 2;
+			const eyes = EYE_SPOTS.map(([x, y], i) => {
+				// The left eye moves out by the spacing (left), the right one too (right); one of them lower
+				const px = x + (i === 0 ? -spacing : spacing);
+				const py = y + (drop > 0 ? (i === 1 ? drop : 0) : i === 0 ? -drop : 0);
+				const turn = (i === 0 ? 1 : -1) * angle;
+				const mirror =
+					i === 1
+						? ` translate(${r2(cx)} 0) scale(-1 1) translate(${r2(-cx)} 0)`
+						: "";
+				return `<g transform="translate(${r2(px - cx)} ${r2(py - cy)}) rotate(${turn} ${r2(cx)} ${r2(cy)})${mirror}">${svg}</g>`;
+			}).join("");
+			return `${table.eyeLine?.[line] ?? ""}${eyes}`;
+		},
+	);
+	const blank = derive("eye", "fork-eye~blank", () => "");
+	if (lineId === undefined || blank === undefined) {
+		return face;
+	}
+	return {
+		...face,
+		eyeLine: { ...face.eyeLine, id: lineId },
+		eye: { ...face.eye, id: blank },
+	};
+};
+
 // Brows thinning at the outer third with age: the outer end covered in the skin colour (stage 1-3)
 const withBrowThinning = (face: FaceConfig, stage: number): FaceConfig => {
 	const base = face.eyebrow.id;
@@ -465,28 +520,38 @@ export const buildKey = (extra: ForkFaceExtra | undefined) =>
 		: undefined;
 
 // The body and jersey ids to draw for a face's build (the jersey comes from the team at display time)
+// Old age: the cords of the neck show between the chin and the collar
+const NECK_CORDS =
+	'<path fill="none" stroke="#000" stroke-opacity=".3" stroke-width="2.5" stroke-linecap="round" d="M178 498C180 522 186 544 193 566M222 498C220 522 214 544 207 566"/>';
+
 export const buildIds = (
 	face: FaceConfig,
 	jerseyId: string,
 ): { body: string; jersey: string } => {
-	const build = buildKey((face as FaceWithExtra).fork);
+	const extra = (face as FaceWithExtra).fork;
+	const build = buildKey(extra);
+	const cords = (extra?.ag ?? 0) >= 1;
 	const body = face.body.id;
-	if (!build) {
+	const bodySvg = table.body?.[body];
+	if ((!build && !cords) || bodySvg === undefined) {
 		return { body, jersey: jerseyId };
 	}
-	const bodySvg = table.body?.[body];
+	if (!build) {
+		return {
+			body:
+				derive("body", `${body}~nc`, () => `${bodySvg}${NECK_CORDS}`) ?? body,
+			jersey: jerseyId,
+		};
+	}
 	const jerseySvg = table.jersey?.[jerseyId];
-	if (
-		bodySvg === undefined ||
-		jerseySvg === undefined ||
-		!warpable(bodySvg) ||
-		!warpable(jerseySvg)
-	) {
+	if (jerseySvg === undefined || !warpable(bodySvg) || !warpable(jerseySvg)) {
 		return { body, jersey: jerseyId };
 	}
 	const key = `~b${keyOf(build)}`;
 	const warp = buildWarp(build);
-	const b = derive("body", `${body}${key}`, () => warpSvg(bodySvg, warp));
+	const b = derive("body", `${body}${key}${cords ? "~nc" : ""}`, () =>
+		warpSvg(`${bodySvg}${cords ? NECK_CORDS : ""}`, warp),
+	);
 	const j = derive("jersey", `${jerseyId}${key}`, () =>
 		warpSvg(jerseySvg, warp),
 	);
@@ -583,7 +648,9 @@ export const applyFaceExtras = (
 		out = withHairOverlays(out, extra, originalHairId);
 	}
 	const ag = extra.ag ?? 0;
-	if (extra.eyes) {
+	if (extra.ea) {
+		out = withAsymmetricEyes(out, extra.ea, extra.eyes ?? 0);
+	} else if (extra.eyes) {
 		out = withOffset(out, "eye", -extra.eyes, 0);
 	}
 	if (extra.ear) {

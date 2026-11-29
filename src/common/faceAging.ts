@@ -113,8 +113,9 @@ export type ForkFaceExtra = {
 	// Old age (1-3): ears and nose a little larger, brows thinning at the outer end, lobe creases; eh: ear hair (staff)
 	ag?: number;
 	eh?: 1;
-	// Eyes set wider (+) or closer (-), px; ears set lower, px
+	// Eyes set wider (+) or closer (-), px; one eye lower (px: + the right one, - the left one); ears set lower, px
 	eyes?: number;
+	ea?: number;
 	ear?: number;
 	// Neck width factor, shoulder slope (px), neck length (px): body and jersey warped alike
 	build?: [number, number, number];

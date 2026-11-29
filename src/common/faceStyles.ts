@@ -891,6 +891,11 @@ const pickExtras = (
 	if (random() < 0.12) {
 		fork.ear = 4 + Math.floor(random() * 7);
 	}
+	// One eye a little lower than the other (a few faces)
+	const u7 = random();
+	if (u7 < 0.06) {
+		fork.ea = (u7 < 0.03 ? 1 : -1) * (2 + Math.floor(random() * 3));
+	}
 
 	// Build: neck width from his weight, shoulder slope, a longer neck for tall thin players (weak links: mostly his own)
 	const bmi =
@@ -1054,7 +1059,15 @@ export const familyFace = (
 			fork[key] = value;
 		}
 	};
-	for (const key of ["shape", "hl", "gp", "eyes", "ear", "build"] as const) {
+	for (const key of [
+		"shape",
+		"hl",
+		"gp",
+		"eyes",
+		"ea",
+		"ear",
+		"build",
+	] as const) {
 		take(key);
 	}
 	const skin = [
