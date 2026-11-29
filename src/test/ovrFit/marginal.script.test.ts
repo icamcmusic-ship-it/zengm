@@ -13,7 +13,10 @@
 // RA_FULL=1 (ratings audit 2): the ratings study in the whole game as a league plays it: player traits on (every player gets trait seeds,
 // fixed, not perturbed) and 2K badges assigned from the base ratings (player.updateTieredBadges, fixed for the roster, with their sim
 // effects on), so trait x rating and badge x rating interactions and the traits + badges make cap are in the measurement. RA_BADGES=1
-// adds the badges alone (traits off), and with RA_TRAITS=1 the trait study is played with badges assigned.
+// adds the badges alone (traits off), and with RA_TRAITS=1 the trait study is played with badges assigned. Ratings audit 2 P1: RA_FULL
+// is the default (the input of the ovr fit is the whole game); RA_FULL=0 for the bare sim. With expanded ratings fg and tp are perturbed
+// with csh/dsh moving with them (csh + dsh = fg + tp) plus a separate catch-and-shoot lean (RA_TIED=0: each rating alone, as before).
+// RA_INJURIES=1 plays the games with in-game injuries (durability, strength and endurance's injury effect).
 // Also prints corr(ovr, +/- per 48) over player records with 500+ minutes, for the stored ovr and the current ovr v2 formula.
 import { test } from "vitest";
 import { writeFileSync } from "node:fs";
@@ -210,11 +213,21 @@ test.skipIf(!env.RA_MODE)(
 	async () => {
 		const expanded = env.RA_MODE === "on";
 		const traitStudy = Boolean(env.RA_TRAITS);
-		// (RA_FULL: traits on and fixed in the ratings study; RA_FULL or RA_BADGES: 2K badges assigned)
-		const fullGame = Boolean(env.RA_FULL) && !traitStudy;
-		const withBadges = Boolean(env.RA_FULL) || Boolean(env.RA_BADGES);
+		// (RA_FULL: traits on and fixed in the ratings study; RA_FULL or RA_BADGES: 2K badges assigned. Ratings audit 2 P1: the whole game
+		// is the standard study, RA_FULL=0 for the bare sim)
+		const fullGame = (env.RA_FULL ?? "1") !== "0" && !traitStudy;
+		const withBadges =
+			((env.RA_FULL ?? "1") !== "0" && !traitStudy) || Boolean(env.RA_BADGES);
 		const ratingKeys = expanded ? [...STOCK, ...EXP] : STOCK;
-		const keys = traitStudy ? [...TRAIT_KEYS] : ratingKeys;
+		// Ratings audit 2 P1: with expanded ratings, csh + dsh = fg + tp for every real player, so fg and tp are perturbed with csh and
+		// dsh moving half as much each (the invariant), and the catch-and-shoot lean (csh up, dsh down) is its own perturbation "lean".
+		// The fit's per-rating slopes are recovered from these three (below). RA_TIED=0: every rating on its own as before
+		const tied = expanded && !traitStudy && (env.RA_TIED ?? "1") !== "0";
+		const keys = traitStudy
+			? [...TRAIT_KEYS]
+			: tied
+				? [...ratingKeys.filter((k) => k !== "csh" && k !== "dsh"), "lean"]
+				: ratingKeys;
 		const SUBS = subsOf(expanded);
 		const GROUPS = env.RA_GROUPS ? ["G", "W", "B"] : [""];
 		const grpOf = (h: number) =>
@@ -321,6 +334,13 @@ test.skipIf(!env.RA_MODE)(
 							const sub0 = Array.isArray(r.sub) ? r.sub : undefined;
 							const sub = sub0 ? [...sub0] : undefined;
 							for (const k of keys) {
+								if (k === "lean") {
+									const s = Math.random() < 0.5 ? -AMP / 2 : AMP / 2;
+									r.csh = helpers.bound(r.csh + s, 0, 100);
+									r.dsh = helpers.bound(r.dsh - s, 0, 100);
+									d[k] = 2 * s;
+									continue;
+								}
 								const v = helpers.bound(
 									b0[k]! + (Math.random() < 0.5 ? -AMP : AMP),
 									0,
@@ -328,6 +348,10 @@ test.skipIf(!env.RA_MODE)(
 								);
 								d[k] = v - b0[k]!;
 								r[k] = v;
+								if (tied && (k === "fg" || k === "tp")) {
+									r.csh = helpers.bound(r.csh + d[k]! / 2, 0, 100);
+									r.dsh = helpers.bound(r.dsh + d[k]! / 2, 0, 100);
+								}
 								if (sub) {
 									for (const i of SUBS[k] ?? []) {
 										sub[i] = helpers.bound(sub[i]! + d[k]!, 0, 100);
@@ -347,7 +371,7 @@ test.skipIf(!env.RA_MODE)(
 						const sim = new GameSim({
 							gid: ro * 100000 + i,
 							teams: pair,
-							baseInjuryRate: 0,
+							baseInjuryRate: env.RA_INJURIES ? g.get("injuryRate") : 0,
 							doPlayByPlay: false,
 							homeCourtFactor: 1,
 							allStarGame: false,
@@ -363,7 +387,7 @@ test.skipIf(!env.RA_MODE)(
 							}
 							const r = last(p.ratings) as any;
 							const b0 = base.get(p.pid)!;
-							for (const k of keys) r[k] = b0[k];
+							for (const k of ratingKeys) r[k] = b0[k];
 							if (subBase.has(p.pid)) r.sub = subBase.get(p.pid);
 						}
 						const X: number[][] = [[], []];
@@ -494,11 +518,56 @@ test.skipIf(!env.RA_MODE)(
 		if (env.RA_OUT) {
 			writeFileSync(env.RA_OUT, JSON.stringify(out));
 		}
+		// (RA_TIED: the measured values are fg and tp with csh/dsh moving with them, and the lean. The fit reads one slope per rating, so
+		// they are written as per-rating slopes that give the same values for every move a real player can make: with the lean L >= 0,
+		// csh 2L, dsh 0, fg = fg_tied - L, tp = tp_tied - L (L < 0: dsh -2L, csh 0, fg/tp + L). The tied values are kept as fgTied,
+		// tpTied, lean)
+		let fitRatings = out.ratings.map((r: any) => ({
+			key: r.key,
+			margin: r.margin,
+			marginSE: r.marginSE,
+		}));
+		if (tied && !env.RA_GROUPS) {
+			const at = (k: string) => fitRatings.find((x: any) => x.key === k)!;
+			const L = at("lean");
+			const fgT = at("fg");
+			const tpT = at("tp");
+			const se2 = (a: number, b: number) => Math.sqrt(a * a + b * b);
+			const pos = L.margin >= 0;
+			fitRatings = [
+				...fitRatings
+					.filter((x: any) => x.key !== "lean")
+					.map((x: any) =>
+						x.key === "fg" || x.key === "tp"
+							? {
+									key: x.key,
+									margin: x.margin + (pos ? -L.margin : L.margin),
+									marginSE: se2(x.marginSE, L.marginSE),
+								}
+							: x,
+					),
+				{
+					key: "csh",
+					margin: pos ? 2 * L.margin : 0,
+					marginSE: 2 * L.marginSE,
+				},
+				{
+					key: "dsh",
+					margin: pos ? 0 : -2 * L.margin,
+					marginSE: 2 * L.marginSE,
+				},
+				{ key: "fgTied", margin: fgT.margin, marginSE: fgT.marginSE },
+				{ key: "tpTied", margin: tpT.margin, marginSE: tpT.marginSE },
+				{ key: "lean", margin: L.margin, marginSE: L.marginSE },
+			];
+		}
 		const trimmed = {
 			mode: out.mode,
 			sim: simDefaultsOn ? "new-league defaults" : "stock",
+			...(fullGame ? { full: true } : {}),
+			...(tied ? { tied: true } : {}),
 			games: out.games,
-			ratings: out.ratings.map((r: any) => ({
+			ratings: fitRatings.map((r: any) => ({
 				key: r.key,
 				margin: Number(r.margin.toFixed(4)),
 				marginSE: Number(r.marginSE.toFixed(4)),
