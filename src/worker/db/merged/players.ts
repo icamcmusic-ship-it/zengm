@@ -50,9 +50,14 @@ async function* activeSeasonFromDb(
 	// Without a cursor (see iterateBatched): the players of each draft year who retired in this season or later are one key range of
 	// the index, so read the primary keys of every draft year's range (requests sent together), then the players. Same players in the
 	// same order as the cursor below. Draft years are whole numbers, from the first one in the database.
-	const firstCursor = await index.openKeyCursor();
+	// (some test doubles of the database have no openKeyCursor: they use the cursor path below)
+	const canBatch =
+		typeof index.openKeyCursor === "function" &&
+		typeof index.getAllKeys === "function";
+	const firstCursor = canBatch ? await index.openKeyCursor() : undefined;
 	const firstDraftYear = firstCursor ? (firstCursor.key[0] as number) : season;
 	if (
+		canBatch &&
 		Number.isInteger(firstDraftYear) &&
 		Number.isInteger(season) &&
 		season - firstDraftYear <= 1000
