@@ -101,11 +101,7 @@ export const FORK_FACE_PARTS: readonly FacePart[] = [
 		id: "fork-mohawk",
 		svg: '<path fill="$[hairColor]" stroke="#000" stroke-width="4" d="M172 205c-4-40-6-80 4-108 6-18 14-26 24-30 10 4 18 12 24 30 10 28 8 68 4 108-10-4-18-5-28-5s-18 1-28 5z"/>',
 	},
-	{
-		feature: "hair",
-		id: "fork-buzz",
-		svg: '<path fill="$[hairColor]" fill-opacity=".55" d="M60 300v-10c0-5 10-20 15-25s5-55 15-65c25-30 60-40 110-40s85 10 110 40c10 10 10 60 15 65s15 20 15 25v10h-6c-2-30-14-120-134-120S68 270 66 300z"/>',
-	},
+	// "fork-buzz" was here: retired, see faceRetired.ts
 	...NATIVE_FACE_PARTS,
 	// The style expansion (faceParts.styles.ts)
 	...STYLE_PARTS,

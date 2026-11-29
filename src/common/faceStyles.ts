@@ -41,7 +41,6 @@ export const HAIR_STYLES: readonly HairStyle[] = [
 	// Short and faded, every texture
 	{ id: "short-fade", textures: ALL, rarity: "common" },
 	{ id: "short-fade-2", textures: ALL, rarity: "common" },
-	{ id: "fork-buzz", textures: ALL, rarity: "uncommon" },
 	{ id: "fork-low-fade", textures: ALL, rarity: "common" },
 	{ id: "fork-high-fade", textures: ALL, rarity: "common" },
 	{

@@ -7,6 +7,7 @@ import { defaultGameAttributes } from "../../common/defaultGameAttributes.ts";
 import { bySport } from "../../common/sportFunctions.ts";
 import { registerGlobal } from "../../common/registerGlobal.ts";
 import { styleFace } from "../../common/faceStyles.ts";
+import { migrateRetiredFaceParts } from "../../common/faceRetired.ts";
 import { featureOn } from "./nativeFeatures.ts";
 
 export const generateFace = ({
@@ -99,6 +100,14 @@ export const upgradeFace = async (p: PlayerWithoutKey) => {
 		// @ts-expect-error
 		p.face2 = p.face;
 		p.face = generateFace();
+		await idb.cache.players.put(p);
+		return;
+	}
+	// Retired face parts (common/faceRetired.ts): saved with the replacement the first time his page or editor is opened (they
+	// are already drawn and aged with it everywhere else)
+	const migrated = migrateRetiredFaceParts(p.face);
+	if (migrated !== p.face) {
+		p.face = migrated;
 		await idb.cache.players.put(p);
 	}
 };

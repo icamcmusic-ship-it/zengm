@@ -93,21 +93,11 @@ export const HAIR_NEIGHBOURS: Record<string, StyleNode> = {
 	// Short and faded, every texture
 	"short-fade": {
 		t: "cus",
-		near: [
-			"short-fade-2",
-			"fork-low-fade",
-			"fork-buzz",
-			"fork-high-fade",
-			"crop-fade",
-		],
+		near: ["short-fade-2", "fork-low-fade", "fork-high-fade", "crop-fade"],
 	},
 	"short-fade-2": {
 		t: "cus",
 		near: ["short-fade", "fork-low-fade", "fork-high-fade"],
-	},
-	"fork-buzz": {
-		t: "cus",
-		near: ["short-fade", "short-fade-2", "fork-high-tight"],
 	},
 	"fork-low-fade": {
 		t: "cus",
@@ -133,7 +123,7 @@ export const HAIR_NEIGHBOURS: Record<string, StyleNode> = {
 	},
 	"fork-high-tight": {
 		t: "cus",
-		near: ["fork-high-fade", "fork-buzz", "short-fade"],
+		near: ["fork-high-fade", "short-fade", "short-fade-2"],
 	},
 	"fork-skin-fade-part": {
 		t: "cus",
@@ -145,7 +135,7 @@ export const HAIR_NEIGHBOURS: Record<string, StyleNode> = {
 	},
 	"fork-side-design": { t: "cus", near: ["fork-shaved-part", "fork-low-fade"] },
 	"fork-grey-streak": { t: "cus", near: [] },
-	bald: { t: "cus", near: ["fork-buzz", "short-fade"] },
+	bald: { t: "cus", near: ["short-fade", "short-fade-2"] },
 	"fork-line-up": {
 		t: "cus",
 		near: ["fork-low-fade", "fork-waves-fade", "fork-high-fade", "curlyFade1"],
@@ -327,7 +317,7 @@ export const HAIR_NEIGHBOURS: Record<string, StyleNode> = {
 		t: "cus",
 		near: ["fork-low-fade", "fork-high-fade", "short-fade"],
 	},
-	"fork-buzz-leopard": { t: "cus", near: ["fork-buzz", "short-fade"] },
+	"fork-buzz-leopard": { t: "cus", near: ["short-fade", "short-fade-2"] },
 	"fork-frohawk": {
 		t: "cu",
 		near: ["fork-high-fade", "fork-afro-small", "blowoutFade"],
@@ -395,7 +385,7 @@ export const HAIR_NEIGHBOURS: Record<string, StyleNode> = {
 };
 
 // What a thinning player may still switch to: cutting it short, never growing it back
-const THINNING_STYLES = ["fork-buzz", "short-fade", "bald"];
+const THINNING_STYLES = ["short-fade", "bald"];
 
 export const styleKey = (hi: string, hb: string | undefined) =>
 	hb === undefined || hb === "none" ? hi : `${hi}+${hb}`;

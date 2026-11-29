@@ -16,6 +16,7 @@ import {
 	fitFacialHairSvg,
 	headProfile,
 } from "./faceFit.ts";
+import { migrateRetiredFaceParts } from "./faceRetired.ts";
 
 const table = svgs as unknown as Record<string, Record<string, string>>;
 
@@ -113,7 +114,8 @@ export const prepareFaceForDisplay = (
 	options: DisplayOptions = {},
 ): FaceConfig => {
 	const extra = (face as FaceWithExtra).fork;
-	let out = face;
+	// Retired parts (faceRetired.ts) are drawn as their replacement
+	let out = migrateRetiredFaceParts(face);
 	if (extra) {
 		out = recolor(out, "facialHair", extra.beard, "~fb");
 		out = recolor(out, "hair", extra.hair, "~fd");

@@ -152,7 +152,7 @@ describe("faceEvents", () => {
 					e.kind !== "beard" &&
 					e.kind !== "headband"
 				) {
-					expect(["fork-buzz", "short-fade", "bald"]).toContain(e.to);
+					expect(["short-fade", "bald"]).toContain(e.to);
 				}
 			}
 		}

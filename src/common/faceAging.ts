@@ -22,6 +22,7 @@ import {
 	type StyleEventResult,
 } from "./faceEvents.ts";
 import { seededRandom, seededUniform } from "./faceSeed.ts";
+import { replacementFacePartId } from "./faceRetired.ts";
 
 export type FaceAgingFields = {
 	// hair id, hair colour
@@ -158,7 +159,6 @@ const HAIR_LOSS_STAGE: Record<string, number> = {
 const BUZZED = new Set([
 	"short-fade",
 	"short-fade-2",
-	"fork-buzz",
 	"fork-high-tight",
 	"fork-buzz-leopard",
 ]);
@@ -177,7 +177,7 @@ const SMILE_LINES = ["line1", "line2", "line3", "line4"];
 export const extractAgingFields = (face: FaceConfig): FaceAgingFields => {
 	const extra = (face as FaceWithExtra).fork;
 	const fields: FaceAgingFields = {
-		hi: face.hair.id,
+		hi: replacementFacePartId("hair", face.hair.id),
 		hc: face.hair.color,
 		hb: face.hairBg?.id ?? "none",
 		fh: face.facialHair.id,
@@ -210,7 +210,7 @@ export const applyAgingFields = <T extends FaceConfig>(
 		head: { ...face.head },
 	} as T & { fork?: ForkFaceExtra };
 	if (fields.hi !== undefined) {
-		out.hair.id = fields.hi;
+		out.hair.id = replacementFacePartId("hair", fields.hi);
 	}
 	if (fields.hb !== undefined) {
 		out.hairBg = { ...face.hairBg, id: fields.hb };
@@ -559,10 +559,15 @@ const facialHairAt = (
  * The aging fields of a face at an age. base: the fields as generated (or as last edited, then ctx.baseAge is set).
  */
 export const agedFields = (
-	base: FaceAgingFields,
+	storedBase: FaceAgingFields,
 	ctx: AgeContext,
 	options: FaceAgingOptions = DEFAULT_FACE_AGING_OPTIONS,
 ): FaceAgingFields => {
+	// A base stored before a part was retired (faceRetired.ts) ages from its replacement
+	const base: FaceAgingFields = {
+		...storedBase,
+		hi: replacementFacePartId("hair", storedBase.hi),
+	};
 	const genes = familyFaceGenes(ctx.seed, ctx.familySeed);
 	const factor = speedFactor(options.speed);
 	const age = ctx.age;

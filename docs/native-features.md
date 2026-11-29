@@ -482,7 +482,7 @@ Redraft, Draft Pick Value, Jersey Numbers by Team, Family Trees, League Economic
 
 - **Where:** Tools → _Face Style Gallery_ (`/face_style_gallery`, in and outside a league; all sports).
 - **What:** every option of a face feature (hair, hairBg, eye, eyebrow, facial hair, accessories, glasses, head, mouth, nose) drawn on four sample faces with different skin and hair colours, to check how parts overlap. _New sample faces_ rerolls the faces.
-- **Extra parts:** `src/common/faceParts.ts` wraps facesjs so the fork can register its own SVG part options. Registration is append-only (ids start with `fork-`, a facesjs id or an already registered id is never replaced), so existing faces render exactly as before, and facesjs' `generate()` never picks a fork part (its random picks filter by a gender table internal to facesjs). Three example hair styles (`fork-flat-top`, `fork-mohawk`, `fork-buzz`) are included.
+- **Extra parts:** `src/common/faceParts.ts` wraps facesjs so the fork can register its own SVG part options. Registration is append-only (ids start with `fork-`, a facesjs id or an already registered id is never replaced), so existing faces render exactly as before, and facesjs' `generate()` never picks a fork part (its random picks filter by a gender table internal to facesjs). Two example hair styles (`fork-flat-top`, `fork-mohawk`) are included; a third, `fork-buzz`, was retired (see Retired parts under Faces).
 - **Setting:** _Use the fork's extra face parts in this browser_ on the gallery page (browser-local, `localStorage.forkFaceParts`, default off). On, the example parts are registered at startup, so a face that names one draws it; off, such a face draws no hair there. The gallery itself registers them while open, to show them.
 - **Licence:** facesjs is Apache-2.0 (`node_modules/facesjs/LICENSE`); the fork's parts are new SVG, not copies of facesjs art.
 - **Known limits:** groundwork only: nothing assigns fork parts to players yet (no generation, no face editor support; the external face editor doesn't know them). With a hat accessory facesjs hides hair ids it doesn't know, fork ones included. Only the UI registers parts (the worker doesn't render faces).
@@ -497,7 +497,7 @@ or league result changes (the outcomeInvariance test is unchanged).
 ### Styles
 
 Phase 0 audit (every facesjs 5.0.4 and fork style, drawn and compared): a proposed style that facesjs or the fork already draws
-was dropped as a duplicate (buzz/induction = `short-fade`, `fork-buzz`; mid fade = `crop-fade`; caesar = `crop`; side part =
+was dropped as a duplicate (buzz/induction = `short-fade`; mid fade = `crop-fade`; caesar = `crop`; side part =
 `parted`, `fork-side-part`; textured quiff = `juice`; crew cut = `short*`; high-top = `high`, `tall-fade`; flat-top =
 `fork-flat-top`; afro medium/large = `afro`, `afro2`; blowout = `blowoutFade`; sponge curls = `curly*`; straight-back
 cornrows = `cornrows`; shoulder locs = `fork-locs`; locs tied up = `dreads`; man bun = `fork-top-knot`; horseshoe =
@@ -651,6 +651,19 @@ and at 40 px.
 - **Tests:** `common/faceParts.batche.test.ts` (append-only ids after batch D, face parts only, counts, dropped ids absent,
   facial hair and heads only use path commands the fit reads, hair centred for fatness, rendering across skin, hair,
   heads, fatness and beards, rarity and fullness tiers, generation and age fit, neighbours, no random numbers).
+
+### Retired parts
+
+- **`fork-buzz` (hair), retired:** a half-transparent hair-coloured cap whose lower edge read as one dark band from temple
+  to temple over an otherwise bald scalp, not as a buzz cut. It is no longer registered, so it is gone from generation,
+  the Face Style Gallery, Customize Player and every style event and hair-loss path (its `HAIR_NEIGHBOURS` entry and
+  links went; the leopard buzz and bald now link to `short-fade` / `short-fade-2`, thinning players cut to `short-fade` or
+  `bald`).
+- **Migration:** `common/faceRetired.ts` maps it to facesjs' `short-fade` (an opaque buzz with a faded edge). No database
+  upgrade: every face is drawn with the replacement (`prepareFaceForDisplay`), aging reads and writes it
+  (`extractAgingFields`, `applyAgingFields`, `agedFields`, so stored aging bases and snapshots follow), and the player's
+  stored face is rewritten the first time his page or Customize Player is opened (`upgradeFace`). Retired ids are never
+  reused. Tests: `common/faceRetired.test.ts`.
 
 ### Facial hair fit
 
