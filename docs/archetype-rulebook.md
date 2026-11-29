@@ -1,5 +1,11 @@
 # Archetype judging rulebook
 
+> **Status (2026-11-29, reading 29).** This rulebook judges the answer keys and is what the **classic** reading's build promises read
+> (`score.ts promisesOf`). Since reading 23 the label itself comes from the noun reading (`v2/nouns.ts`, `v2/cover.ts`), whose names
+> keep their promises through their own skill lists and `nouns.ts WORD_REQ` (bars: a skill from the 65th percentile of the lower of
+> league and position group, its top 4; the reading-29 skills from the 80th), not through the bars below. Both are described in
+> `docs/archetype-formulas.md`; the word promises of the shipped names are listed in `docs/archetypes-list.md`.
+
 archrules. arch17 found two judging passes of the archetype answer key share a build for only 55.5% of players, so the judged key
 was inconsistent. This rulebook is how every answer key is judged from now on: explicit, measurable criteria per word of a build
 name, a precedence rule, and a fallback. It is also exactly what a build's name promises (the name-promise checks read it), so the

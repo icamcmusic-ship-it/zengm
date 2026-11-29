@@ -27,14 +27,15 @@ A name's promises come from its own skill list (a special name's skills, a noun 
 - `Lockdown|\bLock\b|Clamp/`: mobility
 - `Jack|Swiss|Do-It-All|All-Around/`: 4 skills in the top 30%
 - `Wing-Running|Rim-Running|Demon|Motor|Workhorse|Relentless/`: trait motor 50+
-- `Hustl|\bPest\b|Chaos|Junkyard|Energy|Pressure|Gritty|Grinder/`: trait hustle 55+
+- `Hustl|\bPest\b|Chaos|Junkyard|Pressure|Gritty|Grinder/`: trait hustle 55+
+- `Energy/`: hustle or motor
 - `Switch/`: defensive versatility
 - `By-the-Book|By-The-Book|Caretaker|Steady/`: trait consistency 55+
 - `Caretaker/`: trait shotDiscipline 50+
 - `Clutch|Closer|Ice-Cold/`: trait clutch 55+
 - `Off-Ball|Cutter|Mover/`: off-ball
 - `Roll Man|Roll-Man|Rolling|Screen/`: screen setting
-- `Savvy|Veteran|Old Head/`: trait veteranSavvy 55+
+- `Savvy|Veteran|Old Head/`: veteran savvy
 - `Ruthless/`: trait competitiveness 55+
 - `Iron\b|Durable/`: trait durability 55+
 - `Sniper|Sharpshoot|Logo|Deep-Range|Splash|Laser|Automatic|Silk|Big Ran`: an elite ovr
@@ -110,7 +111,7 @@ A name's promises come from its own skill list (a special name's skills, a noun 
 - **2-Way**: a prefix any noun name or user's own name may take (the catalog's builds have their own 2-Way forms) when his best defensive skill and his best offensive skill are both at the 80th percentile. It covers all his defensive skills and counts as one skill named.
 - **3-Level**: one word for shooting and finishing, when 3PT, mid-range and finishing are all at the 78th percentile.
 
-## Special names: the user's own (101)
+## Special names: the user's own (116)
 
 - **Swimming Mid-Range Stopper** [PG/G/SG/GF/SF/F] (perimeter D, mid-range): A slippery, mobile perimeter stopper who also hits from mid-range.
 - ★ **Paint Scoring Sniper** [PG/G/SG/GF/SF/F] (3PT, inside): An elite shooter who also scores in the paint with touch.
@@ -211,6 +212,21 @@ A name's promises come from its own skill list (a special name's skills, a noun 
 - ★ **Relocation Sniper** [PG/G/SG/GF/SF/F] (cutting, 3PT): An elite shooter who relocates without the ball for open threes.
 - **1-through-4 Defender** [GF/SF/F/PF] (switchability): Guards point guards through power forwards.
 - **Vertical Spacer** [PF/FC/C] (rim running, leaping): A big who stretches the defense vertically with lobs.
+- ★ **Savvy Floor General** [PG/G/SG] (passing, offensive IQ): A veteran point guard who runs the offense on IQ and passing.
+- **Old-School Post Technician** [PF/FC/C] (inside, offensive IQ): A ground-bound big who scores with footwork and touch.
+- **Below-the-Rim Shotmaker** [PG/G/SG/GF/SF/F/PF] (mid-range, 3PT): Gets his jumper with craft, not burst.
+- **Veteran Stopper** [PG/G/SG/GF/SF/F/PF/FC/C] (perimeter D): Guards with positioning and anticipation, not foot speed.
+- **Hub Center** [FC/C] (passing, inside): A center the offense runs through at the elbow and the block.
+- **Face-Up Big** [PF/FC/C] (handle, mid-range): A big with a guard's handle who faces up and plays from the elbow.
+- **3 & D Four** [SF/F/PF/FC] (3PT, perimeter D): A forward who spaces the floor and guards multiple spots.
+- **Glue Forward** [SF/F/PF] (perimeter D, rebounding): Defends, rebounds and keeps the ball moving; no standout skill.
+- **Glue Big** [PF/FC/C] (rim protection, rebounding): Defends, rebounds and makes the simple pass; no standout skill.
+- **Connector Forward** [SF/F/PF] (passing, offensive IQ): Moves the ball and makes the right read.
+- **Floor Spacer** [PG/G/SG/GF/SF/F/PF] (3PT): A real shooter who spaces the floor.
+- **Point-of-Attack Stopper** [PG/G/SG/GF] (perimeter D): A small defender who picks up the ball handler.
+- **Spark Plug** [PG/G/SG] (handle, speed): Comes off the bench and pushes the pace.
+- **Energy Wing** [SG/GF/SF/F] (rebounding, steals): A high-motor wing who rebounds and flies around.
+- **Clutch Shotmaker** [PG/G/SG/GF/SF/F] (mid-range, shot creation): Wants the ball late and gets his shot.
 - **Slashing Middy Forward** [SF/F/PF] (finishing, handle, mid-range): A forward who attacks the basket and pulls up from mid-range.
 - **Jack-Of-All-Trades** [any]: 4+ real skills (families), his 4th at the 85th percentile, at most 3 at the 90th percentile; it covers each of his skills 0.52 of the way.
 
