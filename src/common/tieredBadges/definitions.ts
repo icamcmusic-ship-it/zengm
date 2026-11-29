@@ -1010,9 +1010,11 @@ export const TIERED_BADGES: readonly TieredBadgeDef[] = [
 		"Workhorse",
 		"physicals",
 		"Shows up every night and handles a heavy load.",
+		// (not the motor trait: its effect is the energy drain this badge cuts, so it would pay twice; durability's is injuries. Ratings
+		// audit T4)
 		[
 			["tr_durability", 1.5],
-			["tr_motor", 0.6],
+			["endu", 0.6],
 			["stre", 0.5],
 		],
 	),
@@ -1088,10 +1090,10 @@ export const TIERED_BADGES: readonly TieredBadgeDef[] = [
 		"Whistle Proof",
 		"mental",
 		"Defends without fouling.",
+		// (ratings only: the foul discipline trait already cuts his fouls, so a badge reading it paid twice. Ratings audit T4)
 		[
-			["tr_foulDiscipline", 1.5],
-			["diq", 0.6],
-			["lat", 0.3],
+			["diq", 1.5],
+			["lat", 0.8],
 		],
 	),
 ];

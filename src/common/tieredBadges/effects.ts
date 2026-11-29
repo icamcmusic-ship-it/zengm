@@ -28,8 +28,8 @@ export const BADGE_CAL = {
 	offFoul: 1.006,
 	// Relative: energy drain on the court per player-minute update (Iron Lungs, Workhorse)
 	energy: 1.0019,
-	// Clutch make effect (Clutch Gene), per clutch-time shot, before the clutch weight
-	clutch: 0.0007,
+	// Clutch make effect (Clutch Gene), per clutch-time shot, before the clutch weight (halved with the effect, ratings audit T4)
+	clutch: 0.00035,
 	// Relative: the shooting foul on a missed shot at the rim (Quick First Step)
 	foulDrawn: 1.0028,
 	// Relative: the transition chance after a defensive rebound (Outlet Passer, the rebounding team's best on the floor)
@@ -425,7 +425,7 @@ export const BADGE_EFFECTS: Record<string, BadgeEffect[]> = {
 	clutchGene: [
 		{
 			what: "his make chance in the clutch (the last minutes of a close game)",
-			size: 0.02,
+			size: 0.01,
 			unit: "pts",
 			sign: "+",
 			cal: "clutch",

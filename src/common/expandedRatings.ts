@@ -362,13 +362,15 @@ export const EXPANDED_COMPOSITE_WEIGHTS: CompositeWeights<
 		weights: [0.3, 1],
 	},
 	// Second step. The stock rebounding composite (reb is the average of oreb and dreb) is still the R skill; the sim uses these two.
+	// (Ratings audit R2: height 1.5 -> 1, the rebounding rating 2 -> 2.5, same denominator, so a rebounder's own rating decides more of
+	// his team's boards than his height)
 	offRebounding: {
 		ratings: ["hgt", "wng", "stre", "jmp", "oreb", "oiq", "idef"],
-		weights: [1.5, 0.6, 0.1, 0.2, 2, 0.5, 0.4],
+		weights: [1, 0.6, 0.1, 0.2, 2.5, 0.5, 0.4],
 	},
 	defRebounding: {
 		ratings: ["hgt", "wng", "stre", "jmp", "dreb", "oiq", "idef"],
-		weights: [1.5, 0.6, 0.2, 0.1, 2, 0.4, 0.6],
+		weights: [1, 0.6, 0.2, 0.1, 2.5, 0.4, 0.6],
 	},
 	// Ball security with the setting on: mostly bsc, dribbling and passing still matter (less)
 	ballSecurity: {

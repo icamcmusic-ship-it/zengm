@@ -20,6 +20,7 @@ import {
 	SIM_FIX_KNOCK,
 	SIM_FIX_LEFTY,
 	SIM_FIX_MID_RANGE,
+	SIM_FIX_MID_SELF,
 	SIM_FIX_BREAK_REST,
 	SIM_FIX_PERF_FACTOR,
 	SIM_FIX_STRENGTH_GAP,
@@ -406,6 +407,14 @@ const STEAL_WEIGHT_EXCESS = 0.4;
 // Second step (offensive/defensive rebounding, catch-and-shoot/off-the-dribble shooting, ball security): keeps league offensive
 // rebounds, turnovers and jump shooting the same as with the setting off
 const EXPANDED_ORB_FACTOR = 1.004;
+// Rebound chance with the second step: P(DRB) = k (base + defRebounding_def) / (base + offRebounding_off) (stock: 0.75, base 2). The
+// stock "2 +" damped the five-man composites so much that a +10 oreb/dreb moved his team's rebound rate about 0.2 points (ratings
+// audit R2: rebounding ratings were worth about nothing); base 1 doubles the lever, k keeps the league's offensive rebound rate
+export const EXPANDED_REB = { base: 1, k: 0.748 };
+// Intercept of the at-rim make (drives and putbacks: intercept + 0.41 x composite; stock 0.54). With expanded ratings the at-rim
+// composite reads finishing (dnk) more and height less (ratings audit R3, EXPANDED_COMPOSITE_WEIGHTS.shootingAtRim), which moves its
+// league mean a little; this keeps the league's rim FG%
+export const EXPANDED_RIM_MAKE = { intercept: 0.539 };
 // Share of the turnover denominator that is ball security (the rest is dribbling and passing, as with the setting off)
 const EXPANDED_BSC_SHARE = 0.6;
 const EXPANDED_TOV_FACTOR = 1.012;
@@ -4236,6 +4245,29 @@ class GameSim extends GameSimBase {
 		);
 	}
 
+	// Game Sim Fixes: on a shot he creates himself, a late-clock shot (SIM_FIX_MID_SELF.lateClock seconds or less) or a late-game isolation,
+	// the mid-range draw leans on his mid-range minus three-point make (fg - tp, as composites): a pull-up shooter takes the mid-range
+	// jumper when he has to create, not on every possession (ratings audit R4)
+	midSelfTilt(p: PlayerGameSim, selfCreated: boolean) {
+		const k = SIM_FIX_MID_SELF;
+		if (
+			!selfCreated &&
+			!this.lateIso &&
+			!(
+				this.realPoss &&
+				this.t > this.shotClock &&
+				this.shotClock <= k.lateClock
+			)
+		) {
+			return 1;
+		}
+		const cr = p.compositeRating;
+		const gap =
+			(cr.shootingMidRangeMake ?? cr.shootingMidRange) -
+			cr.shootingThreePointer;
+		return 1 + helpers.bound(k.k * (gap - k.center), -k.max, k.max);
+	}
+
 	// Shot make probability changes for a shooter: his game-to-game form, shot selection quality, clutch and, for assisted jumpers and
 	// finishes (the plays that come off a screen, roll or pop), screening
 	traitShotDelta(
@@ -6471,7 +6503,7 @@ class GameSim extends GameSimBase {
 			probMake =
 				(p.compositeRating.shootingPutBack ?? p.compositeRating.shootingAtRim) *
 					0.41 +
-				0.54;
+				(this.expandedRatings ? EXPANDED_RIM_MAKE.intercept : 0.54);
 			probAndOne = 0.25;
 
 			if (lateGamePutBack) {
@@ -6643,7 +6675,8 @@ class GameSim extends GameSimBase {
 					fix.mid *
 					clampMult(m1) *
 					Math.max(fix.baseFloor, base1) *
-					(zt ? zt[1]! : 1);
+					(zt ? zt[1]! : 1) *
+					this.midSelfTilt(p, selfCreated);
 				const w2 =
 					fix.rim *
 					clampMult(m2 * (trailBy2 ? fix.trailBy2Rim : 1)) *
@@ -6705,7 +6738,7 @@ class GameSim extends GameSimBase {
 					(p.compositeRating.shootingAtRimMake ??
 						p.compositeRating.shootingAtRim) *
 						0.41 +
-					0.54;
+					(this.expandedRatings ? EXPANDED_RIM_MAKE.intercept : 0.54);
 				if (this.subRatingsSim) {
 					probMake += SUB_SIM_CAL.rim;
 				}
@@ -6757,6 +6790,8 @@ class GameSim extends GameSimBase {
 
 		// Game flow: how closely the shot is contested (one more random number, only with Game Sim Fixes and Matchup Defense)
 		let contestBlk = 1;
+		// (player traits' make delta on this shot, for the traits plus badges cap)
+		let traitMakeDelta = 0;
 		let contestFoul = 1;
 		this.contestLevelLast = -1;
 		this.contestMake = 0;
@@ -7004,10 +7039,12 @@ class GameSim extends GameSimBase {
 				}
 
 				// Player traits: his game form, shot selection (gunners vs disciplined shooters), clutch and screens. Clamped, since the
-				// deltas can push a probability out of range
+				// deltas can push a probability out of range, and at most traitBadgeCap either way (with badges: their sum, below)
 				if (this.traitsOn && p.traitEffects) {
+					traitMakeDelta = this.traitShotDelta(p, passer, type);
+					const cap = BADGE_SIM.traitBadgeCap;
 					probMake = helpers.bound(
-						probMake + this.traitShotDelta(p, passer, type),
+						probMake + helpers.bound(traitMakeDelta, -cap, cap),
 						0,
 						1,
 					);
@@ -7017,7 +7054,7 @@ class GameSim extends GameSimBase {
 
 		// 2K Badges: the badge effects on the make and the and-one (centered, see tieredBadgesSim.ts)
 		if (this.badgeSim && !blocked && !tipInFromOutOfBounds) {
-			probMake += this.badgeMakeDelta(
+			const badgeMake = this.badgeMakeDelta(
 				type,
 				p,
 				passer,
@@ -7047,8 +7084,12 @@ class GameSim extends GameSimBase {
 				probAndOne *= andOne / BADGE_CAL.andOne;
 				probMissAndFoul *= foulDrawn / BADGE_CAL.foulDrawn;
 			}
-			probMake += this.badgeClutchDelta(p);
-			probMake += this.badgeBigStageDelta(p);
+			// (Clutch Gene is in badgeMakeDelta, inside the badge cap.) Player traits plus badges: at most traitBadgeCap either way
+			const badgeDelta = badgeMake + this.badgeBigStageDelta(p);
+			const cap = BADGE_SIM.traitBadgeCap;
+			probMake +=
+				helpers.bound(traitMakeDelta + badgeDelta, -cap, cap) -
+				helpers.bound(traitMakeDelta, -cap, cap);
 		}
 
 		// Always valid probabilities (only clamped before when player traits applied). Compared with Math.random() in [0, 1), so this
@@ -7542,6 +7583,8 @@ class GameSim extends GameSimBase {
 		if (type === "ft") {
 			return 0;
 		}
+		// (Clutch Gene, inside the cap: the clutch weight of the moment)
+		const clutchW = clutchSituationWeight(this.traitSituation(this.o));
 		const x = shotMakeEffect(
 			type,
 			p,
@@ -7552,13 +7595,19 @@ class GameSim extends GameSimBase {
 			selfCreated,
 			situation,
 			fatigue,
+			clutchW,
 		);
 		const key = calKey(type);
+		// (its calibration: the mean raw Clutch Gene effect of a clutch-time shot, times the weight)
+		const cal = BADGE_CAL[key] + BADGE_CAL.clutch * clutchW;
 		if (BADGE_DIAG.on) {
 			badgeDiag(key, x);
-			badgeHolderDiag(key, p, x - BADGE_CAL[key]);
+			badgeHolderDiag(key, p, x - cal);
+			if (clutchW > 0) {
+				badgeDiag("clutch", BADGE_SIM.clutchGene * tierScale(p, BI.clutchGene));
+			}
 		}
-		return x - BADGE_CAL[key];
+		return x - cal;
 	}
 
 	// 2K Badges: the best rim protector on the floor blocks more shots inside, the best Pterodactyl more of every shot, and a Slithery
@@ -7589,19 +7638,6 @@ class GameSim extends GameSimBase {
 			badgeDiag("offFoul", x);
 		}
 		return x / BADGE_CAL.offFoul;
-	}
-
-	// 2K Badges: Clutch Gene, his make probability in clutch time (the clutch weight of the moment, 0 to 1; centered on clutch shots)
-	badgeClutchDelta(p: PlayerGameSim) {
-		const w = clutchSituationWeight(this.traitSituation(this.o));
-		if (w <= 0) {
-			return 0;
-		}
-		const x = BADGE_SIM.clutchGene * tierScale(p, BI.clutchGene);
-		if (BADGE_DIAG.on) {
-			badgeDiag("clutch", x);
-		}
-		return (x - BADGE_CAL.clutch) * w;
 	}
 
 	// 2K Badges: Big Stage, his make probability in playoff games (centered; the calibration is measured over every shot, as a stand-in
@@ -8880,10 +8916,11 @@ class GameSim extends GameSimBase {
 		const oReb = exp2
 			? EXPANDED_ORB_FACTOR * this.team[this.o].compositeRating.offRebounding
 			: this.team[this.o].compositeRating.rebounding;
+		const rebBase = exp2 ? EXPANDED_REB.base : 2;
 		let probDrb =
-			(0.75 * (2 + dReb)) /
+			((exp2 ? EXPANDED_REB.k : 0.75) * (rebBase + dReb)) /
 			(this.ga.orbFactor *
-				(2 + oReb) *
+				(rebBase + oReb) *
 				(this.coachSys ? this.cs[this.o].orb * this.cs[this.d].orbAllowed : 1) *
 				(this.shotProfiles
 					? SCHEME_EFFECTS[this.team[this.d].defScheme ?? "standard"].orb

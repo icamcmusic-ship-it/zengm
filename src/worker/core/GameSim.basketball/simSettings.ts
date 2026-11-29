@@ -64,7 +64,13 @@ export const SIM_FIX_EXPANDED_COMPOSITE_WEIGHTS: CompositeWeights<string> = {
 // Make probability = intercept + slope * composite. Stock: mid-range 0.42 + 0.32 c, post 0.34 + 0.32 c. Steeper slopes so the skill
 // matters more, intercepts so the league percentages stay the same
 export const SIM_FIX_MID_RANGE = { intercept: 0.343, slope: 0.5 };
-export const SIM_FIX_LOW_POST = { intercept: 0.253, slope: 0.5 };
+// Post-ups: slope 0.6 (was 0.5, ratings audit R4) so an elite post scorer is efficient enough to feed, the intercept cut to keep the
+// league's post FG%
+export const SIM_FIX_LOW_POST = { intercept: 0.203, slope: 0.6 };
+// Mid-range shot choice on self-created, late-clock (lateClock seconds or less) and late-game isolation shots: the mid-range weight x
+// 1 + k (mid-range make - three-point composite - center), within ±max (GameSim midSelfTilt). center is about the league's mean gap
+// on those shots, so the league's mid-range rate stays put
+export const SIM_FIX_MID_SELF = { k: 2, max: 0.4, center: 0, lateClock: 6 };
 // Three-pointers: the stock make squashed the composite above 0.55 to two thirds (and Matchup Defense's knee kept a quarter of what was
 // left above 0.68 of that), so a 90 three-point shooter made barely more than a 65. The make reads the composite unsquashed, with the help
 // defense's knee (ATTENTION.makeExcess above knee) only for the very best
