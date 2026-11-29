@@ -211,6 +211,12 @@ export const turnoverWeights = (p: Role): Weights => ({
 // Realistic Play Types: more of the self-created shots are the sim's (many more) handlers' pick-and-rolls, so a smaller isolation share
 export const ISO_SCALE_REALISTIC = 0.5;
 
+// Realistic Play Types (pt3): isolation is a star's play. NBA isolation runs ~2-4% of a role player's or a big's plays and 15-25% of a
+// heliocentric star's, while the classifier's split of a self-created shot was nearly flat in the creator rating (7.5% of the plays of a
+// creator 0-0.4, 9% above 0.9). The isolation weight of a self-created shot × (floor + pow × creator²), recording only (no game changes),
+// with the league share kept where it was. Mutable for calibration
+export const ISO_CREATOR_REALISTIC = { floor: 0.24, pow: 1.55 };
+
 // Realistic Play Types (pt2): a movement shooter's catch-and-shoot jumper is more often read as coming off a screen or a handoff, so
 // spot-ups fall into the NBA's range. Multipliers on the off-screen and handoff weights of shots with a passer (the play type's
 // `offs`/`ho`) and on every spot-up weight, mutable for calibration
@@ -589,6 +595,11 @@ export class AdvTracker {
 				if (weights.ho !== undefined) {
 					weights.ho *= MOVE_SCALE_REALISTIC.ho;
 				}
+			}
+			if (this.realisticPlayTypes && !from && weights.iso !== undefined) {
+				const c = this.role(shooter).creator;
+				weights.iso *=
+					ISO_CREATOR_REALISTIC.floor + ISO_CREATOR_REALISTIC.pow * c * c;
 			}
 			if (this.realisticPlayTypes && weights.spot !== undefined) {
 				weights.spot *= MOVE_SCALE_REALISTIC.spot;

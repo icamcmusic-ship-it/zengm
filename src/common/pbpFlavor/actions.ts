@@ -595,17 +595,6 @@ export const setPlay = (
 		return isoSet(rng, o);
 	}
 	if (HAS_ACTION.test(o.line)) {
-		// A drive, pull-up, crossover or step-back by a ball handler, unassisted, is how an isolation ends: the line already says
-		// how the shot came about, but not that the floor cleared for him, so an isolation set can still go before it
-		const r0 = o.p.R;
-		if (
-			!o.ast &&
-			o.zone !== "post" &&
-			(r0.drb >= 55 || r0.pss >= 60) &&
-			rng.random() < (r0.drb >= 65 ? 0.6 : 0.35)
-		) {
-			return isoSet(rng, o);
-		}
 		return null;
 	}
 	const p = o.p;
@@ -972,7 +961,49 @@ export const setPlay = (
 	return x ? { text: x[1], action: x[2] } : null;
 };
 
-// The late-game isolation: the rest of the team clears out and the closer goes one-on-one (unassisted shots only: nothing here has a pass)
+// How likely an unassisted half-court shot by this player is an isolation rather than his own pick-and-roll or a spot-up: the isolation
+// share of the Advanced Tracking classifier's weights for such a shot (advTracking.ts `roleOf` and `shotWeights`, with Realistic Play
+// Types' ISO_SCALE_REALISTIC 0.5, ISO_CREATOR_REALISTIC and spot-up × 0.93), from the same raw ratings. Text only: it lets the play-by-play read isolation about
+// as often as the tracker records it. Assisted and post shots: 0
+const c01 = (x: number) => (x < 0 ? 0 : x > 1 ? 1 : x);
+export const isoShare = (
+	p: FPlayer,
+	zone: "rim" | "post" | "mid" | "three",
+	assisted: boolean,
+) => {
+	if (assisted || zone === "post") {
+		return 0;
+	}
+	const r = p.R;
+	const big = c01((r.hgt - 35) / 35);
+	const c = c01(((r.drb + r.pss) / 2 - 35) / 35);
+	const mover = c01((r.spd - 40) / 40);
+	const tilt = c01(0.5 + (r.drb - r.pss) / 40);
+	const base = 0.5 * (0.15 + 0.3 * tilt);
+	let iso: number;
+	let rest: number;
+	if (zone === "three") {
+		iso = base * (0.4 + 0.6 * c);
+		rest =
+			0.05 + 0.5 * c + 0.93 * 0.5 * (1 - c) + 0.12 * mover * (1 - c) + 0.05;
+	} else if (zone === "mid") {
+		iso = base * (0.4 + 0.6 * c) + 0.1 * big;
+		rest = 0.05 + 0.6 * c + 0.93 * 0.35 * (1 - c) + 0.1 * mover * (1 - c);
+	} else {
+		iso = base * (0.5 + 0.5 * c);
+		rest =
+			0.05 +
+			0.6 * c * (1 - 0.6 * big) +
+			0.2 * (1 - c) +
+			0.25 * big * (1 - c) +
+			0.93 * 0.15 * (1 - c);
+	}
+	// (Realistic Play Types pt3: ISO_CREATOR_REALISTIC, isolation is a star's play)
+	iso *= 0.24 + 1.55 * c * c;
+	return iso / (iso + rest);
+};
+
+// An isolation: the rest of the team clears out and the player goes one-on-one (unassisted shots only: nothing here has a pass)
 const isoSet = (
 	rng: Rng,
 	o: {

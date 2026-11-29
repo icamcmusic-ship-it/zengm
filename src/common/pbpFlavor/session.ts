@@ -72,6 +72,7 @@ import {
 	type CoachSystemsContext,
 } from "./story.ts";
 import {
+	isoShare,
 	roleNames,
 	setPlay,
 	signatureMove,
@@ -246,6 +247,10 @@ type ShotMeta = {
 	putback: boolean;
 	tip: boolean;
 };
+
+// The isolation reads (isoKind): × the classifier's isolation share of an unassisted half-court shot, calibrated with
+// isoMeasure.script.test.ts so the made field goals that read as isolations come close to the share the tracker classifies as isolation
+export const ISO_READ = 1.3;
 
 const MADE: Record<string, ShotMeta> = {
 	fgAtRim: {
@@ -750,24 +755,16 @@ export class FlavorSession {
 			zone: "rim" | "post" | "mid" | undefined;
 			made: boolean;
 			line: string;
-			// a late-game isolation (lateIso): most of the time, and the isolation's own sets
+			// an isolation: a late-game one (lateIso) most of the time, and the isolation's own sets
 			iso?: boolean;
+			// the chance of the isolation's set (default: a late-game one's)
+			isoChance?: number;
 		},
 	): { text: string; action: ActionKind } | undefined {
-		// Unassisted shots by a ball handler get a set more often (most of them are his own isolation or pick-and-roll)
-		const creator = !o.ast && o.zone !== "post" && o.p.R.drb >= 60;
-		const chance = o.iso
-			? o.made
-				? 0.8
-				: 0.5
-			: creator
-				? o.made
-					? 0.32
-					: 0.26
-				: o.made
-					? 0.2
-					: 0.16;
-		if (rng.random() >= chance) {
+		if (
+			rng.random() >=
+			(o.iso ? (o.isoChance ?? (o.made ? 0.8 : 0.5)) : o.made ? 0.2 : 0.16)
+		) {
 			return undefined;
 		}
 		const d: 0 | 1 = o.t === 0 ? 1 : 0;
@@ -993,6 +990,25 @@ export class FlavorSession {
 			margin <= 0 &&
 			margin >= -3
 		);
+	}
+
+	// Is an unassisted half-court shot told as an isolation: a late-game one (lateIso), or one drawn at the rate the Advanced Tracking
+	// classifier calls such a shot an isolation (isoShare × ISO_READ: some of the shot lines already say it, and some can't take a set).
+	// The chance of the set: undefined for a late-game one (setFor's own), 1 for the others
+	private isoKind(
+		rng: Rng,
+		p: FPlayer,
+		three: boolean,
+		zone: "rim" | "post" | "mid" | undefined,
+		late: boolean,
+	): { isoChance: number | undefined } | undefined {
+		if (late) {
+			return { isoChance: undefined };
+		}
+		const share = isoShare(p, three ? "three" : (zone ?? "rim"), false);
+		return share > 0 && rng.random() < ISO_READ * share
+			? { isoChance: 1 }
+			: undefined;
 	}
 
 	// What a period of regulation is called in this league (as getPeriodName: halves, quarters, or periods for any other number)
@@ -1819,27 +1835,37 @@ export class FlavorSession {
 		this.rememberFoul(ev);
 		this.lastShot = undefined;
 		// A late-game isolation: the clear-out goes first, before any lead-in ("Out of the timeout: the Celtics clear out...")
-		const isoSet =
+		// (and an isolation drawn at the tracker's rate: see isoKind. A signature move, a crossover or a step-back, is how one ends)
+		const iso =
 			!ast &&
-			!move &&
 			!ctx.trans &&
 			!heave &&
 			!fake &&
 			!meta.tip &&
 			!meta.putback &&
 			!ctx.ptype &&
-			this.lateIso(ev.clock, margin)
-				? this.setFor(rng, res.text, {
+			meta.zone !== "post"
+				? this.isoKind(
+						rng,
 						p,
-						ast,
-						t,
-						three: meta.three,
-						zone: meta.zone,
-						made: true,
-						line: text,
-						iso: true,
-					})
+						meta.three,
+						meta.zone,
+						this.lateIso(ev.clock, margin),
+					)
 				: undefined;
+		const isoSet = iso
+			? this.setFor(rng, res.text, {
+					p,
+					ast,
+					t,
+					three: meta.three,
+					zone: meta.zone,
+					made: true,
+					line: text,
+					iso: true,
+					isoChance: iso.isoChance,
+				})
+			: undefined;
 		if (isoSet) {
 			res.text = isoSet.text;
 		}
@@ -2264,20 +2290,29 @@ export class FlavorSession {
 				!ctx.ptype &&
 				!(ctx.lastReb && ctx.lastReb.pid === shooter.pid);
 			// A late-game isolation: the clear-out goes first, before any lead-in
-			const isoSet =
-				halfCourt &&
-				this.lateIso(ev.clock, score[shotT] - score[shotT === 0 ? 1 : 0])
-					? this.setFor(rng, res.text, {
-							p: shooter,
-							ast: undefined,
-							t: shotT,
+			const iso =
+				halfCourt && meta.zone !== "post"
+					? this.isoKind(
+							rng,
+							shooter,
 							three,
-							zone: meta.zone,
-							made: false,
-							line: core!,
-							iso: true,
-						})
+							meta.zone,
+							this.lateIso(ev.clock, score[shotT] - score[shotT === 0 ? 1 : 0]),
+						)
 					: undefined;
+			const isoSet = iso
+				? this.setFor(rng, res.text, {
+						p: shooter,
+						ast: undefined,
+						t: shotT,
+						three,
+						zone: meta.zone,
+						made: false,
+						line: core!,
+						iso: true,
+						isoChance: iso.isoChance,
+					})
+				: undefined;
 			if (isoSet) {
 				res.text = isoSet.text;
 				action = isoSet.action;
