@@ -26,6 +26,7 @@ import { getNumPicksPerRound } from "../trade/getPickValues.ts";
 import {
 	makeAiTraitValueFactorCache,
 	traitsEnabled,
+	type AiTraitTeamContext,
 } from "../player/traits.ts";
 import { bySport } from "../../../common/sportFunctions.ts";
 import { groupByUnique, last } from "../../../common/utils.ts";
@@ -310,6 +311,7 @@ const getPlayers = async ({
 	tradingPartnerTid,
 	getTraitFactor,
 	gm,
+	memo,
 }: {
 	add: Asset[];
 	remove: Asset[];
@@ -319,6 +321,7 @@ const getPlayers = async ({
 	tradingPartnerTid?: number;
 	getTraitFactor: ReturnType<typeof makeAiTraitValueFactorCache>;
 	gm?: GmWeights;
+	memo: ValuationMemo;
 }) => {
 	const season = g.get("season");
 	const phase = g.get("phase");
@@ -344,8 +347,25 @@ const getPlayers = async ({
 	const strategy = traitsOn
 		? (await idb.cache.teams.get(tid))?.strategy
 		: undefined;
-	// The team's own roster as it is now: young players to mentor, and the locker room (ego, temper) a player would join or leave
-	const traitTeam = traitsOn ? getTraitFactor.teamContext(players) : undefined;
+	// The team's own roster as it is now: young players to mentor, and the locker room (ego, temper) a player would join or leave.
+	// perf: the same for every evaluation while the roster is the same (one trade search evaluates dozens of variations)
+	let traitTeam: AiTraitTeamContext | undefined;
+	let rosterKey: string | undefined;
+	if (traitsOn) {
+		rosterKey = players.map((p) => p.pid).join(",");
+		const cached = memo.teamContexts.get(tid);
+		if (
+			cached &&
+			cached.rosterKey === rosterKey &&
+			cached.players.length === players.length &&
+			cached.players.every((p, i) => p === players[i])
+		) {
+			traitTeam = cached.traitTeam;
+		} else {
+			traitTeam = getTraitFactor.teamContext(players);
+			memo.teamContexts.set(tid, { rosterKey, players, traitTeam });
+		}
+	}
 	const traitFactor = (p: Player) =>
 		traitsOn ? getTraitFactor(p, { strategy, team: traitTeam }) : 1;
 
@@ -354,11 +374,60 @@ const getPlayers = async ({
 	const gmFactor = (p: Player, own: boolean) =>
 		gm ? getGmPlayerFactor(gm, p, own ? tid : undefined) : 1;
 
+	// perf: a player's asset only depends on him, this team (its roster, strategy and GM) and who it trades with, so it is
+	// remembered across the many evaluations of one trade search. The stamp holds everything it was computed from, so any change
+	// (a signing, an injury, another roster) computes it again
+	const contextStamp = [
+		season,
+		phase,
+		fudgeFactor,
+		strategy,
+		gm,
+		traitTeam,
+		g.get("userTid"),
+		g.get("salaryCap"),
+		g.get("minContract"),
+		g.get("maxContract"),
+	];
+	const getAsset = (
+		p: Player,
+		side: "add" | "remove",
+		compute: () => Asset,
+	): Asset => {
+		const key = `${side}|${tid}|${tradingPartnerTid}|${p.pid}`;
+		const stamp = [...contextStamp, ...playerStamp(p)];
+		const cached = memo.playerAssets.get(key);
+		if (cached && sameStamp(cached.stamp, stamp)) {
+			return { ...cached.asset };
+		}
+		const asset = compute();
+		memo.playerAssets.set(key, { stamp, asset: { ...asset } });
+		return asset;
+	};
+
 	for (const p of [...players, ...rights]) {
 		if (!pidsRemove.includes(p.pid)) {
 			continue;
 		}
 
+		remove.push(
+			getAsset(p, "remove", () => removeAsset(p, traitFactor, gmFactor)),
+		);
+	}
+
+	// Get players to add
+	for (const pid of pidsAdd) {
+		const p = await idb.cache.players.get(pid);
+		if (p) {
+			add.push(getAsset(p, "add", () => addAsset(p, traitFactor, gmFactor)));
+		}
+	}
+
+	function removeAsset(
+		p: Player,
+		traitFactor: (p: Player) => number,
+		gmFactor: (p: Player, own: boolean) => number,
+	): Asset {
 		const stashed = p.tid === PLAYER.STASHED;
 		// A stashed player is a discounted prospect: not here yet, and he might never come
 		const value = zscore(p.value) * (stashed ? STASH_TRADE_VALUE_FACTOR : 1);
@@ -375,7 +444,7 @@ const getPlayers = async ({
 		}
 
 		const contract = stashed ? undefined : getContractForValuation(p);
-		remove.push({
+		return {
 			type: "player",
 			pid: p.pid,
 			value: fudgedValue,
@@ -385,30 +454,93 @@ const getPlayers = async ({
 			justDrafted: contract
 				? helpers.justDrafted({ draft: p.draft, contract }, phase, season)
 				: false,
-		});
+		};
 	}
 
-	// Get players to add
-	for (const pid of pidsAdd) {
-		const p = await idb.cache.players.get(pid);
-		if (p) {
-			const stashed = p.tid === PLAYER.STASHED;
-			const value = zscore(p.value) * (stashed ? STASH_TRADE_VALUE_FACTOR : 1);
+	function addAsset(
+		p: Player,
+		traitFactor: (p: Player) => number,
+		gmFactor: (p: Player, own: boolean) => number,
+	): Asset {
+		const stashed = p.tid === PLAYER.STASHED;
+		const value = zscore(p.value) * (stashed ? STASH_TRADE_VALUE_FACTOR : 1);
 
-			const contract = stashed ? undefined : getContractForValuation(p);
-			add.push({
-				type: "player",
-				pid: p.pid,
-				value: value > 0 ? value * traitFactor(p) * gmFactor(p, false) : value,
-				contractValue: contract ? getContractValue(contract, value) : 0,
-				injury: p.injury,
-				age: g.get("season") - p.born.year,
-				justDrafted: contract
-					? helpers.justDrafted({ draft: p.draft, contract }, phase, season)
-					: false,
-			});
+		const contract = stashed ? undefined : getContractForValuation(p);
+		return {
+			type: "player",
+			pid: p.pid,
+			value: value > 0 ? value * traitFactor(p) * gmFactor(p, false) : value,
+			contractValue: contract ? getContractValue(contract, value) : 0,
+			injury: p.injury,
+			age: g.get("season") - p.born.year,
+			justDrafted: contract
+				? helpers.justDrafted({ draft: p.draft, contract }, phase, season)
+				: false,
+		};
+	}
+};
+
+// What a player's trade asset is computed from (besides the team): compared by identity, so a changed object or value counts
+const playerStamp = (p: Player): unknown[] => {
+	const contract = p.contracts.at(-1);
+	const stats = p.stats.at(-1);
+	return [
+		p,
+		p.tid,
+		p.value,
+		p.injury,
+		p.injury.gamesRemaining,
+		p.contractDemand,
+		p.contractDemand?.amount,
+		p.contractDemand?.exp,
+		p.contracts.length,
+		contract,
+		contract?.amount,
+		contract?.exp,
+		contract?.endedEarly,
+		contract?.amounts,
+		p.tradeRequest,
+		p.tradeRequest?.tid,
+		p.ratings.length,
+		p.ratings.at(-1),
+		p.ratings.at(-1)?.ovr,
+		p.ratings.at(-1)?.pot,
+		p.stats.length,
+		stats,
+		stats?.min,
+		stats?.per,
+		p.born.year,
+		p.draft,
+		p.draft.tid,
+		p.traits,
+		local.playerOvrMean,
+		local.playerOvrStd,
+	];
+};
+
+const sameStamp = (a: unknown[], b: unknown[]) => {
+	if (a.length !== b.length) {
+		return false;
+	}
+	for (let i = 0; i < a.length; i++) {
+		if (!Object.is(a[i], b[i])) {
+			return false;
 		}
 	}
+	return true;
+};
+
+type ValuationMemo = {
+	playerAssets: Map<string, { stamp: unknown[]; asset: Asset }>;
+	pickAssets: Map<string, { stamp: unknown[]; asset: Asset }>;
+	teamContexts: Map<
+		number,
+		{
+			rosterKey: string;
+			players: Player[];
+			traitTeam: AiTraitTeamContext;
+		}
+	>;
 };
 
 const EXPONENT = bySport({
@@ -1196,6 +1328,7 @@ const getPicks = async ({
 	tid,
 	tradingPartnerTid,
 	pickConditions,
+	memo,
 }: {
 	cache: ValueChangeCache;
 	add: Asset[];
@@ -1207,6 +1340,7 @@ const getPicks = async ({
 	tid: number;
 	tradingPartnerTid?: number;
 	pickConditions?: TradePickCondition[];
+	memo?: ValuationMemo;
 }) => {
 	const conditionsByDpid = new Map(
 		(pickConditions ?? []).map((c) => [c.dpid, c]),
@@ -1216,15 +1350,57 @@ const getPicks = async ({
 
 	// For each draft pick, estimate its value based on the recent performance of the team
 	if (dpidsAdd.length > 0 || dpidsRemove.length > 0) {
-		const rookieSalaries = draft.getRookieSalaries();
+		// (the same for the life of the cache: it only depends on settings)
+		cache.rookieSalaries ??= draft.getRookieSalaries();
+		const rookieSalaries = cache.rookieSalaries;
 
-		for (const dpid of dpidsAdd) {
-			const dp = await idb.cache.draftPicks.get(dpid);
-			if (!dp) {
-				continue;
+		// perf: a pick without conditions is valued the same in every evaluation of a trade search (unless the AI team's own
+		// projection depends on the players in the trade), so remember it. Picks with conditions depend on the other picks
+		// (fallbacks, swaps), so they are always valued fresh
+		const getPickAsset = async (dp: DraftPick) => {
+			const condition = conditionsByDpid.get(dp.dpid);
+			if (condition || dp.protection || dp.swap || !memo) {
+				return getPickInfo(
+					cache,
+					dp,
+					rookieSalaries,
+					pidsAdd,
+					pidsRemove,
+					tid,
+					tradingPartnerTid,
+					condition,
+					tradedDpids,
+				);
 			}
-
-			const pickInfo = await getPickInfo(
+			// Same condition as in getPickNumber for getModifiedPickRank
+			const dependsOnPlayers =
+				dp.pick <= 0 &&
+				tid !== g.get("userTid") &&
+				dp.originalTid === tid &&
+				tradingPartnerTid === g.get("userTid") &&
+				pidsAdd.length + pidsRemove.length > 0;
+			const key = `${dp.dpid}|${tid}|${tradingPartnerTid}|${dependsOnPlayers ? `${pidsAdd.join(",")}/${pidsRemove.join(",")}` : ""}`;
+			const stamp = [
+				cache,
+				dp,
+				dp.tid,
+				dp.originalTid,
+				dp.pick,
+				dp.round,
+				dp.season,
+				g.get("season"),
+				g.get("phase"),
+				g.get("userTid"),
+				g.get("draftType"),
+				g.get("difficulty"),
+				local.playerOvrMean,
+				local.playerOvrStd,
+			];
+			const cached = memo.pickAssets.get(key);
+			if (cached && sameStamp(cached.stamp, stamp)) {
+				return { ...cached.asset };
+			}
+			const asset = await getPickInfo(
 				cache,
 				dp,
 				rookieSalaries,
@@ -1232,10 +1408,20 @@ const getPicks = async ({
 				pidsRemove,
 				tid,
 				tradingPartnerTid,
-				conditionsByDpid.get(dpid),
+				undefined,
 				tradedDpids,
 			);
-			add.push(pickInfo);
+			memo.pickAssets.set(key, { stamp, asset: { ...asset } });
+			return asset;
+		};
+
+		for (const dpid of dpidsAdd) {
+			const dp = await idb.cache.draftPicks.get(dpid);
+			if (!dp) {
+				continue;
+			}
+
+			add.push(await getPickAsset(dp));
 		}
 
 		for (const dpid of dpidsRemove) {
@@ -1244,18 +1430,7 @@ const getPicks = async ({
 				continue;
 			}
 
-			const pickInfo = await getPickInfo(
-				cache,
-				dp,
-				rookieSalaries,
-				pidsAdd,
-				pidsRemove,
-				tid,
-				tradingPartnerTid,
-				conditionsByDpid.get(dpid),
-				tradedDpids,
-			);
-			remove.push(pickInfo);
+			remove.push(await getPickAsset(dp));
 		}
 
 		// Be wary about giving away too many 1st round draft picks!
@@ -1576,6 +1751,9 @@ type ValueChangeCache = PickEstimates & {
 	quick: boolean;
 
 	// Filled in only when needed
+	rookieSalaries?: number[];
+
+	// Filled in only when needed
 	currentFirstRoundPickProbs?: ReturnType<typeof getCurrentFirstRoundPickProbs>;
 
 	teamOvrs: {
@@ -1618,6 +1796,13 @@ export class ValueChangeCalculator {
 	// Player traits: a player's trait factor, remembered for the life of this calculator (one AI trade pass, one view
 	// request), since the same players are valued over and over
 	private getTraitFactor = makeAiTraitValueFactorCache();
+
+	// perf: per-player assets and per-team trait context, reused while nothing they depend on changes (see getPlayers)
+	private memo: ValuationMemo = {
+		playerAssets: new Map(),
+		pickAssets: new Map(),
+		teamContexts: new Map(),
+	};
 
 	constructor({ quick = false }: { quick?: boolean } = {}) {
 		this.quick = quick;
@@ -1697,6 +1882,10 @@ export class ValueChangeCalculator {
 	}
 
 	invalidateCache(toUpdate: Partial<ToUpdate>) {
+		this.memo.playerAssets.clear();
+		this.memo.pickAssets.clear();
+		this.memo.teamContexts.clear();
+
 		// Merge with existing this.toUpdate - probably never matters vs overwriting, but just to be sure
 		if (toUpdate.draft !== undefined) {
 			this.toUpdate.draft = this.toUpdate.draft || toUpdate.draft;
@@ -1773,6 +1962,7 @@ export class ValueChangeCalculator {
 			tradingPartnerTid,
 			getTraitFactor: this.getTraitFactor,
 			gm,
+			memo: this.memo,
 		});
 		await getPicks({
 			cache: this.cache,
@@ -1785,6 +1975,7 @@ export class ValueChangeCalculator {
 			tid,
 			tradingPartnerTid,
 			pickConditions,
+			memo: this.memo,
 		});
 
 		// console.log("ADD");

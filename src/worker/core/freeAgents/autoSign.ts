@@ -1,4 +1,4 @@
-import { PLAYER } from "../../../common/constants.ts";
+import { PHASE, PLAYER } from "../../../common/constants.ts";
 import { player, team } from "../index.ts";
 import getBest from "./getBest.ts";
 import {
@@ -88,6 +88,31 @@ const veteranMinimumSigning = <
 	return freeAgents.find((p) => usefulVeteran(p, values, t.strategy));
 };
 
+// orderBy(players, (p) => values.get(p)!, "desc"), without its generic comparator (this runs for every team, every day of free
+// agency). The same comparisons, so the same (stable) order
+const sortDescBy = <T>(players: T[], values: Map<T, number>) =>
+	players.slice().sort((a, b) => {
+		const va = values.get(a)!;
+		const vb = values.get(b)!;
+		return va < vb ? 1 : va > vb ? -1 : 0;
+	});
+
+let traitFactorCache:
+	| { key: string; cache: ReturnType<typeof makeAiTraitValueFactorCache> }
+	| undefined;
+const getDailyTraitFactorCache = () => {
+	// During the season games change ratings in place (injuries), so only the offseason, when nobody plays, keeps it
+	if (g.get("phase") <= PHASE.PLAYOFFS) {
+		traitFactorCache = undefined;
+		return makeAiTraitValueFactorCache();
+	}
+	const key = `${g.get("lid")}|${g.get("season")}|${g.get("phase")}`;
+	if (traitFactorCache?.key !== key) {
+		traitFactorCache = { key, cache: makeAiTraitValueFactorCache() };
+	}
+	return traitFactorCache.cache;
+};
+
 const autoSign = async () => {
 	const players = await idb.cache.players.indexGetAll(
 		"playersByTid",
@@ -101,8 +126,10 @@ const autoSign = async () => {
 	// List of free agents, sorted by value
 	let playersSorted = orderBy(players, "value", "desc");
 
-	// Player traits: the same free agents are valued by every team, so remember their trait factors
-	const getTraitFactor = makeAiTraitValueFactorCache();
+	// Player traits: the same free agents are valued by every team, so remember their trait factors. perf: kept from one day of
+	// free agency to the next (each remembered part is checked against what it was computed from)
+	const getTraitFactor = getDailyTraitFactorCache();
+	getTraitFactor.newPass();
 
 	// Randomly order teams
 	const teams = await idb.cache.teams.getAll();
@@ -176,7 +203,7 @@ const autoSign = async () => {
 							: 1),
 				);
 			}
-			playersForTeam = orderBy(playersSorted, (p) => values.get(p)!, "desc");
+			playersForTeam = sortDescBy(playersSorted, values);
 			traitValues = values;
 		}
 		if (gm && (gm.faStarShift !== 0 || gm.faYouthShift !== 0)) {
@@ -204,7 +231,7 @@ const autoSign = async () => {
 						gm.faYouthShift * youth,
 				);
 			}
-			playersForTeam = orderBy(playersForTeam, (p) => keys.get(p)!, "desc");
+			playersForTeam = sortDescBy(playersForTeam, keys);
 		}
 		// Salary cap exceptions (setting): an over the cap team can use its mid-level, bi-annual or room exception. Undefined with the setting off.
 		const pickCapException = makeAiCapExceptionPicker({

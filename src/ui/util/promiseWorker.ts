@@ -5,11 +5,24 @@ const workerPath =
 	__NODE_ENV === "production"
 		? `/gen/worker-${window.bbgmVersion}.js`
 		: "/gen/worker.js";
-const worker = window.useSharedWorker
-	? new SharedWorker(workerPath, { type: "module" })
-	: new Worker(workerPath, { type: "module" });
+// Normally index.html already started the worker, so it loads in parallel with this script
+const early = window.bbgmEarlyWorker;
+delete window.bbgmEarlyWorker;
+const worker =
+	early?.worker ??
+	(window.useSharedWorker
+		? new SharedWorker(workerPath, { type: "module" })
+		: new Worker(workerPath, { type: "module" }));
 
 export const promiseWorker = new PWBHost(worker);
+
+// Messages a dedicated worker sent before PWBHost was listening (a shared worker's port keeps them until PWBHost starts it). This runs synchronously after PWBHost added its listener, so these are handled before any later message.
+if (early?.listener && worker instanceof Worker) {
+	worker.removeEventListener("message", early.listener);
+	for (const data of early.messages ?? []) {
+		worker.dispatchEvent(new MessageEvent("message", { data }));
+	}
+}
 
 promiseWorker.addEventListener("error", ({ error }) => {
 	Bugsnag.notify(error);

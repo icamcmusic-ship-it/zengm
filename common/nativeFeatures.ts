@@ -1806,8 +1806,25 @@ export type NativeFeatureGameAttributes = {
 
 const allDefs: readonly NativeFeatureDef[] = NATIVE_FEATURES;
 
-export const getNativeFeature = (id: NativeFeatureId) =>
-	allDefs.find((f) => f.id === id)!;
+// perf: featureOn runs in hot loops (trade valuation, free agency), so look features and options up by key rather than scanning
+// the registry. The first match wins, like find did.
+const defsById = new Map<string, NativeFeatureDef>();
+const optionsByKey = new Map<
+	string,
+	{ f: NativeFeatureDef; o: NonNullable<NativeFeatureDef["options"]>[number] }
+>();
+for (const f of allDefs) {
+	if (!defsById.has(f.id)) {
+		defsById.set(f.id, f);
+	}
+	for (const o of f.options ?? []) {
+		if (!optionsByKey.has(o.key)) {
+			optionsByKey.set(o.key, { f, o });
+		}
+	}
+}
+
+export const getNativeFeature = (id: NativeFeatureId) => defsById.get(id)!;
 
 export const nativeFeatureAvailableInSport = (
 	feature: NativeFeatureDef,
@@ -1940,20 +1957,19 @@ export const nativeFeatureOptionForSport = <
 	get: (key: string) => unknown,
 	sport: string,
 ): T => {
-	for (const f of allDefs) {
-		const o = f.options?.find((o) => o.key === key);
-		if (o) {
-			const value = get(key);
-			const out =
-				typeof value === typeof o.default ? (value as T) : (o.default as T);
-			if (
-				o.type === "bool" &&
-				!nativeFeatureEnabledForSport(f.id as NativeFeatureId, get, sport)
-			) {
-				return false as T;
-			}
-			return out;
+	const found = optionsByKey.get(key);
+	if (found) {
+		const { f, o } = found;
+		const value = get(key);
+		const out =
+			typeof value === typeof o.default ? (value as T) : (o.default as T);
+		if (
+			o.type === "bool" &&
+			!nativeFeatureEnabledForSport(f.id as NativeFeatureId, get, sport)
+		) {
+			return false as T;
 		}
+		return out;
 	}
 	throw new Error(`Unknown native feature option ${key}`);
 };

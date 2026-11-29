@@ -201,6 +201,30 @@
 				startupUI.innerHTML = "Loading UI...";
 				startupWorker.innerHTML = "Loading backend...";
 
+				// Start the worker now rather than when the UI script runs, so the two load in parallel. ui/util/promiseWorker.ts picks it up. A dedicated worker sends a message as soon as it starts, which would be lost if nothing was listening yet, so those are kept until the UI takes over.
+				try {
+					var workerPath = "/gen/worker-" + bbgmVersion + ".js";
+					if (window.useSharedWorker) {
+						window.bbgmEarlyWorker = {
+							worker: new SharedWorker(workerPath, { type: "module" }),
+						};
+					} else {
+						var earlyWorker = new Worker(workerPath, { type: "module" });
+						var earlyMessages = [];
+						var onEarlyMessage = function (event) {
+							earlyMessages.push(event.data);
+						};
+						earlyWorker.addEventListener("message", onEarlyMessage);
+						window.bbgmEarlyWorker = {
+							worker: earlyWorker,
+							messages: earlyMessages,
+							listener: onEarlyMessage,
+						};
+					}
+				} catch (error) {
+					console.error(error);
+				}
+
 				var body = document.getElementsByTagName("body").item(0);
 				var script = document.createElement("script");
 				script.type = "module"; // Needs to be module for modulepreload

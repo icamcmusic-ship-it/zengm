@@ -6,6 +6,7 @@ import * as db from "./db/index.ts";
 import * as util from "./util/index.ts";
 import * as random from "../common/random.ts";
 import { promiseWorker } from "./util/promiseWorker.ts";
+import { foregroundEnd, foregroundStart } from "./util/foreground.ts";
 import { registerGlobal } from "../common/registerGlobal.ts";
 import { getCopies, getCopy } from "./db/deprecatedConsoleApi.ts";
 import { leagueAchievementsTally } from "./util/leagueAchievements.ts";
@@ -45,7 +46,20 @@ promiseWorker.register(([type, name, param]: any, hostID) => {
 		);
 	}
 
-	// https://github.com/microsoft/TypeScript/issues/21732
-	// @ts-expect-error
-	return api[type][name](param, conditions);
+	// While the UI waits for this, background warm-ups wait (util/foreground.ts)
+	foregroundStart();
+	let result;
+	try {
+		// https://github.com/microsoft/TypeScript/issues/21732
+		// @ts-expect-error
+		result = api[type][name](param, conditions);
+	} catch (error) {
+		foregroundEnd();
+		throw error;
+	}
+	if (result instanceof Promise) {
+		return result.finally(foregroundEnd);
+	}
+	foregroundEnd();
+	return result;
 });

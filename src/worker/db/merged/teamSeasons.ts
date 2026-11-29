@@ -2,7 +2,12 @@ import type { TeamSeason } from "../../../common/types.ts";
 import { g } from "../../util/index.ts";
 import { NUM_PRIOR_SEASONS_TEAM_SEASONS } from "../Cache.ts";
 import { idb } from "../index.ts";
-import { MergedStore, type Exclusive, type Query } from "./engine.ts";
+import {
+	iterateBatched,
+	MergedStore,
+	type Exclusive,
+	type Query,
+} from "./engine.ts";
 
 export type TeamSeasonsSelector = Exclusive<
 	// seasons is [min, max]
@@ -28,10 +33,9 @@ class TeamSeasonsStore extends MergedStore<"teamSeasons", TeamSeasonsSelector> {
 			return {
 				// undefined for key returns all of the team seasons with noteBool, since the ones without noteBool are not included in this index
 				fromDb: () =>
-					idb.league
-						.transaction("teamSeasons")
-						.store.index("noteBool")
-						.iterate(),
+					iterateBatched(
+						idb.league.transaction("teamSeasons").store.index("noteBool"),
+					),
 				matches: (ts) => ts.noteBool === 1,
 			};
 		}
@@ -43,10 +47,12 @@ class TeamSeasonsStore extends MergedStore<"teamSeasons", TeamSeasonsSelector> {
 				fromDb: isSeasonInCache(season)
 					? undefined
 					: () =>
-							idb.league
-								.transaction("teamSeasons")
-								.store.index("season, tid")
-								.iterate(IDBKeyRange.bound([season], [season, ""])),
+							iterateBatched(
+								idb.league
+									.transaction("teamSeasons")
+									.store.index("season, tid"),
+								IDBKeyRange.bound([season], [season, ""]),
+							),
 				fromCache: () =>
 					idb.cache.teamSeasons.indexGetAll("teamSeasonsBySeasonTid", [
 						[season],
@@ -64,10 +70,12 @@ class TeamSeasonsStore extends MergedStore<"teamSeasons", TeamSeasonsSelector> {
 				fromDb: isSeasonInCache(season)
 					? undefined
 					: () =>
-							idb.league
-								.transaction("teamSeasons")
-								.store.index("season, tid")
-								.iterate([season, tid]),
+							iterateBatched(
+								idb.league
+									.transaction("teamSeasons")
+									.store.index("season, tid"),
+								[season, tid],
+							),
 				fromCache: () =>
 					idb.cache.teamSeasons.indexGetAll("teamSeasonsBySeasonTid", [
 						[season, tid],
@@ -82,10 +90,10 @@ class TeamSeasonsStore extends MergedStore<"teamSeasons", TeamSeasonsSelector> {
 			const [minSeason, maxSeason] = seasons;
 			return {
 				fromDb: () =>
-					idb.league
-						.transaction("teamSeasons")
-						.store.index("tid, season")
-						.iterate(IDBKeyRange.bound([tid, minSeason], [tid, maxSeason])),
+					iterateBatched(
+						idb.league.transaction("teamSeasons").store.index("tid, season"),
+						IDBKeyRange.bound([tid, minSeason], [tid, maxSeason]),
+					),
 				fromCache: () =>
 					idb.cache.teamSeasons.indexGetAll("teamSeasonsByTidSeason", [
 						[tid, minSeason],
@@ -99,10 +107,10 @@ class TeamSeasonsStore extends MergedStore<"teamSeasons", TeamSeasonsSelector> {
 		// Single team, all seasons
 		return {
 			fromDb: () =>
-				idb.league
-					.transaction("teamSeasons")
-					.store.index("tid, season")
-					.iterate(IDBKeyRange.bound([tid], [tid, ""])),
+				iterateBatched(
+					idb.league.transaction("teamSeasons").store.index("tid, season"),
+					IDBKeyRange.bound([tid], [tid, ""]),
+				),
 			fromCache: () =>
 				idb.cache.teamSeasons.indexGetAll("teamSeasonsByTidSeason", [
 					[tid],

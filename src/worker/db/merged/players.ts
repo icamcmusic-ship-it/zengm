@@ -4,7 +4,13 @@ import type { Player } from "../../../common/types.ts";
 import { g } from "../../util/index.ts";
 import type { LeagueDB } from "../connectLeague.ts";
 import { idb } from "../index.ts";
-import { MergedStore, type Exclusive, type Query } from "./engine.ts";
+import {
+	iterateBatched,
+	iterateBatchedKeys,
+	MergedStore,
+	type Exclusive,
+	type Query,
+} from "./engine.ts";
 
 export type PlayersSelector = Exclusive<
 	| { pids: readonly number[] }
@@ -40,6 +46,29 @@ async function* activeSeasonFromDb(
 	const index = league
 		.transaction("players")
 		.store.index("draft.year, retiredYear");
+
+	// Without a cursor (see iterateBatched): the players of each draft year who retired in this season or later are one key range of
+	// the index, so read the primary keys of every draft year's range (requests sent together), then the players. Same players in the
+	// same order as the cursor below. Draft years are whole numbers, from the first one in the database.
+	const firstCursor = await index.openKeyCursor();
+	const firstDraftYear = firstCursor ? (firstCursor.key[0] as number) : season;
+	if (
+		Number.isInteger(firstDraftYear) &&
+		Number.isInteger(season) &&
+		season - firstDraftYear <= 1000
+	) {
+		const ranges = [];
+		for (let draftYear = firstDraftYear; draftYear < season; draftYear++) {
+			ranges.push(
+				IDBKeyRange.bound([draftYear, season], [draftYear, Infinity]),
+			);
+		}
+		const pids = (
+			await Promise.all(ranges.map((range) => index.getAllKeys(range)))
+		).flat();
+		yield* iterateBatchedKeys(index.objectStore, pids);
+		return;
+	}
 
 	// -1 is because players drafted the year won't play until next year
 	const range = IDBKeyRange.bound([-Infinity, season], [season - 1, Infinity]);
@@ -142,10 +171,10 @@ class PlayersStore extends MergedStore<"players", PlayersSelector> {
 			return {
 				// Non-retired players are all in the cache, so only retired players need to be read from IndexedDB
 				fromDb: () =>
-					idb.league
-						.transaction("players")
-						.store.index("tid")
-						.iterate(PLAYER.RETIRED),
+					iterateBatched(
+						idb.league.transaction("players").store.index("tid"),
+						PLAYER.RETIRED,
+					),
 				// Draft-and-stash: a drafted player stashed overseas (PLAYER.STASHED, kept in the cache) is not a prospect either
 				matches: (p) =>
 					p.tid === PLAYER.RETIRED ||
@@ -180,10 +209,10 @@ class PlayersStore extends MergedStore<"players", PlayersSelector> {
 			const statsTid = selector.statsTid;
 			return {
 				fromDb: () =>
-					idb.league
-						.transaction("players")
-						.store.index("statsTids")
-						.iterate(statsTid),
+					iterateBatched(
+						idb.league.transaction("players").store.index("statsTids"),
+						statsTid,
+					),
 				matches: (p) => p.statsTids.includes(statsTid),
 			};
 		}
@@ -192,12 +221,12 @@ class PlayersStore extends MergedStore<"players", PlayersSelector> {
 			const draftYear = selector.draftYear;
 			return {
 				fromDb: () =>
-					idb.league
-						.transaction("players")
-						.store.index("draft.year, retiredYear")
-						.iterate(
-							IDBKeyRange.bound([draftYear, -Infinity], [draftYear, Infinity]),
-						),
+					iterateBatched(
+						idb.league
+							.transaction("players")
+							.store.index("draft.year, retiredYear"),
+						IDBKeyRange.bound([draftYear, -Infinity], [draftYear, Infinity]),
+					),
 				matches: (p) => p.draft.year === draftYear,
 			};
 		}
@@ -205,7 +234,10 @@ class PlayersStore extends MergedStore<"players", PlayersSelector> {
 		if (selector.hof) {
 			return {
 				fromDb: () =>
-					idb.league.transaction("players").store.index("hof").iterate(1),
+					iterateBatched(
+						idb.league.transaction("players").store.index("hof"),
+						1,
+					),
 				matches: (p) => p.hof === 1,
 			};
 		}
@@ -214,7 +246,9 @@ class PlayersStore extends MergedStore<"players", PlayersSelector> {
 			return {
 				// undefined for key returns all of the players with noteBool, since the ones without noteBool are not included in this index
 				fromDb: () =>
-					idb.league.transaction("players").store.index("noteBool").iterate(),
+					iterateBatched(
+						idb.league.transaction("players").store.index("noteBool"),
+					),
 				matches: (p) => p.noteBool === 1,
 			};
 		}
@@ -223,7 +257,9 @@ class PlayersStore extends MergedStore<"players", PlayersSelector> {
 			return {
 				// undefined for key returns all of the players with watch, since the ones without watch are not included in this index
 				fromDb: () =>
-					idb.league.transaction("players").store.index("watch").iterate(),
+					iterateBatched(
+						idb.league.transaction("players").store.index("watch"),
+					),
 				matches: (p) => p.watch !== undefined,
 			};
 		}

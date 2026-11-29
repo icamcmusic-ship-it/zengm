@@ -42,6 +42,7 @@ import { idb } from "../db/index.ts";
 import { changeLog } from "../db/changeLog.ts";
 import { g, helpers, local, lock, logEvent } from "./index.ts";
 import { featureOn, featureOption } from "./nativeFeatures.ts";
+import { iterateBatched } from "../db/merged/engine.ts";
 
 const KEY = "recordsBook";
 
@@ -99,10 +100,10 @@ let retiredBase: Promise<RetiredBase> | undefined;
 
 const readRetired = async () => {
 	const out = new Map<number, RBPlayer>();
-	for await (const { value: p } of idb.league
-		.transaction("players")
-		.store.index("tid")
-		.iterate(PLAYER.RETIRED)) {
+	for await (const { value: p } of iterateBatched(
+		idb.league.transaction("players").store.index("tid"),
+		PLAYER.RETIRED,
+	)) {
 		if (p.stats.length > 0) {
 			out.set(p.pid, toRBPlayer(p));
 		}

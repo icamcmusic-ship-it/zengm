@@ -72,6 +72,12 @@ declare global {
 	var bbgm: any; // Just for debugging, in worker and UI
 	var stream0: unknown; // Only in worker, see where it is assigned
 	interface Window {
+		// Started by index.html, taken by ui/util/promiseWorker.ts
+		bbgmEarlyWorker?: {
+			worker: Worker | InstanceType<typeof globalThis.SharedWorker>;
+			messages?: unknown[];
+			listener?: (event: MessageEvent) => void;
+		};
 		bbgmVersion: string;
 		enableLogging: boolean;
 		freestar: any;

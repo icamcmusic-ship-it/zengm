@@ -748,14 +748,42 @@ export const getAiTraitValueFactor = (
 	);
 };
 
-// getAiTraitValueFactor with the per-player part remembered (per player object). Only for a short scope in which
-// nobody's ratings or traits change (one AI trade pass, one free agency pass, one view request): AI trades and free
-// agency value the same players many times over, for many teams.
+// getAiTraitValueFactor with the per-player part remembered (per player object). AI trades and free agency value the same
+// players many times over, for many teams. Within a pass (nobody's ratings or traits change: one AI trade pass, one free
+// agency day, one view request) it is used as it is. After newPass, each remembered part is checked once against what it was
+// computed from (his ratings row, trait seeds, stats rows, draft and birth year, the league's trait seeds), so the cache can
+// live longer than one pass, like free agency's from one day to the next (autoSign).
 export const makeAiTraitValueFactorCache = () => {
+	type Prepared = ReturnType<typeof prepareAiTraitValue>;
 	const cache = new WeakMap<
 		object,
-		Map<string, ReturnType<typeof prepareAiTraitValue>>
+		Map<string, { stamp: unknown[]; prepared: Prepared; pass: number }>
 	>();
+	// A pass is a scope in which no player changes (one AI trade search, one day of free agency): see newPass
+	let pass = 0;
+	// Results for one prepared player and one team context (both never change once made), by the other options
+	const results = new WeakMap<Prepared, WeakMap<object, Map<string, number>>>();
+	const preparedStamp = (p: TraitPlayer & { pid: number }): unknown[] => {
+		const row = last(p.ratings);
+		return [
+			row,
+			p.ratings.length,
+			(row as { ovr?: number }).ovr,
+			(row as { pot?: number }).pot,
+			p.traits,
+			p.pid,
+			p.born.year,
+			p.draft.year,
+			p.stats?.length,
+			p.stats?.at(-1),
+			p.stats?.at(-1)?.gp,
+			getPersonalityTraitSeed(),
+			getLeagueTraitSeed(),
+			g.get("startingSeason"),
+		];
+	};
+	const sameStamp = (a: unknown[], b: unknown[]) =>
+		a.length === b.length && a.every((x, i) => Object.is(x, b[i]));
 	const getPrepared = (p: TraitPlayer & { pid: number }, season: number) => {
 		const key = `${season}|${p.tid === PLAYER.UNDRAFTED ? 1 : 0}`;
 		let byKey = cache.get(p);
@@ -763,11 +791,18 @@ export const makeAiTraitValueFactorCache = () => {
 			byKey = new Map();
 			cache.set(p, byKey);
 		}
-		let prepared = byKey.get(key);
-		if (!prepared) {
-			prepared = prepareAiTraitValue(p, season);
-			byKey.set(key, prepared);
+		const entry = byKey.get(key);
+		// Within one pass nothing changes, so an entry checked in this pass is used as it is
+		if (entry && entry.pass === pass) {
+			return entry.prepared;
 		}
+		const stamp = preparedStamp(p);
+		if (entry && sameStamp(entry.stamp, stamp)) {
+			entry.pass = pass;
+			return entry.prepared;
+		}
+		const prepared = prepareAiTraitValue(p, season);
+		byKey.set(key, { stamp, prepared, pass });
 		return prepared;
 	};
 	const getFactor = (
@@ -777,21 +812,66 @@ export const makeAiTraitValueFactorCache = () => {
 		if (!traitsEnabled()) {
 			return 1;
 		}
-		return aiTraitValueFromPrepared(
-			getPrepared(p, options.season ?? g.get("season")),
-			options,
-		);
+		const prepared = getPrepared(p, options.season ?? g.get("season"));
+		if (!options.team) {
+			return aiTraitValueFromPrepared(prepared, options);
+		}
+		let byTeam = results.get(prepared);
+		if (!byTeam) {
+			byTeam = new WeakMap();
+			results.set(prepared, byTeam);
+		}
+		let byOptions = byTeam.get(options.team);
+		if (!byOptions) {
+			byOptions = new Map();
+			byTeam.set(options.team, byOptions);
+		}
+		const optionsKey = `${options.strategy}|${options.numYoung}|${options.contract}`;
+		let factor = byOptions.get(optionsKey);
+		if (factor === undefined) {
+			factor = aiTraitValueFromPrepared(prepared, options);
+			byOptions.set(optionsKey, factor);
+		}
+		return factor;
 	};
+	// The last context made for each roster (by its player objects), so an unchanged roster gets the same context object back
+	// (and its remembered results above)
+	const teamContexts = new Map<
+		string,
+		{
+			players: (TraitPlayer & { pid: number })[];
+			prepared: Prepared[];
+			context: AiTraitTeamContext;
+		}
+	>();
 	// getAiTraitTeamContext, sharing the per-player work
 	getFactor.teamContext = (
 		players: (TraitPlayer & { pid: number })[],
 		season: number = g.get("season"),
-	) =>
-		teamContextFromPrepared(
+	) => {
+		const prepared = players.map((p) => getPrepared(p, season));
+		const key = `${season}|${players.map((p) => p.pid).join(",")}`;
+		const cached = teamContexts.get(key);
+		if (
+			cached &&
+			cached.players.length === players.length &&
+			cached.players.every((p, i) => p === players[i]) &&
+			cached.prepared.every((x, i) => x === prepared[i])
+		) {
+			return cached.context;
+		}
+		const context = teamContextFromPrepared(
 			players,
 			season,
-			players.map((p) => getPrepared(p, season).scores),
+			prepared.map((x) => x.scores),
 		);
+		teamContexts.set(key, { players: [...players], prepared, context });
+		return context;
+	};
+	// Start a new pass: everything remembered is checked again (once) before it is used
+	getFactor.newPass = () => {
+		pass += 1;
+	};
 	return getFactor;
 };
 

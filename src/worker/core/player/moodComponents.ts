@@ -116,6 +116,20 @@ const getMinFractionDiff = async (pid: number, tid: number) => {
 	return p.diff;
 };
 
+let popRanksMemo: { key: string; ranks: number[] } | undefined;
+const getPopRanksCached = (
+	teams: { tid: number; pop?: number; disabled?: boolean }[],
+) => {
+	let key = "";
+	for (const t of teams) {
+		key += `${t.tid}:${t.pop}:${t.disabled ? 1 : 0},`;
+	}
+	if (popRanksMemo?.key !== key) {
+		popRanksMemo = { key, ranks: helpers.getPopRanks(teams) };
+	}
+	return popRanksMemo.ranks;
+};
+
 // Make components -2 to 2, then scale with traits to -5 to 5
 const moodComponents = async (
 	p: Player,
@@ -133,11 +147,14 @@ const moodComponents = async (
 	);
 	const currentTeamSeason = teamSeasons.findLast((ts) => ts.season === season);
 
-	const teams = helpers.addPopRank(await idb.cache.teams.getAll());
-	const t = teams.find((t) => t.tid === tid);
-	if (!t) {
+	// perf: the same as helpers.addPopRank(teams).find(...), but the ranks (sorting every team) are only worked out again when
+	// a team's population changes, since mood is computed for many players in a row
+	const teams = await idb.cache.teams.getAll();
+	const tIndex = teams.findIndex((t) => t.tid === tid);
+	if (tIndex < 0) {
 		throw new Error(`tid ${tid} not found`);
 	}
+	const t = { ...teams[tIndex]!, popRank: getPopRanksCached(teams)[tIndex]! };
 
 	const components: MoodComponents = {
 		marketSize: 0,

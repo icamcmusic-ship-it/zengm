@@ -101,6 +101,7 @@ import {
 import { pickKey } from "../../../common/archetypes/v2/picks.ts";
 import { ratingQuantiles } from "../../../common/archetypes/v2/gateScale.ts";
 import { nounGroupQuantiles } from "../../../common/archetypes/v2/nouns.ts";
+import { yieldToForeground } from "../../util/foreground.ts";
 
 // archfb: the shipped model with the user's tuning on top, or undefined (the shipped model) with no tuning
 export const tunedModelFor = (
@@ -553,16 +554,26 @@ export const warmProspectArchetypes = () => {
 	}
 	const token = ++warmToken;
 	const lid = g.get("lid");
-	// (archv3: the neighbours' index and the names table are built once, here rather than on the first reading)
-	warmArchetypeEngine();
 	const busy = () =>
 		token !== warmToken ||
 		g.get("lid") !== lid ||
 		local.autoPlayUntil !== undefined ||
 		lock.get("newPhase") ||
 		lock.get("gameSim");
+	// Not right away: this is called while a league is opening, and the first page shouldn't wait for it
 	setTimeout(async () => {
 		try {
+			if (busy()) {
+				return;
+			}
+			// (archv3: the neighbours' index and the names table are built once, here rather than on the first reading.
+			// Several hundred ms, so it waits until the first page is shown, and any reading that comes first builds them itself)
+			await yieldToForeground();
+			if (busy()) {
+				return;
+			}
+			warmArchetypeEngine();
+			await yieldToForeground();
 			if (busy()) {
 				return;
 			}
@@ -571,20 +582,20 @@ export const warmProspectArchetypes = () => {
 				"playersByTid",
 				PLAYER.UNDRAFTED,
 			);
-			for (let i = 0; i < prospects.length; i += 8) {
+			for (let i = 0; i < prospects.length; i += 4) {
 				if (busy()) {
 					return;
 				}
-				for (const p of prospects.slice(i, i + 8)) {
+				for (const p of prospects.slice(i, i + 4)) {
 					archetypeFor(p, norms);
 				}
-				await new Promise((resolve) => setTimeout(resolve, 0));
+				await yieldToForeground();
 			}
 		} catch (error) {
 			// Only a warm-up: the page reads them itself if this fails
 			console.error(error);
 		}
-	}, 300);
+	}, 1000);
 };
 const classifyMemo = new WeakMap<
 	Norms,
@@ -695,7 +706,7 @@ export const restoreStaleArchetypes = () => {
 				const e = currentEntry(p.archetypes);
 				return !e || isStale(e);
 			});
-			await restoreChunks(players, norms, busy);
+			await restoreChunks(players, norms, busy, yieldToForeground);
 		} catch (error) {
 			console.error(error);
 		}
@@ -705,6 +716,7 @@ export const restoreChunks = async (
 	players: Player[],
 	norms: Norms,
 	busy: () => boolean = () => false,
+	pause: () => Promise<unknown> = yieldToEventLoop,
 ) => {
 	for (let i = 0; i < players.length; i += 8) {
 		if (busy()) {
@@ -723,7 +735,7 @@ export const restoreChunks = async (
 			storeArchetype(cur, norms);
 			await idb.cache.players.put(cur);
 		}
-		await yieldToEventLoop();
+		await pause();
 	}
 };
 

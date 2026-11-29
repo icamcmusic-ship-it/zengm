@@ -46,6 +46,46 @@ export type Query<MyRow> =
 			matches?: (row: MyRow) => boolean;
 	  };
 
+// The same rows as source.iterate(query), in the same order, but read without a cursor. A cursor waits for a round trip to the database
+// for every row, and the worker can run other work between two of them, so reading a few thousand rows took seconds (much more when
+// something else was running). This reads the primary keys first (small), then the rows in batches of requests sent together. Only a
+// batch is held in memory at a time, like a cursor. Like with a cursor, the caller must not wait for anything but this between rows,
+// or the transaction ends.
+const BATCH_SIZE = 100;
+export async function* iterateBatched<
+	Source extends {
+		getAllKeys(query?: any): Promise<any[]>;
+	},
+>(
+	source: Source,
+	query?: IDBKeyRange | IDBValidKey,
+): AsyncGenerator<{ value: any }> {
+	const keys = await source.getAllKeys(query);
+
+	// An index has its object store, an object store is one
+	const store: { get(key: any): Promise<any> } =
+		"objectStore" in source ? (source.objectStore as any) : source;
+
+	yield* iterateBatchedKeys(store, keys);
+}
+
+// The rows with these primary keys (skipping any not in the database), in this order, in batches of requests sent together
+export async function* iterateBatchedKeys(
+	store: { get(key: any): Promise<any> },
+	keys: readonly unknown[],
+): AsyncGenerator<{ value: any }> {
+	for (let i = 0; i < keys.length; i += BATCH_SIZE) {
+		const values = await Promise.all(
+			keys.slice(i, i + BATCH_SIZE).map((key) => store.get(key)),
+		);
+		for (const value of values) {
+			if (value !== undefined) {
+				yield { value };
+			}
+		}
+	}
+}
+
 type AllKeys<T> = T extends unknown ? keyof T : never;
 
 // For a union of selector objects, don't allow properties from different members of the union to be used together
@@ -64,44 +104,20 @@ const makeToOutput = <MyRow, Output>({ map }: GetAllOptions<MyRow, Output>) => {
 	};
 };
 
-// Rows with these primary keys, skipping over the rows in between them - https://gist.github.com/inexorabletash/704e9688f99ac12dd336
+// Rows with these primary keys (the ones in the database), in batches of requests sent together rather than with a cursor (see
+// iterateBatched)
 async function* rowsByKeysFromDb<MyStore extends Store>(
 	storeName: MyStore,
 	keys: number[],
 ) {
-	const sortedKeys = keys.toSorted((a, b) => a - b);
-	const min = sortedKeys[0];
-	const max = sortedKeys.at(-1);
-	if (min === undefined || max === undefined) {
+	if (keys.length === 0) {
 		return;
 	}
 
-	const store = idb.league.transaction(storeName).store;
-
-	let i = 0;
-	for await (const cursor of store.iterate(IDBKeyRange.bound(min, max))) {
-		const currentKey = cursor.key as number;
-
-		// Keys before the cursor are not in the database
-		let nextKey = sortedKeys[i];
-		while (nextKey !== undefined && nextKey < currentKey) {
-			i += 1;
-			nextKey = sortedKeys[i];
-		}
-
-		if (nextKey === currentKey) {
-			yield cursor;
-			i += 1;
-			nextKey = sortedKeys[i];
-		}
-
-		if (nextKey === undefined) {
-			break;
-		}
-
-		// nextKey is always greater than currentKey, which is required by cursor.continue
-		cursor.continue(nextKey as any);
-	}
+	yield* iterateBatchedKeys(
+		idb.league.transaction(storeName).store,
+		keys.toSorted((a, b) => a - b),
+	);
 }
 
 // Rows with these primary keys, in this order
@@ -162,7 +178,7 @@ const get = async <MyStore extends Store>(
 const forEach = async <MyStore extends Store>(
 	storeName: MyStore,
 	query: Query<Row<MyStore>> = {
-		fromDb: () => idb.league.transaction(storeName).store.iterate(),
+		fromDb: () => iterateBatched(idb.league.transaction(storeName).store),
 	},
 	callback: (row: Row<MyStore>) => void,
 ) => {
