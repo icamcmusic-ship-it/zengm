@@ -15,7 +15,8 @@ import { openDB, type IDBPDatabase } from "@dumbmatter/idb";
 const DB_NAME = "page-cache";
 const STORE = "seasons";
 
-export type PageKind = "sums" | "best";
+// cvrate: Contract value's league rate of a completed season (win shares per $M, valueData.ts)
+export type PageKind = "sums" | "best" | "cvrate";
 
 type Entry = { v: number; count: number; sig: string; json: string };
 
@@ -124,7 +125,7 @@ export const hasPage = (lid: number, kind: PageKind, season: number) =>
 		return (await db.getKey(STORE, [lid, kind, season])) !== undefined;
 	});
 
-const KINDS: PageKind[] = ["sums", "best"];
+const KINDS: PageKind[] = ["sums", "best", "cvrate"];
 
 export const forgetSeason = (lid: number, season: number) =>
 	run(undefined, async (db) => {

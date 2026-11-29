@@ -26,6 +26,7 @@ import { idb } from "../db/index.ts";
 import { getMaxPlayoffSeed } from "../views/standings.ts";
 import { g, helpers } from "./index.ts";
 import { featureOn } from "./nativeFeatures.ts";
+import { yieldToForeground } from "./foreground.ts";
 
 const finite = (x: unknown): number | undefined =>
 	typeof x === "number" && Number.isFinite(x) ? x : undefined;
@@ -447,7 +448,10 @@ export const hypeForGids = async (
 	gids: number[],
 	// The finished games among gids when the caller has read them already (else they're read here)
 	storedGames?: Game[],
+	// In the background (a warm-up): give way to the UI every this many ms (foreground.ts)
+	yieldEvery?: number,
 ): Promise<Record<number, HypeLite>> => {
+	let last = performance.now();
 	const out: Record<number, HypeLite> = {};
 	const { days } = await upcomingTargets(Number.MAX_SAFE_INTEGER);
 	const upcoming = new Map(days.flatMap((d) => d.games).map((x) => [x.gid, x]));
@@ -468,7 +472,14 @@ export const hypeForGids = async (
 		const pids = list.flatMap((gm) =>
 			gm.teams.flatMap((t) => t.players.map((p: any) => p.pid as number)),
 		);
+		if (yieldEvery !== undefined) {
+			await yieldToForeground();
+		}
 		const raw = await getHypeRaw(season, { pids });
+		if (yieldEvery !== undefined) {
+			await yieldToForeground();
+			last = performance.now();
+		}
 		for (const gm of list) {
 			const hg = storedGame(raw, gm.gid);
 			if (!hg) {
@@ -477,6 +488,10 @@ export const hypeForGids = async (
 			const h = hypeForGame(raw, targetOfGame(hg));
 			if (h) {
 				out[gm.gid] = toLite(h);
+			}
+			if (yieldEvery !== undefined && performance.now() - last > yieldEvery) {
+				await yieldToForeground();
+				last = performance.now();
 			}
 		}
 	}

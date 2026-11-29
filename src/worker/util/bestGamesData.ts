@@ -139,6 +139,7 @@ const computeSeasonBest = async (
 	const hype = await hypeForGids(
 		all.map((gm) => gm.gid),
 		all,
+		yieldEvery,
 	);
 	const rated = Object.values(hype)
 		.filter((h) => h.post)
