@@ -23,12 +23,14 @@ import { featureOn, featureOption } from "../../util/nativeFeatures.ts";
 import { league, team } from "../index.ts";
 import * as college from "../college/index.ts";
 
-// Per key: mean reversion per season, step size and the farthest the style can get from the baseline (all on a log scale)
+// Per key: mean reversion per season, step size and the farthest the style can get from the baseline (all on a log scale). Sim audit
+// rec 8: pace ±5% (was ±8%) and offensive rebounding ±10% (was ±20%), so a league stays in the range of modern NBA seasons (a 95 pace
+// or 7 offensive rebounds a game were outside any season since 2015)
 const WALK: Record<EraKey, { revert: number; step: number; bound: number }> = {
 	threePointTendencyFactor: { revert: 0.12, step: 0.035, bound: 0.4 },
-	pace: { revert: 0.15, step: 0.012, bound: 0.08 },
+	pace: { revert: 0.15, step: 0.012, bound: 0.05 },
 	foulRateFactor: { revert: 0.2, step: 0.03, bound: 0.2 },
-	orbFactor: { revert: 0.2, step: 0.03, bound: 0.2 },
+	orbFactor: { revert: 0.2, step: 0.03, bound: 0.1 },
 };
 
 // What won: how much the best teams' style pulls the league (log step per unit of relative difference, and its cap)

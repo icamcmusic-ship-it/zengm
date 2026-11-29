@@ -14,6 +14,7 @@ import { test } from "vitest";
 import { LEAGUE_DATABASE_VERSION, PHASE } from "../../../common/constants.ts";
 import { defaultGameAttributes } from "../../../common/defaultGameAttributes.ts";
 import { makeSeededRandom } from "../../../common/random.ts";
+import { setNewLeagueSaltOverride } from "../../../common/leagueSalt.ts";
 import { last } from "../../../common/utils.ts";
 import { draft, freeAgents, game, league, phase, season } from "../index.ts";
 import { idb } from "../../db/index.ts";
@@ -78,6 +79,9 @@ test.skipIf(!env.THREE_GRAD)(
 		const extra = JSON.parse(env.THREE_GRAD_SETTINGS ?? "{}");
 		const out = env.THREE_GRAD_OUT;
 		Math.random = makeSeededRandom(seed);
+		// (sim audit rec 8: each seed its own league salt, so League Eras walks its own path in each league; salt 0 gave every test league
+		// the same era path)
+		setNewLeagueSaltOverride(() => 1000 + seed);
 		FLOW_DIAG.on = true;
 		// 2K Badges: the raw badge effects, for their calibration (tieredBadgesSim.ts BADGE_CAL)
 		BADGE_DIAG.on = true;

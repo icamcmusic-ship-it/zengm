@@ -14,6 +14,7 @@ import { LEAGUE_DATABASE_VERSION, PHASE } from "../../../common/constants.ts";
 import { ADV, TEAM_ADV } from "../../../common/advStats.ts";
 import { defaultGameAttributes } from "../../../common/defaultGameAttributes.ts";
 import { makeSeededRandom } from "../../../common/random.ts";
+import { setNewLeagueSaltOverride } from "../../../common/leagueSalt.ts";
 import { last } from "../../../common/utils.ts";
 import { draft, freeAgents, game, league, phase, season } from "../index.ts";
 import { idb } from "../../db/index.ts";
@@ -65,6 +66,9 @@ test.skipIf(!env.SCAL)(
 		let lid = 0;
 		for (const seed of seeds) {
 			Math.random = makeSeededRandom(seed);
+			// (sim audit rec 8: each seed its own league salt, so League Eras walks its own path in each league; salt 0 gave every test league
+			// the same era path)
+			setNewLeagueSaltOverride(() => 1000 + seed);
 			const settings: any = {
 				...getDefaultSettings(),
 				spectator: true,

@@ -11,6 +11,7 @@ import { test } from "vitest";
 import { LEAGUE_DATABASE_VERSION, PHASE } from "../../../common/constants.ts";
 import { defaultGameAttributes } from "../../../common/defaultGameAttributes.ts";
 import { makeSeededRandom } from "../../../common/random.ts";
+import { setNewLeagueSaltOverride } from "../../../common/leagueSalt.ts";
 import { last } from "../../../common/utils.ts";
 import { game, league, phase, player, season } from "../index.ts";
 import { idb } from "../../db/index.ts";
@@ -100,6 +101,9 @@ test.skipIf(!process.env.SC_CAL)(
 			const leaders = [];
 			for (let seed = seed0; seed < seed0 + seeds; seed++) {
 				Math.random = makeSeededRandom(seed);
+				// (sim audit rec 8: each seed its own league salt, so League Eras walks its own path in each league; salt 0 gave every test league
+				// the same era path)
+				setNewLeagueSaltOverride(() => 1000 + seed);
 				const settings: any = { ...getDefaultSettings(), ...config };
 				await league.createStream(
 					{},

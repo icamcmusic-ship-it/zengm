@@ -20,6 +20,7 @@ import {
 import { NATIVE_FEATURES } from "../../../common/nativeFeatures.ts";
 import { defaultGameAttributes } from "../../../common/defaultGameAttributes.ts";
 import { makeSeededRandom } from "../../../common/random.ts";
+import { setNewLeagueSaltOverride } from "../../../common/leagueSalt.ts";
 import { last } from "../../../common/utils.ts";
 import {
 	getCurrentContract,
@@ -1355,6 +1356,11 @@ describe.skipIf(!ENABLED)("long run", () => {
 
 	test("seasons", { timeout: 24 * 60 * 60 * 1000 }, async () => {
 		Math.random = makeSeededRandom(SEED);
+		// (sim audit rec 8: the league salt follows the seed, so League Eras walks its own path in each seeded league as in a real league;
+		// the test setup gives every test league salt 0, and so one and the same era path. LONG_RUN_SALT0=1 keeps salt 0)
+		if (!env.LONG_RUN_SALT0) {
+			setNewLeagueSaltOverride(() => 1000 + SEED);
+		}
 		const { settings, enabledKeys } = settingsFor(CONFIG);
 		out(`CONFIG ${CONFIG} seed ${SEED} on: ${enabledKeys.join(",")}`);
 		await league.createStream(

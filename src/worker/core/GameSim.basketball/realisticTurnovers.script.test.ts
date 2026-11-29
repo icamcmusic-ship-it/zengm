@@ -13,6 +13,7 @@ import { TURNOVERS } from "./realisticTurnovers.ts";
 import { LEAGUE_DATABASE_VERSION, PHASE } from "../../../common/constants.ts";
 import { defaultGameAttributes } from "../../../common/defaultGameAttributes.ts";
 import { makeSeededRandom } from "../../../common/random.ts";
+import { setNewLeagueSaltOverride } from "../../../common/leagueSalt.ts";
 import { last } from "../../../common/utils.ts";
 import { game, league, phase, season } from "../index.ts";
 import { getDefaultSettings } from "../../views/newLeague.ts";
@@ -81,6 +82,9 @@ test.skipIf(!process.env.RT_CAL)(
 			reset();
 			for (let seed = seed0; seed < seed0 + seeds; seed++) {
 				Math.random = makeSeededRandom(seed);
+				// (sim audit rec 8: each seed its own league salt, so League Eras walks its own path in each league; salt 0 gave every test league
+				// the same era path)
+				setNewLeagueSaltOverride(() => 1000 + seed);
 				const settings: any = { ...getDefaultSettings(), ...config };
 				await league.createStream(
 					{},

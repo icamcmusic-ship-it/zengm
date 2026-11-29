@@ -30,9 +30,43 @@ import { getDefaultSettings } from "../../views/newLeague.ts";
 import { g, helpers, lock } from "../../util/index.ts";
 import GameSim from "./index.ts";
 import PlayByPlayLogger from "./PlayByPlayLogger.ts";
+import { setNewLeagueSaltOverride } from "../../../common/leagueSalt.ts";
+import * as simSettings from "./simSettings.ts";
+import * as rpt from "./realisticPlayTypes.ts";
+import * as rto from "./realisticTurnovers.ts";
+import * as sz from "./shotZones.ts";
+import * as sc from "./starClutch.ts";
+import * as md from "./matchupDefense.ts";
+import * as eg from "./endgame.ts";
+import * as gf from "./gameFlow.ts";
+import * as ssh from "./shotShare.ts";
+import * as spc from "./spacingCreation.ts";
+import * as sl from "./scheduleLoad.ts";
 
 const env = (globalThis as any).process.env;
 const ENABLED = !!env.SIM_AUDIT;
+
+// SIM_AUDIT_CONST='{"SIM_FIX_THREE":{"intercept":0.36}}' changes the sim's constant objects in-process (for tuning): simSettings.ts and
+// the PLAY_TYPES, TURNOVERS, SZ, STAR, CLUTCH, MATCHUP, ATTENTION, ENDGAME, SHOT_SHARE, SPACING, CREATION, LOAD objects and gameFlow's
+if (env.SIM_AUDIT_CONST) {
+	const mods = {
+		...gf,
+		...simSettings,
+		...rpt,
+		...rto,
+		...sz,
+		...sc,
+		...md,
+		...eg,
+		...ssh,
+		...spc,
+		...sl,
+	};
+	for (const [k, v] of Object.entries(JSON.parse(env.SIM_AUDIT_CONST))) {
+		if (!mods[k]) throw new Error(`No constant object ${k}`);
+		Object.assign(mods[k], v);
+	}
+}
 
 // ---- per-game capture ----
 let cur: any;
@@ -430,6 +464,11 @@ test.skipIf(!ENABLED)(
 		let lid = 0;
 		for (const seed of seeds) {
 			Math.random = makeSeededRandom(seed);
+			// (sim audit rec 8: each seed its own league salt, so League Eras walks a different path in each league, as in real leagues;
+			// the test setup's salt 0 gave every test league the same era path. SIM_AUDIT_SALT0=1 keeps salt 0)
+			if (!env.SIM_AUDIT_SALT0) {
+				setNewLeagueSaltOverride(() => 1000 + seed);
+			}
 			const settings: any = {
 				...getDefaultSettings(),
 				spectator: true,
