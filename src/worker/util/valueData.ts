@@ -24,6 +24,7 @@ import type {
 	VTrade,
 } from "../../common/valueGrades/types.ts";
 import { getPlayerFromPick } from "./formatEventText.ts";
+import { iterateBatched } from "../db/merged/engine.ts";
 
 // The league snapshot behind the Trade grader and Contract value pages (basketball only). Reading every player is slow in a big league, so converted players are kept between page loads and only players written to since (found through the change log, see db/changeLog.ts) are converted again. Retired players are read from IndexedDB once. Trade events of seasons that are no longer in the cache are read once too.
 
@@ -209,10 +210,10 @@ const loadPlayers = async (s: State) => {
 		if (toRead.length > dbRetired.length * 0.2) {
 			// Most of them: one pass over the retired players
 			const needed = new Set(toRead);
-			for await (const { value } of idb.league
-				.transaction("players")
-				.store.index("tid")
-				.iterate(PLAYER.RETIRED)) {
+			for await (const { value } of iterateBatched(
+				idb.league.transaction("players").store.index("tid"),
+				PLAYER.RETIRED,
+			)) {
 				if (needed.has(value.pid)) {
 					current.set(value.pid, { seq: seq0, vp: toVPlayer(value) });
 				}

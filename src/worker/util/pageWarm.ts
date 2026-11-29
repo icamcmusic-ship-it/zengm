@@ -5,6 +5,7 @@ import { storedGameSeasons, warmGameSums } from "./gameSummaries.ts";
 import { warmSeasonBest } from "./bestGamesData.ts";
 import { getLeagueAchievements } from "./leagueAchievements.ts";
 import { getWrappedStatus } from "./wrappedData.ts";
+import { yieldToForeground } from "./foreground.ts";
 
 // Background warm-up of the pages that read whole seasons of box scores (Best Games, Home Court, Rivalries, Team
 // History's rivals card) and of League Achievements, so that opening them doesn't wait for that. A past season's box
@@ -23,11 +24,16 @@ const busy = () =>
 	lock.get("newPhase") ||
 	local.autoPlayUntil !== undefined;
 
-const pause = () => new Promise((resolve) => setTimeout(resolve, 50));
+// Between steps: a moment for other messages, and nothing while the UI is waiting for something (foreground.ts)
+const pause = async () => {
+	await new Promise((resolve) => setTimeout(resolve, 50));
+	await yieldToForeground();
+};
 
 const warm = async (myToken: number) => {
 	const lid = g.get("lid");
 	const stale = () => myToken !== token || g.get("lid") !== lid || busy();
+	await yieldToForeground();
 	const current = g.get("season");
 	const seasons = (await storedGameSeasons())
 		.filter((s) => s < current)
@@ -57,8 +63,8 @@ const warm = async (myToken: number) => {
 	}
 	if (__SPORT === "basketball" && featureOn("leagueAchievements") && !stale()) {
 		// Starts the snapshot (persisted, see wrappedData.ts) if it isn't ready, then the engine (memoized)
-		if (getWrappedStatus(false).status !== "error") {
-			await getLeagueAchievements();
+		if (getWrappedStatus(false, true).status !== "error") {
+			await getLeagueAchievements(true);
 		}
 	}
 	return true;

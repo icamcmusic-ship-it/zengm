@@ -1,3 +1,17 @@
+// (Intl.NumberFormat is slow to create, and this is in every row of some tables)
+const numberFormats = new Map<number, Intl.NumberFormat>();
+const format = (value: number, decimalPlaces: number) => {
+	let numberFormat = numberFormats.get(decimalPlaces);
+	if (!numberFormat) {
+		numberFormat = new Intl.NumberFormat("en-US", {
+			maximumFractionDigits: decimalPlaces,
+			minimumFractionDigits: decimalPlaces,
+		});
+		numberFormats.set(decimalPlaces, numberFormat);
+	}
+	return numberFormat.format(value);
+};
+
 export const PlusMinus = ({
 	children,
 	decimalPlaces = 1,
@@ -9,10 +23,7 @@ export const PlusMinus = ({
 		return null;
 	}
 
-	const formattedNumber = children.toLocaleString("en-US", {
-		maximumFractionDigits: decimalPlaces,
-		minimumFractionDigits: decimalPlaces,
-	});
+	const formattedNumber = format(children, decimalPlaces);
 
 	return (
 		<>

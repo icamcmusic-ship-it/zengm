@@ -49,6 +49,8 @@ import {
 	getProStats,
 } from "../../common/preDraft.ts";
 import { NUM_PRIOR_SEASONS_EVENTS } from "../db/Cache.ts";
+import { iterateBatched } from "../db/merged/engine.ts";
+import { isForegroundBusy } from "./foreground.ts";
 
 // Where the Wrapped and Storylines snapshot comes from. Reading and converting a whole league is slow, so the converted pieces are kept between page loads and only what changed (found through the change log, see db/changeLog.ts) is read again:
 // - players: one converted player per pid; retired players are never read again unless they are written to
@@ -405,6 +407,17 @@ export const yieldToWorker = (): Promise<void> =>
 		setTimeout(resolve, 0);
 	});
 
+// Pages waiting for the snapshot (getWrapped and getWrappedStatus, unless called by a background warm-up). While there are none,
+// building it is background work, which waits while the UI is waiting for something else (foreground.ts), like a page that has
+// nothing to do with the snapshot
+let foregroundWaiters = 0;
+const yieldInBuild = async () => {
+	await yieldToWorker();
+	while (foregroundWaiters === 0 && isForegroundBusy()) {
+		await new Promise((resolve) => setTimeout(resolve, 50));
+	}
+};
+
 const CHUNK = 400;
 
 // What a page shows while the snapshot is being built. The page is told so it can update the text, not more than a few times a second.
@@ -624,7 +637,7 @@ const loadPlayers = async (c: LeagueCache, seq0: number) => {
 			sinceYield += 1;
 			if (sinceYield >= CHUNK) {
 				sinceYield = 0;
-				await yieldToWorker();
+				await yieldInBuild();
 			}
 		} else {
 			toRead.push(pid);
@@ -636,10 +649,10 @@ const loadPlayers = async (c: LeagueCache, seq0: number) => {
 			// Most of them: one pass over the retired players is much faster than looking each one up. Only what a player is converted to is kept, since each comes with all of his ratings and stats.
 			const needed = new Set(toRead);
 			let done = 0;
-			for await (const { value } of idb.league
-				.transaction("players")
-				.store.index("tid")
-				.iterate(PLAYER.RETIRED)) {
+			for await (const { value } of iterateBatched(
+				idb.league.transaction("players").store.index("tid"),
+				PLAYER.RETIRED,
+			)) {
 				if (
 					needed.has(value.pid) &&
 					!idb.cache.players.hasPendingDelete(value.pid)
@@ -669,7 +682,7 @@ const loadPlayers = async (c: LeagueCache, seq0: number) => {
 					c,
 					`Reading players: ${i + wps.length} of ${toRead.length}`,
 				);
-				await yieldToWorker();
+				await yieldInBuild();
 			}
 		}
 	}
@@ -849,7 +862,7 @@ const loadGames = async (
 				{ filter: (gm) => gm.teams.length === 2, map: toWGame },
 			);
 			c.games.set(season, { seq: seq0, count, list });
-			await yieldToWorker();
+			await yieldInBuild();
 		}
 		for (const gm of list) {
 			out.push(gm);
@@ -955,7 +968,7 @@ const persistSoon = (c: LeagueCache) => {
 				for (const [, e] of chunk) {
 					e.persisted = true;
 				}
-				await yieldToWorker();
+				await yieldInBuild();
 			}
 			for (const [season, e] of c.teams) {
 				if (
@@ -977,7 +990,7 @@ const persistSoon = (c: LeagueCache) => {
 				) {
 					await saveGames(c.lid, season, e.count, e.list);
 					e.persisted = true;
-					await yieldToWorker();
+					await yieldInBuild();
 				}
 			}
 		} finally {
@@ -1097,7 +1110,20 @@ export const loadWrappedLeague = async (): Promise<WLeague> => {
 };
 
 // The snapshot and its index. Rebuilt only if something it reads changed since the last call, and then only the changed parts are read again.
-export const getWrapped = (): Promise<Built> => {
+// background: called by a warm-up rather than for a page (see yieldInBuild)
+export const getWrapped = (background = false): Promise<Built> => {
+	const built = getWrappedInner();
+	if (!background) {
+		foregroundWaiters += 1;
+		const done = () => {
+			foregroundWaiters -= 1;
+		};
+		built.then(done, done);
+	}
+	return built;
+};
+
+const getWrappedInner = (): Promise<Built> => {
 	touch();
 	const lid = g.get("lid");
 	if (!state || state.lid !== lid || state.epoch !== changeLog.epoch) {
@@ -1144,7 +1170,10 @@ export type WrappedStatus =
 	| { status: "error"; message: string };
 
 // Like getWrapped, but never waits: if the snapshot isn't ready it starts building it and says so, and the page asking is sent an update when it is ready (a "wrappedReady" event). Pages use it to show a placeholder at once instead of nothing.
-export const getWrappedStatus = (retry: boolean): WrappedStatus => {
+export const getWrappedStatus = (
+	retry: boolean,
+	background = false,
+): WrappedStatus => {
 	touch();
 	const lid = g.get("lid");
 	if (!state || state.lid !== lid || state.epoch !== changeLog.epoch) {
@@ -1165,7 +1194,7 @@ export const getWrappedStatus = (retry: boolean): WrappedStatus => {
 		c.progress = "Starting";
 	}
 	// Tell the page once when what it is waiting for is done, however the build was started
-	const built = getWrapped();
+	const built = getWrapped(background);
 	if (c.notified !== built) {
 		c.notified = built;
 		const notify = () => {

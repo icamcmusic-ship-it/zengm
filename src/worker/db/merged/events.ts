@@ -2,7 +2,12 @@ import type { EventBBGM } from "../../../common/types.ts";
 import { g } from "../../util/index.ts";
 import { NUM_PRIOR_SEASONS_EVENTS } from "../Cache.ts";
 import { idb } from "../index.ts";
-import { MergedStore, type Exclusive, type Query } from "./engine.ts";
+import {
+	iterateBatched,
+	MergedStore,
+	type Exclusive,
+	type Query,
+} from "./engine.ts";
 
 export type EventsSelector = Exclusive<
 	{ season: number } | { pid: number } | { dpid: number }
@@ -40,7 +45,10 @@ class EventsStore extends MergedStore<"events", EventsSelector> {
 			const pid = selector.pid;
 			return {
 				fromDb: () =>
-					idb.league.transaction("events").store.index("pids").iterate(pid),
+					iterateBatched(
+						idb.league.transaction("events").store.index("pids"),
+						pid,
+					),
 				matches: (event) =>
 					event.pids !== undefined && event.pids.includes(pid),
 			};
@@ -50,7 +58,10 @@ class EventsStore extends MergedStore<"events", EventsSelector> {
 			const dpid = selector.dpid;
 			return {
 				fromDb: () =>
-					idb.league.transaction("events").store.index("dpids").iterate(dpid),
+					iterateBatched(
+						idb.league.transaction("events").store.index("dpids"),
+						dpid,
+					),
 				matches: (event) =>
 					event.dpids !== undefined && event.dpids.includes(dpid),
 			};

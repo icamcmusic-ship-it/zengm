@@ -1,7 +1,12 @@
 import type { Game } from "../../../common/types.ts";
 import { g } from "../../util/index.ts";
 import { idb } from "../index.ts";
-import { MergedStore, type Exclusive, type Query } from "./engine.ts";
+import {
+	iterateBatched,
+	MergedStore,
+	type Exclusive,
+	type Query,
+} from "./engine.ts";
 
 export type GamesSelector = Exclusive<
 	{ gids: readonly number[] } | { season: number } | { note: true }
@@ -29,10 +34,10 @@ class GamesStore extends MergedStore<"games", GamesSelector> {
 					season === g.get("season")
 						? undefined
 						: () =>
-								idb.league
-									.transaction("games")
-									.store.index("season")
-									.iterate(season),
+								iterateBatched(
+									idb.league.transaction("games").store.index("season"),
+									season,
+								),
 				matches: (game) => game.season === season,
 			};
 		}
@@ -41,7 +46,9 @@ class GamesStore extends MergedStore<"games", GamesSelector> {
 			return {
 				// undefined for key returns all of the games with noteBool, since the ones without noteBool are not included in this index
 				fromDb: () =>
-					idb.league.transaction("games").store.index("noteBool").iterate(),
+					iterateBatched(
+						idb.league.transaction("games").store.index("noteBool"),
+					),
 				matches: (game) => game.noteBool === 1,
 			};
 		}

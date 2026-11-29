@@ -36,6 +36,7 @@ export const FaceHistory = ({
 									face={row.face}
 									colors={row.colors}
 									jersey={row.jersey}
+									lazy
 								/>
 							</div>
 							<figcaption className="small">

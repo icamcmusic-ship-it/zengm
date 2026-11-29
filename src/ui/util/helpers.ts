@@ -450,12 +450,28 @@ const roundOverrides = bySport<Record<string, RoundType>>({
 	},
 });
 
+// Creating an Intl.NumberFormat is slow (that's what toLocaleString does every time), and stat tables format thousands of numbers,
+// so the few that are used are kept. Same output as value.toLocaleString("en-US", options).
+const numberFormats = new Map<string, Intl.NumberFormat>();
+const formatEnUS = (value: number, options: Intl.NumberFormatOptions) => {
+	const key = `${options.minimumFractionDigits}|${options.maximumFractionDigits}`;
+	let numberFormat = numberFormats.get(key);
+	if (!numberFormat) {
+		numberFormat = new Intl.NumberFormat("en-US", options);
+		numberFormats.set(key, numberFormat);
+	}
+	return numberFormat.format(value);
+};
+
 const toLocaleStringWithoutNegativeZero = (
 	value: number,
-	locales: Intl.LocalesArgument,
-	options?: Intl.NumberFormatOptions,
+	locales: "en-US",
+	options: Pick<
+		Intl.NumberFormatOptions,
+		"minimumFractionDigits" | "maximumFractionDigits"
+	>,
 ) => {
-	const output = value.toLocaleString(locales, options);
+	const output = formatEnUS(value, options);
 	if (output === "-0") {
 		return "0";
 	}
