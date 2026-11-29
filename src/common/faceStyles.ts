@@ -6,7 +6,11 @@
 // randomness. Style frequency doesn't depend on the league's season. User choices are never touched: this runs only when a
 // face is generated.
 import type { FaceConfig } from "facesjs";
-import { seededRandom, type FaceWithExtra } from "./faceAging.ts";
+import {
+	seededRandom,
+	type FaceWithExtra,
+	type ForkFaceExtra,
+} from "./faceAging.ts";
 import { addRandomForkParts, type FacePart } from "./faceParts.ts";
 import { greyHair } from "./faceParts.suits.ts";
 
@@ -22,6 +26,93 @@ type HairStyle = {
 	age?: AgeFit;
 	// Drawn behind the head with it (long locs, braids, long hair)
 	hairBg?: string;
+};
+
+// Era curves (docs/face-ideas.md "Era appropriateness"): seasons a style peaked in. Within one it is twice as likely, and
+// it fades to 0.4x over 25 seasons away from it, so every style stays possible in every era. A style not listed has no era.
+export const HAIR_ERAS: Record<string, readonly (readonly [number, number])[]> =
+	{
+		afro: [[1966, 1980]],
+		afro2: [[1966, 1980]],
+		"fork-afro-pick": [[1968, 1979]],
+		"fork-shag": [[1970, 1982]],
+		"fork-shag-back": [[1970, 1982]],
+		"fork-jheri-curl": [[1980, 1990]],
+		high: [[1984, 1995]],
+		"fork-high-top-slanted": [[1985, 1995]],
+		"fork-flat-top": [[1984, 1995]],
+		"fork-caesar": [[1990, 2002]],
+		"fork-caesar-fade": [[1992, 2004]],
+		cornrows: [[1998, 2008]],
+		"fork-cornrows-zigzag": [[1999, 2008]],
+		"fork-cornrows-ponytail": [[1999, 2008]],
+		"fork-gelled-spikes": [[1998, 2008]],
+		"fork-frosted-tips": [[1998, 2006]],
+		spike: [[1996, 2008]],
+		spike2: [[1996, 2008]],
+		"fork-top-knot": [[2012, 2018]],
+		"fork-half-up-bun": [[2012, 2018]],
+		"fork-slick-part": [[1950, 1968]],
+		"fork-ivy-league": [[1952, 1968]],
+		"fork-crew-part": [[1950, 1972]],
+		parted: [[1950, 1975]],
+		"fork-pompadour": [
+			[1952, 1964],
+			[2010, 2016],
+		],
+		"fork-two-strand-twists": [[2016, 2035]],
+		"fork-twists": [[2016, 2035]],
+		"fork-twists-fade": [[2016, 2035]],
+		"fork-sponge-twists": [[2012, 2030]],
+		"fork-curtain-bangs": [[2018, 2035]],
+		"fork-curtains": [[2018, 2035]],
+		"fork-two-block": [[2016, 2035]],
+		"fork-wolf-cut": [[2020, 2035]],
+		"fork-textured-crop": [[2015, 2035]],
+		"fork-locs-budding": [[2010, 2035]],
+		"fork-starter-locs": [[2010, 2035]],
+		"fork-locs-bun": [[2012, 2035]],
+		"fork-waves-part": [[2000, 2035]],
+	};
+
+export const eraWeight = (id: string, season: number | undefined) => {
+	const eras = HAIR_ERAS[id];
+	if (season === undefined || !eras) {
+		return 1;
+	}
+	let best = 0.4;
+	for (const [from, to] of eras) {
+		const away = season < from ? from - season : season > to ? season - to : 0;
+		best = Math.max(best, away === 0 ? 2 : Math.max(0.4, 1 - away / 25));
+	}
+	return best;
+};
+
+// Facial hair by era: mustaches peaked in the 70s and early 80s, goatees and chin straps around 2000, full beards since the
+// 2010s (same curve as hair)
+const facialHairEra = (
+	id: string,
+): readonly (readonly [number, number])[] | undefined =>
+	/^(mustache|fork-mustache|fork-walrus|fork-handlebar|fork-horseshoe|mutton|fork-mutton)/.test(
+		id,
+	)
+		? [[1968, 1986]]
+		: /^(goatee|fullgoatee|soul|chin-strap|fork-goatee|fork-chin)/.test(id)
+			? [[1994, 2010]]
+			: /^(beard|fork-full-beard|fork-beard|fork-boxed|fork-lineup-beard|fork-huge-beard)/.test(
+						id,
+				  )
+				? [[2011, 2035]]
+				: undefined;
+
+const facialEraWeight = (id: string, season: number | undefined) => {
+	const eras = facialHairEra(id);
+	if (season === undefined || !eras) {
+		return 1;
+	}
+	const [from, to] = eras[0]!;
+	const away = season < from ? from - season : season > to ? season - to : 0;
+	return away === 0 ? 1.6 : Math.max(0.6, 1 - away / 30);
 };
 
 export const RARITY_WEIGHT: Record<Rarity, number> = {
@@ -234,6 +325,31 @@ export const HAIR_STYLES: readonly HairStyle[] = [
 	{ id: "fork-side-swoop", textures: S, rarity: "uncommon", age: "young" },
 	{ id: "fork-two-block", textures: S, rarity: "uncommon", age: "young" },
 	{ id: "fork-split-dye", textures: ALL, rarity: "rare", age: "young" },
+	// Batch F (common/faceParts.batchf.ts): none common either; era curves above
+	{ id: "fork-waves-part", textures: C, rarity: "uncommon" },
+	{ id: "fork-sponge-twists", textures: C, rarity: "uncommon", age: "young" },
+	{
+		id: "fork-two-strand-twists",
+		textures: C,
+		rarity: "uncommon",
+		age: "young",
+	},
+	{ id: "fork-locs-budding", textures: C, rarity: "rare", age: "young" },
+	{ id: "fork-locs-bun", textures: C, rarity: "rare" },
+	{ id: "fork-cornrows-ponytail", textures: C, rarity: "rare", age: "young" },
+	{ id: "fork-afro-pick", textures: C, rarity: "rare" },
+	{ id: "fork-afro-pick", textures: CU, rarity: "rare" },
+	{ id: "fork-curly-undercut", textures: CU, rarity: "uncommon", age: "young" },
+	{ id: "fork-curtain-bangs", textures: S, rarity: "uncommon", age: "young" },
+	{ id: "fork-buzz-lineup", textures: S, rarity: "uncommon" },
+	{ id: "fork-buzz-lineup", textures: CU, rarity: "rare" },
+	{ id: "fork-crew-part", textures: S, rarity: "uncommon" },
+	{ id: "fork-ivy-league", textures: S, rarity: "uncommon", age: "mature" },
+	{ id: "fork-slick-part", textures: S, rarity: "rare", age: "mature" },
+	{ id: "fork-gelled-spikes", textures: S, rarity: "uncommon", age: "young" },
+	{ id: "fork-shag", textures: S, rarity: "rare", hairBg: "fork-shag-back" },
+	{ id: "fork-caesar-fade", textures: SC, rarity: "uncommon" },
+	{ id: "fork-textured-crop", textures: SC, rarity: "uncommon", age: "young" },
 ];
 
 // Facial hair rarity (ids not listed are uncommon; "none" is left to facesjs' own 50/50)
@@ -259,8 +375,13 @@ const FACIAL_COMMON = [
 	"fork-goatee-extended",
 	"fork-beard-coily",
 	"fork-stache-scruff",
+	"fork-boxed-hard",
 ];
 const FACIAL_RARE = [
+	"fork-chin-curtain",
+	"fork-mutton-friendly",
+	"fork-neckbeard-stubble",
+	"fork-braided-beard",
 	"fork-beard-forked",
 	"fork-imperial",
 	"fork-braided-chin",
@@ -316,7 +437,23 @@ const FORK_FACIAL = [
 	"fork-beard-spade",
 	"fork-stache-scruff",
 	"fork-imperial",
+	// Batch F (the teen mustache is only handed out by face aging, for 17-21)
+	"fork-chin-curtain",
+	"fork-balbo",
+	"fork-mutton-friendly",
+	"fork-neckbeard-stubble",
+	"fork-braided-beard",
+	"fork-boxed-hard",
 ];
+
+// Beard shadows (stubble over the jaw, chin and upper lip): a grown-in, late-20s look, rarely a young player's own
+export const SHADOW_FACIAL_HAIR = new Set([
+	"fork-stubble",
+	"fork-heavy-stubble",
+	"fork-stache-scruff",
+]);
+// Before this age a beard shadow is unlikely as his own style (and face aging draws a lighter one, common/faceAging.ts)
+export const SHADOW_AGE = 26;
 
 export const facialHairRarity = (id: string): Rarity =>
 	FACIAL_COMMON.includes(id)
@@ -329,19 +466,100 @@ export const facialHairRarity = (id: string): Rarity =>
 const SKIN_BLACK = ["#ad6453", "#74453d", "#5c3937"];
 const SKIN_BROWN = ["#bb876f", "#aa816f", "#a67358"];
 const SKIN_ASIAN = ["#fedac7", "#f0c5a3", "#eab687"];
+export const SKIN_WHITE = ["#f2d6cb", "#ddb7a0"];
 
-export const hairTexture = (face: FaceConfig, u: number): Texture => {
-	const skin = face.body.color;
-	if (SKIN_BLACK.includes(skin)) {
-		return "coily";
+// Texture shares (coily, curly, straight) by skin palette. Never certain: every face can get every texture.
+const TEXTURE_SHARES: [string[] | undefined, [number, number, number]][] = [
+	[SKIN_BLACK, [0.9, 0.08, 0.02]],
+	[SKIN_ASIAN, [0.01, 0.05, 0.94]],
+	[SKIN_BROWN, [0.05, 0.25, 0.7]],
+	[undefined, [0.02, 0.15, 0.83]],
+];
+
+// Regional tilts (docs/face-ideas.md "Ethnic/regional realism"): multipliers on the coily, curly and straight shares by
+// country, applied on top of the skin palette's shares and renormalised. Probabilistic only: they move the odds, they
+// never decide a texture.
+const REGION_TILTS: [readonly string[], [number, number, number]][] = [
+	// Latin America and the Caribbean: more curls (and coils)
+	[
+		[
+			"Argentina",
+			"Brazil",
+			"Colombia",
+			"Cuba",
+			"Dominican Republic",
+			"Mexico",
+			"Panama",
+			"Puerto Rico",
+			"Uruguay",
+			"Venezuela",
+		],
+		[1.5, 1.6, 0.85],
+	],
+	// The Mediterranean: more curls
+	[
+		[
+			"Croatia",
+			"Greece",
+			"Israel",
+			"Italy",
+			"Lebanon",
+			"Montenegro",
+			"Portugal",
+			"Spain",
+			"Turkey",
+		],
+		[1, 1.6, 0.9],
+	],
+	// East Asia: straighter
+	[
+		["China", "Japan", "Korea", "Philippines", "South Korea", "Taiwan"],
+		[0.6, 0.6, 1.3],
+	],
+	// West and Central Africa: more coils
+	[
+		[
+			"Cameroon",
+			"Congo",
+			"DR Congo",
+			"Ghana",
+			"Ivory Coast",
+			"Mali",
+			"Nigeria",
+			"Senegal",
+		],
+		[1.4, 0.8, 0.6],
+	],
+];
+
+const regionTilt = (country: string | undefined) => {
+	if (country === undefined) {
+		return undefined;
 	}
-	if (SKIN_ASIAN.includes(skin)) {
-		return "straight";
-	}
-	if (SKIN_BROWN.includes(skin)) {
-		return u < 0.25 ? "curly" : "straight";
-	}
-	return u < 0.15 ? "curly" : "straight";
+	const name = country.split(",").at(-1)!.trim();
+	return REGION_TILTS.find(([countries]) => countries.includes(name))?.[1];
+};
+
+export const textureShares = (
+	skin: string,
+	country?: string,
+): [number, number, number] => {
+	const base = TEXTURE_SHARES.find(
+		([palette]) => palette === undefined || palette.includes(skin),
+	)![1];
+	const tilt = regionTilt(country);
+	const raw = tilt ? base.map((x, i) => x * tilt[i]!) : [...base];
+	const total = raw[0]! + raw[1]! + raw[2]!;
+	return raw.map((x) => x / total) as [number, number, number];
+};
+
+export const hairTexture = (
+	face: FaceConfig,
+	u: number,
+	country?: string,
+): Texture => {
+	const [coily, curly] = textureShares(face.body.color, country);
+	return u < coily ? "coily" : u < coily + curly ? "curly" : "straight";
 };
 
 const ageWeight = (fit: AgeFit | undefined, age: number | undefined) => {
@@ -432,28 +650,33 @@ export const applyStaffLook = (
 // Natural hair colours stay facesjs'; a small share is bleached or dyed (younger players)
 const DYED = ["#e9d9a6", "#d8c38a", "#b5452f", "#f2efe6"];
 
-export const styleFace = (
+export type StyleOptions = {
+	age?: number;
+	// facesjs' facial hair ids (the index), to pick from with the fork's
+	facialHairIds: readonly string[];
+	// A coach or GM (staff-only looks from 40)
+	staff?: boolean;
+	// The season he's made in (era curves); his country (regional hair textures); height (inches) and weight (pounds) for
+	// a weak link to his build
+	season?: number;
+	country?: string;
+	height?: number;
+	weight?: number;
+};
+
+// His hair and facial hair (and what's behind the head), from his texture, age and the era
+const pickHairAndBeard = (
 	face: FaceConfig,
-	{
-		age,
-		facialHairIds,
-		staff,
-	}: {
-		age?: number;
-		// facesjs' facial hair ids (the index), to pick from with the fork's
-		facialHairIds: readonly string[];
-		// A coach or GM (staff-only looks from 40)
-		staff?: boolean;
-	},
-	exclude: (part: FacePart) => boolean = () => false,
+	random: () => number,
+	{ age, facialHairIds, season, country }: StyleOptions,
 ) => {
-	const random = seededRandom("faceStyle", JSON.stringify(face));
-	const texture = hairTexture(face, random());
+	const texture = hairTexture(face, random(), country);
 
 	// Hair (and what's drawn behind the head with it)
 	const style = pickWeighted(
 		hairStylesFor(texture),
-		(s) => RARITY_WEIGHT[s.rarity] * ageWeight(s.age, age),
+		(s) =>
+			RARITY_WEIGHT[s.rarity] * ageWeight(s.age, age) * eraWeight(s.id, season),
 		random(),
 	);
 	if (style) {
@@ -461,7 +684,8 @@ export const styleFace = (
 		face.hairBg.id = style.hairBg ?? "none";
 	}
 
-	// Facial hair: whether he has any stays facesjs' call; which one is by rarity
+	// Facial hair: whether he has any stays facesjs' call; which one is by rarity (and era). A beard shadow is a grown-in
+	// look, so a young player rarely has one as his own style (face aging draws his youth look either way)
 	if (face.facialHair.id !== "none") {
 		const ids = [
 			...facialHairIds.filter((id) => id !== "none"),
@@ -469,13 +693,182 @@ export const styleFace = (
 		];
 		const id = pickWeighted(
 			ids,
-			(id) => RARITY_WEIGHT[facialHairRarity(id)],
+			(id) =>
+				RARITY_WEIGHT[facialHairRarity(id)] *
+				facialEraWeight(id, season) *
+				(age !== undefined && age < SHADOW_AGE && SHADOW_FACIAL_HAIR.has(id)
+					? 0.25
+					: 1),
 			random(),
 		);
 		if (id !== undefined) {
 			face.facialHair.id = id;
 		}
 	}
+	return texture;
+};
+
+// The beard shadow (facesjs' head shave over the lower face) shows from a per-face age (the scalp part of it, a buzzed head,
+// always shows)
+export const beardShadowAge = (u: number) => 24 + Math.floor(u * 5);
+
+const hasShave = (face: FaceConfig) =>
+	!!face.head?.shave && !/,\s*0\)$/.test(face.head.shave);
+
+// The face ideas' extras (common/faceExtras.ts) for a new face: skin details, face shape, hairline, grey pattern, eye and
+// ear placement, build. Drawn after every older pick so those are as before.
+const pickExtras = (
+	face: FaceConfig,
+	random: () => number,
+	{ age, height, weight }: StyleOptions,
+) => {
+	const extra = face as FaceWithExtra;
+	const fork: ForkFaceExtra = { ...extra.fork };
+	const skin: string[] = [];
+	const light = SKIN_WHITE.includes(face.body.color);
+
+	const redOrBlond = /^#(b[0-9a-f]|[c-f][0-9a-f])/i.test(face.hair.color);
+
+	// Freckles: light skin, likelier with red or blond hair; three densities
+	const u1 = random();
+	if (light && u1 < (redOrBlond ? 0.4 : 0.14)) {
+		const d = random();
+		skin.push(
+			d < 0.55
+				? "fork-skin-freckles-light"
+				: d < 0.88
+					? "fork-skin-freckles-medium"
+					: "fork-skin-freckles-heavy",
+		);
+	}
+	// A mole somewhere
+	const u2 = random();
+	if (u2 < 0.09) {
+		skin.push(
+			[
+				"fork-skin-mole-cheek",
+				"fork-skin-mole-lip",
+				"fork-skin-mole-chin",
+				"fork-skin-mole-temple",
+			][Math.floor((u2 / 0.09) * 4)]!,
+		);
+	}
+	// Vitiligo: rare, any skin
+	if (random() < 0.006) {
+		skin.push(
+			random() < 0.6 ? "fork-skin-vitiligo-eyes" : "fork-skin-vitiligo-mouth",
+		);
+	}
+	// Face shape details: lean faces show cheekbones or hollow cheeks; a heavy brow ridge (more for tall players); a cleft
+	// chin; a double chin only on heavy, older faces
+	const u3 = random();
+	if (face.fatness < 0.3 && u3 < 0.3) {
+		skin.push(u3 < 0.12 ? "fork-skin-hollow-cheeks" : "fork-skin-cheekbones");
+	}
+	if (random() < 0.06 + (height !== undefined && height >= 82 ? 0.06 : 0)) {
+		skin.push("fork-skin-brow-ridge");
+	}
+	if (random() < 0.05 && face.head.id !== "fork-head-cleft") {
+		skin.push("fork-skin-cleft-chin");
+	}
+	if (
+		face.fatness > 0.75 &&
+		age !== undefined &&
+		age >= 28 &&
+		random() < 0.35
+	) {
+		skin.push("fork-skin-double-chin");
+	}
+	if (skin.length > 0) {
+		fork.skin = skin;
+	}
+
+	// Cheekbone and jaw width (heavier builds a touch wider in the jaw)
+	const heavy =
+		weight === undefined
+			? 0
+			: Math.max(-0.02, Math.min(0.03, (weight - 215) / 2500));
+	// In steps of 0.02 (the warped heads are made once per shape, so few shapes keep drawing cheap)
+	const step = (x: number) => Math.round(x * 50) / 50;
+	const cheek = step(1 + (random() + random() - 1) * 0.06);
+	const jaw = step(1 + (random() + random() - 1) * 0.06 + heavy);
+	if (cheek !== 1 || jaw !== 1) {
+		fork.shape = [cheek, jaw];
+	}
+
+	// Hairline shape (any style that shows a hairline); grey pattern for later
+	const u4 = random();
+	fork.hl =
+		u4 < 0.45
+			? "straight"
+			: u4 < 0.68
+				? "round"
+				: u4 < 0.84
+					? "m"
+					: u4 < 0.95
+						? "peak"
+						: "high";
+	const u5 = random();
+	fork.gp = u5 < 0.6 ? "temples" : "salt";
+
+	// Eyes a little wider or closer set; ears set a little lower
+	const u6 = random();
+	if (u6 < 0.3) {
+		fork.eyes = (u6 < 0.15 ? 1 : -1) * (2 + Math.floor(random() * 4));
+	}
+	if (random() < 0.12) {
+		fork.ear = 4 + Math.floor(random() * 7);
+	}
+
+	// Build: neck width from his weight, shoulder slope, a longer neck for tall thin players (weak links: mostly his own)
+	const bmi =
+		height !== undefined && weight !== undefined
+			? (703 * weight) / (height * height)
+			: 25;
+	const neck = round2(
+		Math.max(
+			0.88,
+			Math.min(1.22, 1 + (bmi - 25) * 0.025 + (random() - 0.5) * 0.08),
+		),
+	);
+	const slope = Math.round((random() - 0.35) * 14);
+	const long =
+		height !== undefined && height >= 81 && bmi < 24.5
+			? Math.round(4 + random() * 8)
+			: 0;
+	if (neck !== 1 || slope !== 0 || long !== 0) {
+		fork.build = [neck, slope, long];
+	}
+	// Shoulder width (facesjs' body size): a little wider for heavier builds
+	if (weight !== undefined && face.body.size !== undefined) {
+		face.body.size = round2(
+			Math.max(0.93, Math.min(1.08, face.body.size + (weight - 215) / 1500)),
+		);
+	}
+	// Faces a little fuller for heavier players, leaner for light ones (weak: most of it stays facesjs' draw)
+	if (weight !== undefined) {
+		face.fatness = round2(
+			Math.max(0, Math.min(1, face.fatness + (weight - 215) / 400)),
+		);
+	}
+
+	// A beard shadow on a young face waits for his late 20s (face aging lifts this at beardShadowAge)
+	if (hasShave(face) && age !== undefined && age < beardShadowAge(random())) {
+		fork.nf = 1;
+	}
+	extra.fork = fork;
+};
+
+const round2 = (x: number) => Math.round(x * 100) / 100;
+
+export const styleFace = (
+	face: FaceConfig,
+	options: StyleOptions,
+	exclude: (part: FacePart) => boolean = () => false,
+) => {
+	const { age, staff } = options;
+	const random = seededRandom("faceStyle", JSON.stringify(face));
+	pickHairAndBeard(face, random, options);
 
 	// A few dyed or bleached heads, mostly young
 	const dyeChance = age === undefined || age <= 27 ? 0.035 : 0.01;
@@ -535,5 +928,89 @@ export const styleFace = (
 			(look !== undefined &&
 				(part.feature === "eyebrow" || part.feature === "glasses")),
 	);
+
+	pickExtras(face, random, options);
+	return face;
+};
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Family resemblance (docs/face-ideas.md "Generation rules"): a son or brother made from a relative's face (facesjs keeps
+// about 75% of the relative's features and always redraws hair and facial hair). The fork's extras are inherited about 60%
+// of the time each (else his own, drawn as for any new face); skin details that aren't inherited (moles, scars, ...) are
+// dropped, freckles run in the family; his hair and beard are picked like any new face's, keeping the family's hair
+// texture most of the time. Twins (brothers born the same year): the relative's face exactly, apart from hair and beard.
+export const FAMILY_FACE_INHERIT = 0.6;
+
+const INHERITED_SKIN =
+	/^fork-skin-(freckles|cleft-chin|brow-ridge|cheekbones|vitiligo)/;
+
+export const familyFace = (
+	face: FaceConfig,
+	relative: FaceConfig,
+	options: StyleOptions & { twin?: boolean },
+) => {
+	const random = seededRandom("faceFamily", JSON.stringify(face));
+	const rel: ForkFaceExtra = (relative as FaceWithExtra).fork ?? {};
+	let out: FaceConfig = face;
+	if (options.twin) {
+		out = structuredClone(relative);
+		out.hair = { ...out.hair };
+		out.facialHair = { ...out.facialHair };
+	}
+	// Facial hair: facesjs' own 50/50 for whether he has any
+	out.facialHair.id = random() < 0.5 ? "none" : "beard1";
+	// Same hair texture as the relative most of the time: his style from the relative's palette
+	const textureOf = {
+		...out,
+		body: { ...out.body, color: relative.body.color },
+	};
+	pickHairAndBeard(textureOf, random, options);
+	out.hair.id = textureOf.hair.id;
+	out.hairBg = { ...out.hairBg, id: textureOf.hairBg.id };
+	out.facialHair.id = textureOf.facialHair.id;
+
+	// His own extras, then each of the relative's kept with FAMILY_FACE_INHERIT
+	const own = structuredClone(out) as FaceWithExtra;
+	delete own.fork;
+	pickExtras(own, seededRandom("faceFamilyOwn", JSON.stringify(face)), options);
+	const mine: ForkFaceExtra = own.fork ?? {};
+	const fork: ForkFaceExtra = {};
+	const take = <K extends keyof ForkFaceExtra>(key: K) => {
+		const value =
+			options.twin || random() < FAMILY_FACE_INHERIT ? rel[key] : mine[key];
+		if (value !== undefined) {
+			fork[key] = value;
+		}
+	};
+	for (const key of ["shape", "hl", "gp", "eyes", "ear", "build"] as const) {
+		take(key);
+	}
+	const skin = [
+		...(rel.skin ?? []).filter(
+			(id) =>
+				INHERITED_SKIN.test(id) &&
+				(options.twin || random() < FAMILY_FACE_INHERIT),
+		),
+		...(mine.skin ?? []).filter((id) => !INHERITED_SKIN.test(id)),
+	];
+	if (skin.length > 0) {
+		fork.skin = [...new Set(skin)];
+	}
+	if (mine.nf !== undefined) {
+		fork.nf = mine.nf;
+	}
+	const result = out as FaceWithExtra;
+	if (Object.keys(fork).length > 0) {
+		result.fork = fork;
+	} else {
+		delete result.fork;
+	}
+	if (result !== face) {
+		Object.assign(face, result);
+		(face as FaceWithExtra).fork = result.fork;
+		if (!result.fork) {
+			delete (face as FaceWithExtra).fork;
+		}
+	}
 	return face;
 };

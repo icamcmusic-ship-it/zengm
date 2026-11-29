@@ -6,13 +6,17 @@ import g from "./g.ts";
 import { defaultGameAttributes } from "../../common/defaultGameAttributes.ts";
 import { bySport } from "../../common/sportFunctions.ts";
 import { registerGlobal } from "../../common/registerGlobal.ts";
-import { styleFace } from "../../common/faceStyles.ts";
+import { familyFace, styleFace } from "../../common/faceStyles.ts";
 import { migrateRetiredFaceParts } from "../../common/faceRetired.ts";
 import { featureOn } from "./nativeFeatures.ts";
 
 export const generateFace = ({
 	age,
 	staff,
+	country,
+	height,
+	weight,
+	twin,
 	...options
 }: (
 	| { race?: Race; relative?: undefined }
@@ -22,6 +26,12 @@ export const generateFace = ({
 	age?: number;
 	// A coach or GM: staff-only looks from 40 (League Extras "New Face Styles")
 	staff?: boolean;
+	// His country (regional hair textures), height in inches and weight in pounds (a weak link to his build)
+	country?: string;
+	height?: number;
+	weight?: number;
+	// A twin of the relative: the same face apart from hair and beard
+	twin?: boolean;
 } = {}) => {
 	let overrides: any;
 
@@ -80,10 +90,34 @@ export const generateFace = ({
 
 	// League Extras "New Face Styles": hair, beards and the fork's other parts picked to fit his hair texture, age and a rarity
 	// tier. Seeded from the face itself, so no random numbers are drawn (common/faceStyles.ts)
-	if (gender === "male" && featureOn("forkFaces") && !options.relative) {
+	// The league's season, for era curves (before a league exists: none)
+	let season: number | undefined;
+	try {
+		season = Object.hasOwn(g, "season") ? g.get("season") : undefined;
+	} catch {}
+	if (gender === "male" && featureOn("forkFaces") && options.relative) {
+		// Family resemblance (common/faceStyles.ts familyFace): the fork's extras run in the family, hair and beard are his own
+		familyFace(face, options.relative, {
+			age,
+			facialHairIds: svgsIndex.facialHair,
+			season,
+			country,
+			height,
+			weight,
+			twin,
+		});
+	} else if (gender === "male" && featureOn("forkFaces")) {
 		styleFace(
 			face,
-			{ age, facialHairIds: svgsIndex.facialHair, staff },
+			{
+				age,
+				facialHairIds: svgsIndex.facialHair,
+				staff,
+				season,
+				country,
+				height,
+				weight,
+			},
 			// No headbands with a suit later, no glasses outside basketball
 			(part) =>
 				__SPORT !== "basketball" &&

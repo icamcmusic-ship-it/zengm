@@ -12,12 +12,26 @@ import {
 	generatedBase,
 	type FaceAging,
 	type FaceAgingOptions,
+	type FaceWithExtra,
 } from "../../common/faceAging.ts";
+
+// Injuries that can leave a scar (common/faceAging.ts INJURY_SCARS)
+const FACIAL_SCAR_INJURIES = new Set([
+	"Facial Laceration",
+	"Fractured Jaw",
+	"Lacerated Eyelid",
+	"Skate to Face",
+]);
 import {
 	EYE_INJURIES,
+	HAIR_NEIGHBOURS,
 	offCourtFace,
+	splitStyleKey,
+	styleKey,
 	textureOf,
 } from "../../common/faceEvents.ts";
+import { seededUniform } from "../../common/faceSeed.ts";
+import { bySport } from "../../common/sportFunctions.ts";
 import {
 	firstProSeason,
 	firstSeasonLabel,
@@ -59,10 +73,48 @@ const careerMinutes = (p: AgingPlayer) => {
 	return min;
 };
 
+// Seasons after which his eyes show it: heavy regular-season minutes, or a long injury
+const HEAVY_MINUTES = bySport({
+	baseball: Infinity,
+	basketball: 2900,
+	football: Infinity,
+	hockey: 1700,
+});
+const LONG_INJURY_GAMES = 40;
+const heavySeasons = (p: AgingPlayer) => {
+	const out = new Set<number>();
+	const minutes = new Map<number, number>();
+	for (const row of p.stats ?? []) {
+		if (!row.playoffs && typeof row.min === "number") {
+			minutes.set(row.season, (minutes.get(row.season) ?? 0) + row.min);
+		}
+	}
+	for (const [season, min] of minutes) {
+		if (min >= HEAVY_MINUTES) {
+			out.add(season);
+		}
+	}
+	for (const row of p.injuries ?? []) {
+		if (row.games >= LONG_INJURY_GAMES) {
+			out.add(row.season);
+		}
+	}
+	return [...out];
+};
+
 // What aging needs to know about him besides his age (seeded by pid)
 const agingContext = (p: AgingPlayer) => {
 	const base = p.faceAging?.b;
+	const extra = (p.face as FaceWithExtra).fork;
 	return {
+		skin: p.face.body?.color,
+		hairline: extra?.hl,
+		greyPattern: extra?.gp,
+		heavySeasons: heavySeasons(p),
+		facialInjuries: (p.injuries ?? []).filter((row) =>
+			FACIAL_SCAR_INJURIES.has(row.type),
+		),
+		external: p.faceAging?.x,
 		seed: p.pid,
 		familySeed: p.faceAging?.gs,
 		born: p.born.year,
@@ -141,6 +193,9 @@ export const ageFacesForPreseason = async (
 		return;
 	}
 	const options = faceAgingOptions();
+	if (options.styleEvents) {
+		await addTeamStyleEvents(players, season, options);
+	}
 	for (const p of players) {
 		agePlayerFace(p, season, options);
 	}
@@ -170,6 +225,163 @@ export const ageFacesForPreseason = async (
 				await idb.cache.players.put(p);
 			}
 		}
+	}
+};
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Team style events (Style Events): a teammate now and then copies a star's look the season after a title, and no more than
+// TEAM_STYLE_CAP teammates wear the same hair style (the others change to a nearby style). Both are stored as outside style
+// events (p.faceAging.x, by season), which face aging applies like his own; he drifts back to his signature look over the
+// next seasons as usual. The star's own signature look is what's copied (never a copy of a copy), so it can't spread.
+
+export const TEAM_STYLE_CAP = 2;
+// Chance a teammate copies the star's look after a title, and the most that do on one team
+export const COPY_STAR_CHANCE = 0.15;
+export const COPY_STAR_MAX = 2;
+
+type TeamAgingPlayer = AgingPlayer & {
+	tid: number;
+	value?: number;
+};
+
+const editable = (p: AgingPlayer) =>
+	!p.imgURL &&
+	!!p.face?.hair &&
+	p.faceAging !== undefined &&
+	p.faceAging.e === undefined;
+
+// His hair this season as face aging would draw it (style and hairline)
+const hairThisSeason = (
+	p: AgingPlayer,
+	season: number,
+	options: FaceAgingOptions,
+) => {
+	const fields = agedFields(
+		p.faceAging!.b,
+		{ ...agingContext(p), age: season - p.born.year },
+		options,
+	);
+	return { hi: fields.hi, hb: fields.hb };
+};
+
+const addExternal = (p: AgingPlayer, season: number, key: string) => {
+	p.faceAging = { ...p.faceAging!, x: { ...p.faceAging!.x, [season]: key } };
+};
+
+export const teamStyleEvents = (
+	players: readonly TeamAgingPlayer[],
+	season: number,
+	options: FaceAgingOptions,
+	champion: number | undefined,
+) => {
+	const byTeam = new Map<number, TeamAgingPlayer[]>();
+	for (const p of players) {
+		if (p.tid >= 0 && editable(p) && p.faceAging!.x?.[season] === undefined) {
+			const list = byTeam.get(p.tid) ?? [];
+			list.push(p);
+			byTeam.set(p.tid, list);
+		}
+	}
+	const changed: TeamAgingPlayer[] = [];
+	for (const [tid, roster] of byTeam) {
+		// The season after a title: a teammate or two copy the star's signature look
+		if (tid === champion && roster.length > 1) {
+			const star = roster.reduce((a, b) =>
+				(b.value ?? 0) > (a.value ?? 0) ? b : a,
+			);
+			const look = styleKey(star.faceAging!.b.hi, star.faceAging!.b.hb);
+			let copies = 0;
+			for (const p of roster) {
+				if (p === star || copies >= COPY_STAR_MAX) {
+					continue;
+				}
+				const texture = agingContext(p).texture;
+				const node = HAIR_NEIGHBOURS[look];
+				const fits =
+					node !== undefined &&
+					node.t.includes(
+						texture === "coily" ? "c" : texture === "curly" ? "u" : "s",
+					);
+				if (
+					fits &&
+					seededUniform("copyStar", p.pid, season) < COPY_STAR_CHANCE &&
+					styleKey(
+						hairThisSeason(p, season, options).hi,
+						hairThisSeason(p, season, options).hb,
+					) !== look
+				) {
+					addExternal(p, season, look);
+					changed.push(p);
+					copies += 1;
+				}
+			}
+		}
+		// Variety: no more than TEAM_STYLE_CAP teammates in one style; the newest ones change to a nearby style
+		const byStyle = new Map<string, TeamAgingPlayer[]>();
+		for (const p of roster) {
+			const x = p.faceAging!.x?.[season];
+			const hi =
+				x !== undefined
+					? splitStyleKey(x).hi
+					: hairThisSeason(p, season, options).hi;
+			const list = byStyle.get(hi) ?? [];
+			list.push(p);
+			byStyle.set(hi, list);
+		}
+		for (const [hi, list] of byStyle) {
+			if (list.length <= TEAM_STYLE_CAP || hi === "bald") {
+				continue;
+			}
+			const extra = [...list]
+				.sort((a, b) => a.pid - b.pid)
+				.slice(TEAM_STYLE_CAP);
+			for (const p of extra) {
+				const texture = agingContext(p).texture;
+				const letter =
+					texture === "coily" ? "c" : texture === "curly" ? "u" : "s";
+				const near = (HAIR_NEIGHBOURS[hi]?.near ?? []).filter(
+					(key) =>
+						HAIR_NEIGHBOURS[key]?.t.includes(letter) &&
+						splitStyleKey(key).hi !== hi &&
+						(byStyle.get(splitStyleKey(key).hi)?.length ?? 0) < TEAM_STYLE_CAP,
+				);
+				if (near.length > 0) {
+					const key =
+						near[
+							Math.floor(seededUniform("styleCap", p.pid, season) * near.length)
+						]!;
+					addExternal(p, season, key);
+					const moved = byStyle.get(splitStyleKey(key).hi) ?? [];
+					moved.push(p);
+					byStyle.set(splitStyleKey(key).hi, moved);
+					changed.push(p);
+				}
+			}
+		}
+	}
+	return changed;
+};
+
+// Last season's champion (the team that won every playoff round)
+const lastChampion = async (season: number) => {
+	const rows = await idb.cache.teamSeasons.indexGetAll(
+		"teamSeasonsBySeasonTid",
+		[[season - 1], [season - 1, "Z"]],
+	);
+	const rounds = g.get("numGamesPlayoffSeries", season - 1).length;
+	return rows.find((ts) => ts.playoffRoundsWon >= rounds)?.tid;
+};
+
+const addTeamStyleEvents = async (
+	players: AgingPlayer[],
+	season: number,
+	options: FaceAgingOptions,
+) => {
+	try {
+		const champion = await lastChampion(season);
+		teamStyleEvents(players as TeamAgingPlayer[], season, options, champion);
+	} catch {
+		// No team seasons (a league just made): nothing to copy, no cap needed yet
 	}
 };
 

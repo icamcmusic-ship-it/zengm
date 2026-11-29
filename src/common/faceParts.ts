@@ -18,6 +18,8 @@ import { MORE_PARTS } from "./faceParts.more.ts";
 import { BATCH_C_PARTS } from "./faceParts.batchc.ts";
 import { BATCH_D_PARTS } from "./faceParts.batchd.ts";
 import { BATCH_E_PARTS } from "./faceParts.batche.ts";
+import { BATCH_F_PARTS } from "./faceParts.batchf.ts";
+import { SKIN_DETAILS } from "./faceSkin.ts";
 
 export type FacePartFeature =
 	| "accessories"
@@ -110,6 +112,9 @@ export const FORK_FACE_PARTS: readonly FacePart[] = [
 	...BATCH_C_PARTS,
 	...BATCH_D_PARTS,
 	...BATCH_E_PARTS,
+	...BATCH_F_PARTS,
+	// Skin details (faceSkin.ts): the second skin layer, also selectable as a misc line
+	...SKIN_DETAILS,
 ];
 
 export const registerForkFaceParts = () => {

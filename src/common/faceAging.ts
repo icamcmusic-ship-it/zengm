@@ -15,7 +15,9 @@
 import type { FaceConfig } from "facesjs";
 import {
 	facialHairTier,
+	hairlineApplies,
 	LIGHT_STUBBLE,
+	SKIN_LIGHT,
 	STYLE_CHANGES,
 	styleEventsAt,
 	type HairTexture,
@@ -45,6 +47,15 @@ export type FaceAgingFields = {
 	// they existed (filled in from the face at the next aging)
 	ac?: string;
 	gl?: string;
+	// The face ideas (face.fork, common/faceExtras.ts), undefined in faces aged before them: skin details (space separated),
+	// hairline recession stage, grey pattern amount, no beard shadow yet (1), old-age stage, ear hair (1), grey chin stripe (1)
+	sk?: string;
+	hr?: number;
+	gt?: number;
+	nf?: number;
+	ag?: number;
+	eh?: number;
+	cs?: number;
 };
 
 export type FaceAging = {
@@ -60,6 +71,9 @@ export type FaceAging = {
 	r?: 1;
 	// Family seed (a father's or brother's seed): hair loss and greying run in the family (familyFaceGenes)
 	gs?: number | string;
+	// Style events from outside, by season (a style key): a star teammate's look after a title, or a change when too many
+	// teammates share his style (worker/util/faceAging.ts)
+	x?: Record<number, string>;
 };
 
 export type FaceAgingOptions = {
@@ -83,6 +97,29 @@ export type ForkFaceExtra = {
 	beard?: string;
 	// Dyed / bleached hair: the hair (and hair behind the head) only, not the brows or beard
 	hair?: string;
+	// The face ideas (docs/face-ideas.md), drawn by common/faceExtras.ts. All optional; faces from before have none.
+	// Second skin-detail layer: common/faceSkin.ts ids ("fork-skin-..."), drawn over the head
+	skin?: string[];
+	// Cheekbone and jaw width factors (about 0.93-1.07): the head outline warped
+	shape?: [number, number];
+	// Hairline shape, drawn over any style that shows a hairline, and its recession stage (1-3, face aging)
+	hl?: "peak" | "round" | "straight" | "m" | "high";
+	hr?: number;
+	// Grey pattern and how far it has gone (0-1, face aging): temples first, or salt and pepper
+	gp?: "temples" | "salt";
+	gt?: number;
+	// No beard shadow on the lower face (young players: facesjs' head shave without its lower-face part)
+	nf?: 1;
+	// Old age (1-3): ears and nose a little larger, brows thinning at the outer end, lobe creases; eh: ear hair (staff)
+	ag?: number;
+	eh?: 1;
+	// Eyes set wider (+) or closer (-), px; ears set lower, px
+	eyes?: number;
+	ear?: number;
+	// Neck width factor, shoulder slope (px), neck length (px): body and jersey warped alike
+	build?: [number, number, number];
+	// A grey stripe down the chin of the beard (face aging)
+	cs?: 1;
 };
 export type FaceWithExtra = FaceConfig & { fork?: ForkFaceExtra };
 
@@ -193,8 +230,18 @@ export const extractAgingFields = (face: FaceConfig): FaceAgingFields => {
 	if (extra?.beard !== undefined) {
 		fields.bc = extra.beard;
 	}
+	fields.sk = extra?.skin?.join(" ") ?? "";
+	fields.hr = extra?.hr ?? 0;
+	fields.gt = extra?.gt ?? 0;
+	fields.nf = extra?.nf ?? 0;
+	fields.ag = extra?.ag ?? 0;
+	fields.eh = extra?.eh ?? 0;
+	fields.cs = extra?.cs ?? 0;
 	return fields;
 };
+
+// The face ideas' fields in face.fork: written when set, removed at their default (so a face without them has no keys)
+const EXTRA_KEYS = ["hr", "gt", "nf", "ag", "eh", "cs"] as const;
 
 export const applyAgingFields = <T extends FaceConfig>(
 	face: T,
@@ -245,12 +292,36 @@ export const applyAgingFields = <T extends FaceConfig>(
 	if (fields.gl !== undefined) {
 		out.glasses = { ...face.glasses, id: fields.gl };
 	}
-	if ("bc" in fields) {
-		const fork = { ...out.fork };
-		if (fields.bc === undefined || fields.bc === fields.hc) {
-			delete fork.beard;
-		} else {
-			fork.beard = fields.bc;
+	const touchesFork =
+		"bc" in fields ||
+		fields.sk !== undefined ||
+		EXTRA_KEYS.some((key) => fields[key] !== undefined);
+	if (touchesFork) {
+		const fork: ForkFaceExtra = { ...out.fork };
+		if ("bc" in fields) {
+			if (fields.bc === undefined || fields.bc === fields.hc) {
+				delete fork.beard;
+			} else {
+				fork.beard = fields.bc;
+			}
+		}
+		if (fields.sk !== undefined) {
+			if (fields.sk === "") {
+				delete fork.skin;
+			} else {
+				fork.skin = fields.sk.split(" ");
+			}
+		}
+		for (const key of EXTRA_KEYS) {
+			const value = fields[key];
+			if (value === undefined) {
+				continue;
+			}
+			if (value === 0) {
+				delete fork[key];
+			} else {
+				(fork as any)[key] = value;
+			}
 		}
 		if (Object.keys(fork).length > 0) {
 			out.fork = fork;
@@ -275,7 +346,25 @@ const FIELD_KEYS: (keyof FaceAgingFields)[] = [
 	"sh",
 	"ac",
 	"gl",
+	"sk",
+	"hr",
+	"gt",
+	"nf",
+	"ag",
+	"eh",
+	"cs",
 ];
+
+// Defaults of the face ideas' fields, for bases and snapshots stored before them
+export const EXTRA_FIELD_DEFAULTS = {
+	sk: "",
+	hr: 0,
+	gt: 0,
+	nf: 0,
+	ag: 0,
+	eh: 0,
+	cs: 0,
+} as const;
 
 export const diffAgingFields = (
 	before: FaceAgingFields,
@@ -315,6 +404,21 @@ export type FaceGenes = {
 	// Facial hair: how much he likes a beard (0..1); fills out (fatness) with age
 	beardy: number;
 	fatGain: number;
+	// Skin with age (the face ideas): draws for sun spots, eye bags, frown lines, jowls, rosacea, acne marks, vitiligo
+	// spreading, scars that last, ear hair, the grey chin stripe and the age his beard shadow shows from
+	skin: {
+		sun: number;
+		bags: number;
+		frown: number;
+		jowls: number;
+		rosacea: number;
+		acneMarks: number;
+		vitiligo: number;
+		scar: number;
+		earHair: number;
+		chinStripe: number;
+		shadowAge: number;
+	};
 };
 
 export const faceGenes = (seed: number | string): FaceGenes => {
@@ -338,6 +442,25 @@ export const faceGenes = (seed: number | string): FaceGenes => {
 		]!,
 		beardy: r(),
 		fatGain: r(),
+		skin: skinGenes(seed),
+	};
+};
+
+// Drawn from their own stream, so the older genes are exactly as before
+const skinGenes = (seed: number | string): FaceGenes["skin"] => {
+	const r = seededRandom("faceGenesSkin", seed);
+	return {
+		sun: r(),
+		bags: r(),
+		frown: r(),
+		jowls: r(),
+		rosacea: r(),
+		acneMarks: r(),
+		vitiligo: r(),
+		scar: r(),
+		earHair: r(),
+		chinStripe: r(),
+		shadowAge: 24 + Math.floor(r() * 5),
 	};
 };
 
@@ -397,6 +520,15 @@ export type AgeContext = {
 	texture?: HairTexture;
 	retiredYear?: number;
 	eyeInjurySeasons?: readonly number[];
+	// The face ideas: his skin colour (sun spots, rosacea), hairline shape and grey pattern (face.fork, new faces only),
+	// seasons with heavy minutes or a long injury (under-eye darkness the
+	// season after), facial injuries (scars), outside style events (p.faceAging.x)
+	skin?: string;
+	hairline?: string;
+	greyPattern?: "temples" | "salt";
+	heavySeasons?: readonly number[];
+	facialInjuries?: readonly { season: number; type: string }[];
+	external?: Readonly<Record<number, string>>;
 };
 
 // Number of hair loss steps by an age (each year after the onset, a seeded draw)
@@ -499,15 +631,27 @@ const facialHairAt = (
 	}
 	const tier = facialHairTier(base);
 
-	// Youth: clean or light stubble (one look for his teens), until his own style grows in somewhere from 20 to 25
+	// Youth: clean, a patchy teenage mustache (17-21) or patchy stubble (one look for his teens), until his own style grows in
+	// somewhere from 20 to 25. A beard shadow (stubble over the jaw, chin and upper lip) is a grown-in look: not before his
+	// late 20s (youthfulBeard, below)
 	const growAge = 20 + Math.floor(seededUniform("fhGrowAge", ctx.seed) * 6);
 	if (age < growAge) {
 		const u = seededUniform("fhYoung", ctx.seed);
 		if (age <= 20 || tier === 0) {
-			return u < 0.62 ? "none" : u < 0.95 || tier === 0 ? LIGHT_STUBBLE : base;
+			return u < 0.66
+				? "none"
+				: tier === 0 || age > 21
+					? "none"
+					: u < 0.84
+						? TEEN_MUSTACHE
+						: "fork-patchy-stubble";
 		}
 		// Growing in: a lighter version of his style
-		return tier >= 3 ? "fork-heavy-stubble" : u < 0.5 ? "none" : LIGHT_STUBBLE;
+		return tier >= 3
+			? "fork-patchy-stubble"
+			: u < 0.5
+				? "none"
+				: "fork-chin-stubble";
 	}
 
 	// Adult: his own style, now and then a change of about the same fullness, every few years at most
@@ -555,6 +699,139 @@ const facialHairAt = (
 	return style;
 };
 
+// A head shave value that draws something (facesjs' rgba(0,0,0,x), x > 0)
+const hasShave = (sh: string | undefined) =>
+	sh !== undefined && sh !== "" && !/,\s*0\)$/.test(sh);
+
+// A patchy teenage mustache, 17-21 only
+export const TEEN_MUSTACHE = "fork-teen-stache";
+// Beard shadows (stubble over the jaw, chin and upper lip): grown-in looks
+const SHADOWS = new Set([
+	"fork-stubble",
+	"fork-heavy-stubble",
+	"fork-stache-scruff",
+]);
+
+// A beard shadow before his own shadow age (24-28) is drawn lighter: patchy stubble, or stubble on the chin only
+export const youthfulBeard = (fh: string, age: number, shadowAge: number) =>
+	SHADOWS.has(fh) && age < shadowAge
+		? age <= 22
+			? "fork-patchy-stubble"
+			: "fork-chin-stubble"
+		: fh === TEEN_MUSTACHE && age > 21
+			? "none"
+			: fh;
+
+// Skin details face aging hands out and takes back (common/faceSkin.ts); others in his list are his own (freckles, moles,
+// face shape, vitiligo) and stay
+const AGED_SKIN = new Set(
+	[
+		"sun-spots",
+		"liver-spots",
+		"eye-bags",
+		"frown-lines",
+		"nasolabial",
+		"jowls",
+		"marionette",
+		"rosacea",
+		"acne-marks",
+		"under-eye-dark",
+	].map((id) => `fork-skin-${id}`),
+);
+// Scars from facial injuries: which one, by injury (a lasting scar about half the time)
+const INJURY_SCARS: Record<string, readonly string[]> = {
+	"Facial Laceration": ["fork-skin-scar-brow", "fork-skin-scar-cheek"],
+	"Fractured Jaw": ["fork-skin-scar-chin"],
+	"Lacerated Eyelid": ["fork-skin-scar-brow"],
+	"Skate to Face": ["fork-skin-scar-cheek", "fork-skin-scar-chin"],
+};
+export const SCAR_CHANCE = 0.5;
+
+export const SKIN_STAGE_YEARS = 6;
+// -1 before his mid 30s, then 0, 1, 2, ... every SKIN_STAGE_YEARS
+export const skinStage = (age: number, genes: FaceGenes, factor: number) => {
+	const years =
+		(age - (34 + genes.linesShift + Math.floor(genes.skin.bags * 4))) * factor;
+	return years < 0 ? -1 : Math.floor(years / SKIN_STAGE_YEARS);
+};
+
+// His skin details at an age: his own (as generated) plus what the years, his playing load and his injuries add
+const skinAt = (
+	base: FaceAgingFields,
+	genes: FaceGenes,
+	ctx: AgeContext,
+	age: number,
+	fatness: number,
+	factor: number,
+) => {
+	const own = (base.sk ?? "")
+		.split(" ")
+		.filter((id) => id !== "" && !AGED_SKIN.has(id));
+	const add: string[] = [];
+	const g = genes.skin;
+	const light = ctx.skin !== undefined && SKIN_LIGHT.includes(ctx.skin);
+	// Skin ages in steps of SKIN_STAGE_YEARS from his mid 30s (a few years sooner or later per player, sooner at a stronger
+	// speed), so the details of a stage come together (fewer face changes, and fewer snapshots for retired players)
+	const stage = skinStage(age, genes, factor);
+	if (stage >= 0) {
+		add.push("fork-skin-eye-bags");
+		if (g.frown < 0.45) {
+			add.push("fork-skin-frown-lines");
+		}
+	}
+	// Sun spots on light skin, later liver spots (any skin, about half)
+	if (g.sun < 0.55 && stage >= 4) {
+		add.push("fork-skin-liver-spots");
+	} else if (light && g.sun < 0.55 && stage >= 1) {
+		add.push("fork-skin-sun-spots");
+	}
+	if (stage >= 2) {
+		add.push("fork-skin-nasolabial");
+		// Rosacea: some light-skinned men
+		if (light && g.rosacea < 0.15) {
+			add.push("fork-skin-rosacea");
+		}
+	}
+	if (stage >= 3 || (stage >= 2 && fatness > 0.6)) {
+		add.push("fork-skin-jowls");
+	}
+	if (stage >= 4) {
+		add.push("fork-skin-marionette");
+	}
+	// Acne marks once a teenager's acne clears (about 40%)
+	if (base.ml === "fork-acne" && g.acneMarks < 0.4 && age >= 22) {
+		add.push("fork-skin-acne-marks");
+	}
+	// Under-eye darkness the season after heavy minutes or a long injury
+	if (ctx.heavySeasons?.includes(ctx.born + age - 1)) {
+		add.push("fork-skin-under-eye-dark");
+	}
+	// Vitiligo spreads slowly (from round the eyes to round the mouth)
+	if (
+		own.includes("fork-skin-vitiligo-eyes") &&
+		g.vitiligo < 0.4 &&
+		age >= 30 + Math.floor(g.vitiligo * 25)
+	) {
+		add.push("fork-skin-vitiligo-mouth");
+	}
+	// Scars from facial injuries, for good, from the season after
+	for (const injury of ctx.facialInjuries ?? []) {
+		const scars = INJURY_SCARS[injury.type];
+		if (!scars || injury.season >= ctx.born + age) {
+			continue;
+		}
+		const u = seededUniform("faceScar", ctx.seed, injury.season, injury.type);
+		if (u < SCAR_CHANCE) {
+			add.push(scars[Math.floor((u / SCAR_CHANCE) * scars.length)]!);
+		}
+	}
+	// A double chin on a heavy face from the mid 30s
+	if (fatness >= 0.8 && stage >= 0 && !own.includes("fork-skin-double-chin")) {
+		add.push("fork-skin-double-chin");
+	}
+	return [...new Set([...own, ...add])].join(" ");
+};
+
 /**
  * The aging fields of a face at an age. base: the fields as generated (or as last edited, then ctx.baseAge is set).
  */
@@ -573,7 +850,7 @@ export const agedFields = (
 	const age = ctx.age;
 	const edited = ctx.baseAge !== undefined;
 	const from = ctx.baseAge ?? 0;
-	const out: FaceAgingFields = { ...base };
+	const out: FaceAgingFields = { ...EXTRA_FIELD_DEFAULTS, ...base };
 	const shaveShadow = () =>
 		`rgba(0,0,0,${round2(0.08 + 0.1 * seededUniform("shave", ctx.seed))})`;
 
@@ -598,6 +875,7 @@ export const agedFields = (
 			retiredYear: ctx.retiredYear,
 			staff: ctx.staff,
 			eyeInjurySeasons: ctx.eyeInjurySeasons,
+			external: ctx.external,
 		});
 		styled = { hi: events.hi, hb: events.hb };
 		out.hi = events.hi;
@@ -621,7 +899,17 @@ export const agedFields = (
 			hairLossSteps(genes, ctx, age, factor) -
 			(edited ? hairLossSteps(genes, ctx, from, factor) : 0);
 		const stage = Math.min(5, hairLossStageOf(styled.hi) + Math.max(0, steps));
-		const { id, shaved } = hairLossId(styled.hi, stage, genes);
+		// New faces have a hairline of their own (face.fork.hl): it recedes over his style for the first three stages, so the
+		// style stays (common/faceExtras.ts); a thinning crown and after still swap the style. A buzz goes bald at stage 3.
+		const layered =
+			ctx.hairline !== undefined &&
+			hairlineApplies(styled.hi) &&
+			hairLossStageOf(styled.hi) === 0 &&
+			(stage <= 2 || (stage === 3 && !BUZZED.has(styled.hi)));
+		const { id, shaved } = layered
+			? { id: styled.hi, shaved: false }
+			: hairLossId(styled.hi, stage, genes);
+		out.hr = layered ? stage : 0;
 		out.hi = id;
 		if (id !== styled.hi && out.hb !== undefined) {
 			out.hb = "none";
@@ -647,7 +935,24 @@ export const agedFields = (
 			(edited ? greyAt(genes, from, factor, genes.beardLead) : 0);
 		const baseBeard = base.bc ?? base.hc;
 		const extra = Math.min(0.15, retiredYears * 0.01);
-		out.hc = greyColor(base.hc, t + extra);
+		// New faces grey in a pattern (face.fork.gp): temples first, or salt and pepper, before it all goes grey
+		const total = t + extra;
+		// The pattern fades out once the rest has caught up (all grey)
+		const fadeOut = 1 - clamp((total - 0.6) / 0.3, 0, 1);
+		if (ctx.greyPattern === "temples") {
+			out.hc = greyColor(base.hc, Math.max(0, (total - 0.3) * 1.45));
+			out.gt = round2(clamp(total * 3, 0, 1) * fadeOut);
+		} else if (ctx.greyPattern === "salt") {
+			out.hc = greyColor(base.hc, Math.max(0, (total - 0.18) * 1.25));
+			out.gt = round2(clamp(total * 2.2, 0, 1) * fadeOut);
+		} else {
+			out.hc = greyColor(base.hc, total);
+		}
+		// Some beards grey in a stripe down the chin first
+		out.cs =
+			genes.skin.chinStripe < 0.25 && tb + extra >= 0.06 && tb + extra < 0.55
+				? 1
+				: 0;
 		const beard = greyColor(baseBeard, tb + extra);
 		out.bc = beard === out.hc ? undefined : beard;
 	}
@@ -725,9 +1030,24 @@ export const agedFields = (
 	if (!edited) {
 		out.fh = events ? events.fh : facialHairAt(base.fh, genes, ctx, age);
 	}
+	if (!edited) {
+		out.fh = youthfulBeard(out.fh, age, genes.skin.shadowAge);
+	}
 	if (out.fh === "none") {
 		delete out.bc;
 	}
+	if (facialHairTier(out.fh) < 3) {
+		out.cs = 0;
+	}
+
+	// 7. Skin with age (the face ideas): spots, bags, lines, jowls, scars, under-eye darkness
+	out.sk = skinAt(base, genes, ctx, age, out.ft, factor);
+	// Old age: ears and nose a little larger, brows thinner at the outer end, lobe creases; ear hair for some older staff
+	const skinStep = skinStage(age, genes, factor);
+	out.ag = skinStep >= 7 ? 3 : skinStep >= 6 ? 2 : skinStep >= 4 ? 1 : 0;
+	out.eh = ctx.staff && age >= 58 && genes.skin.earHair < 0.35 ? 1 : 0;
+	// The beard shadow (facesjs' head shave over the lower face) shows from his late 20s
+	out.nf = hasShave(out.sh) && age < genes.skin.shadowAge ? 1 : 0;
 
 	return out;
 };
@@ -770,9 +1090,18 @@ export const ageFaceForSeason = (
 	if (state.b.ac === undefined || state.b.gl === undefined) {
 		state.b = { ...state.b, ac: current.ac, gl: current.gl };
 	}
+	const extra = (face as FaceWithExtra).fork;
 	const fields = agedFields(
 		state.b,
-		{ ...ctx, age: ctx.season - ctx.born, baseAge: state.ba },
+		{
+			skin: face.body?.color,
+			hairline: extra?.hl,
+			greyPattern: extra?.gp,
+			external: aging?.x,
+			...ctx,
+			age: ctx.season - ctx.born,
+			baseAge: state.ba,
+		},
 		options,
 	);
 	const first = Object.keys(state.h).length === 0;
@@ -791,7 +1120,7 @@ export const ageFaceForSeason = (
 		!ctx.sparse ||
 		ctx.sparse.force ||
 		Object.keys(diff).some(
-			(key) => key !== "hc" && key !== "bc" && key !== "ft",
+			(key) => key !== "hc" && key !== "bc" && key !== "ft" && key !== "gt",
 		) ||
 		Math.abs(fields.ft - before.ft) >= SPARSE_FATNESS;
 	if (
@@ -902,7 +1231,15 @@ const snapshotFields = (
 	season: number,
 ) => {
 	// Accessories weren't in the first snapshot of faces aged before they were tracked: start from the generated ones
-	let fields: Partial<FaceAgingFields> = {};
+	// The face ideas' fields weren't in snapshots stored before them: start from his generated ones (or their defaults)
+	let fields: Partial<FaceAgingFields> = {
+		...EXTRA_FIELD_DEFAULTS,
+		...Object.fromEntries(
+			Object.keys(EXTRA_FIELD_DEFAULTS)
+				.filter((key) => (aging.b as any)[key] !== undefined)
+				.map((key) => [key, (aging.b as any)[key]]),
+		),
+	};
 	if (aging.b.ac !== undefined) {
 		fields.ac = aging.b.ac;
 	}

@@ -160,6 +160,14 @@ const makeSimilar = async (existingRelative: Player, newRelative: Player) => {
 			relative: existingRelative.faceAging
 				? applyAgingFields(existingRelative.face, existingRelative.faceAging.b)
 				: existingRelative.face,
+			age: g.get("season") - newRelative.born.year,
+			country: newRelative.born.loc,
+			height: newRelative.hgt,
+			weight: newRelative.weight,
+			// Brothers born the same year: twins (the same face apart from hair and beard)
+			twin:
+				existingRelative.born.year === newRelative.born.year &&
+				existingRelative.draft.year === newRelative.draft.year,
 		});
 		// A new face, so a clean aging state for it; hair loss and greying run in the family (common/faceAging.ts
 		// familyFaceGenes): his relative's family seed, or the relative himself
