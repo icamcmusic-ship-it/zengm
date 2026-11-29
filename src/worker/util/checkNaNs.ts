@@ -1,13 +1,26 @@
-// Check all properties of an object for NaN
-const checkObject = (
-	obj: any,
-	foundNaN?: boolean,
-	replace?: boolean,
-): boolean => {
-	foundNaN = foundNaN ?? false;
-	replace = replace ?? false;
+// Check all properties of an object for NaN, optionally replacing them with 0. This runs on every object written to IndexedDB (like
+// every row of an imported league file, hundreds of MB for a big one), so it's written to be fast: arrays are looped over by index
+// rather than by Object.keys (which makes a string for every index), and each value is read once.
+const checkObject = (obj: any, replace: boolean): boolean => {
+	let foundNaN = false;
 
-	if (obj === null || obj === undefined) {
+	if (Array.isArray(obj)) {
+		for (let i = 0; i < obj.length; i++) {
+			const value = obj[i];
+			if (typeof value === "object") {
+				if (value !== null && checkObject(value, replace)) {
+					foundNaN = true;
+				}
+			} else if (typeof value === "number" && Number.isNaN(value)) {
+				foundNaN = true;
+
+				if (replace) {
+					obj[i] = 0;
+				}
+			}
+		}
+
+		// (named properties on an array, which league data doesn't have, are not checked)
 		return foundNaN;
 	}
 
@@ -45,9 +58,12 @@ const checkObject = (
 	}
 
 	for (const prop of Object.keys(obj)) {
-		if (typeof obj[prop] === "object" && obj[prop] !== null) {
-			foundNaN = checkObject(obj[prop], foundNaN, replace);
-		} else if (Number.isNaN(obj[prop])) {
+		const value = obj[prop];
+		if (typeof value === "object") {
+			if (value !== null && checkObject(value, replace)) {
+				foundNaN = true;
+			}
+		} else if (typeof value === "number" && Number.isNaN(value)) {
 			foundNaN = true;
 
 			if (replace) {
@@ -66,7 +82,7 @@ const wrap = (parent: any, name: any, wrapper: (x: unknown) => unknown) => {
 
 const wrapperNaNChecker = (_super: unknown) => {
 	return function (obj: unknown, ...args: unknown[]) {
-		/*if (checkObject(obj)) {
+		/*if (checkObject(obj, false)) {
 			const error = new Error("NaN found before writing to IndexedDB");
 			void toUI("bugsnagNotify", [
 				error,
@@ -79,9 +95,11 @@ const wrapperNaNChecker = (_super: unknown) => {
 			]);
 
 			// Try to recover gracefully
-			checkObject(obj, false, true); // This will update obj
+			checkObject(obj, true); // This will update obj
 		}*/
-		checkObject(obj, false, true); // This will update obj
+		if (typeof obj === "object" && obj !== null) {
+			checkObject(obj, true); // This will update obj
+		}
 
 		// @ts-expect-error because annotating this seems to cause runtime errors
 		return _super.call(this, obj, ...args);
