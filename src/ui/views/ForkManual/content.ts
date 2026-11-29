@@ -287,7 +287,7 @@ export const MANUAL_SECTIONS: ManualSection[] = [
 				title: "Play-by-play",
 				where: "Live game view; box scores",
 				toggle:
-					"Play-by-Play Flavor, Live Play-by-Play, Box Score Play-by-Play (Always show / on button press) — on / on; Games to Save Play-by-Play For (all, my team, none)",
+					"Play-by-Play Flavor, Live Play-by-Play, Box Score Play-by-Play (Always show / on button press) — on / on; Save Play-By-Play (all games; my team, others for a week — new league default; my team; none)",
 				body: [
 					"Varied, ratings-aware wording for every play (shot types, passes, fouls with foul counts, bonus, runs, milestones, quarter summaries, starting lineups at the tip, real charges). Text only: results are identical with or without it. Box scores can show the saved play-by-play.",
 				],
@@ -938,6 +938,17 @@ export const MANUAL_SECTIONS: ManualSection[] = [
 				title: "Face Style Gallery",
 				where: "Tools → Face Style Gallery (in or out of a league)",
 				body: ["See every option of each face part drawn on sample faces."],
+			},
+			{
+				title: "Performance tips",
+				where:
+					"Tools → League Settings (General: Save Play-By-Play) and the League Extras tab",
+				body: [
+					'Save Play-By-Play: "My team\'s games, other games for a week" (the default for new leagues) keeps play-by-play for good only for your team\'s games, playoff games and games with a note or a statistical feat. It is the biggest part of a box score, so this cuts memory, disk use, saving and loading time a lot in long leagues. "My team\'s games only" or "None" save even more; "All games" keeps everything as before.',
+					"While a long sim runs, the page you have open is redrawn about once a second instead of after every day, so simming from a heavy page (Newspaper, Power Rankings, a big table) costs much less. For the fastest sims, sim from the dashboard or a light page.",
+					"Measured costs of a simmed season (on a fast machine, the whole regular season and playoffs take about 50 s of CPU with everything on): saving play-by-play for all games about +5 s, Player Traits +3 s, Injury Depth +2.5 s, Matchup Defense, Shot Share Model, Advanced Tracking Stats and 2K Badges about +2 s each; Archetypes cost nothing during the season but about +8 s when a league is created and +6 s each offseason. Newsroom pages (Newspaper, Storylines, Wrapped) and the Scouting System cost very little; switching one off stops its background work.",
+					"Delete Old Data (Tools → Danger) shows which kinds of data take the most space and can remove old box scores and logs, which makes long leagues load and save faster.",
+				],
 			},
 			{
 				title: "Delete Old Data storage sizes",
