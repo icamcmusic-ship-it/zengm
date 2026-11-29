@@ -63,10 +63,10 @@ export const SIM_FIX_EXPANDED_COMPOSITE_WEIGHTS: CompositeWeights<string> = {
 
 // Make probability = intercept + slope * composite. Stock: mid-range 0.42 + 0.32 c, post 0.34 + 0.32 c. Steeper slopes so the skill
 // matters more, intercepts so the league percentages stay the same
-export const SIM_FIX_MID_RANGE = { intercept: 0.343, slope: 0.5 };
+export const SIM_FIX_MID_RANGE = { intercept: 0.327, slope: 0.5 };
 // Post-ups: slope 0.6 (was 0.5, ratings audit R4) so an elite post scorer is efficient enough to feed, the intercept cut to keep the
 // league's post FG%
-export const SIM_FIX_LOW_POST = { intercept: 0.203, slope: 0.6 };
+export const SIM_FIX_LOW_POST = { intercept: 0.193, slope: 0.6 };
 // Mid-range shot choice on self-created, late-clock (lateClock seconds or less) and late-game isolation shots: the mid-range weight x
 // 1 + k (mid-range make - three-point composite - center), within ±max (GameSim midSelfTilt). center is about the league's mean gap
 // on those shots, so the league's mid-range rate stays put
@@ -74,7 +74,7 @@ export const SIM_FIX_MID_SELF = { k: 2, max: 0.4, center: 0, lateClock: 6 };
 // Three-pointers: the stock make squashed the composite above 0.55 to two thirds (and Matchup Defense's knee kept a quarter of what was
 // left above 0.68 of that), so a 90 three-point shooter made barely more than a 65. The make reads the composite unsquashed, with the help
 // defense's knee (ATTENTION.makeExcess above knee) only for the very best
-export const SIM_FIX_THREE = { intercept: 0.36, slope: 0.3, knee: 0.85 };
+export const SIM_FIX_THREE = { intercept: 0.352, slope: 0.3, knee: 0.85 };
 
 // Transition possessions (realistic possession model) lean toward the rim and away from post-ups
 export const SIM_FIX_TRANSITION = { rim: 1.6, post: 0.3 };
@@ -95,9 +95,9 @@ export const SIM_FIX_TRANSITION = { rim: 1.6, post: 0.3 };
 //   threeKnee, times threeScale (so the league's 3PA rate stays put). Its factors stack (three-point composite, Hunt threes, spacing,
 //   kick-outs, play types...), and the best shooters took up to 20 threes a game, three quarters of their shots
 export const SIM_FIX_SHOT_CHOICE = {
-	mid: 0.9,
-	rim: 1.06,
-	post: 0.34,
+	mid: 0.93,
+	rim: 1.03,
+	post: 0.36,
 	multMin: 0.4,
 	multMax: 2.5,
 	baseFloor: 0.02,
@@ -108,7 +108,7 @@ export const SIM_FIX_SHOT_CHOICE = {
 	trailBy2Rim: 1.5,
 	threeKnee: 0.4,
 	threeExcess: 0.12,
-	threeScale: 1.26,
+	threeScale: 1.21,
 	threeVsMid: 1.5,
 	threeVsMidMax: 0.25,
 };

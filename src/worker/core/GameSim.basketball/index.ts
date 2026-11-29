@@ -386,13 +386,13 @@ type CompositeRating =
 	| "creation";
 // Expanded ratings calibration (see docs/native-features.md, Expanded ratings): keeps league blocks and field goal percentages the same as with the
 // setting off
-const EXPANDED_BLK_FACTOR = 1.07;
+const EXPANDED_BLK_FACTOR = 1.17;
 const EXPANDED_BLK_JUMPER_FACTOR = 0.9;
 const EXPANDED_FINISH_OVER = 1.5;
 const EXPANDED_LENGTH_REF = 0.5;
 const EXPANDED_INTERIOR_OFFSET = 0.006;
 const EXPANDED_PERIMETER_OFFSET = 0.008;
-const EXPANDED_STL_FACTOR = 1.01;
+const EXPANDED_STL_FACTOR = 1.034;
 
 // Perimeter Defense: how much the perimeter defense composite tilts who is credited with a steal, and how much of the stealing
 // composite's power (4) it takes back. The two composites are close (speed, defense), so without the damping the pick went as about
@@ -414,10 +414,10 @@ export const EXPANDED_REB = { base: 1, k: 0.748 };
 // Intercept of the at-rim make (drives and putbacks: intercept + 0.41 x composite; stock 0.54). With expanded ratings the at-rim
 // composite reads finishing (dnk) more and height less (ratings audit R3, EXPANDED_COMPOSITE_WEIGHTS.shootingAtRim), which moves its
 // league mean a little; this keeps the league's rim FG%
-export const EXPANDED_RIM_MAKE = { intercept: 0.539 };
+export const EXPANDED_RIM_MAKE = { intercept: 0.531 };
 // Share of the turnover denominator that is ball security (the rest is dribbling and passing, as with the setting off)
 const EXPANDED_BSC_SHARE = 0.6;
-const EXPANDED_TOV_FACTOR = 1.012;
+const EXPANDED_TOV_FACTOR = 1.048;
 // How much of the catch-and-shoot / off-the-dribble gap a jumper's make probability gets (assisted: + gap / 2, unassisted: - gap / 2)
 const EXPANDED_JUMPER_STYLE = 0.32;
 const EXPANDED_JUMPER_OFFSET = 0.003;
