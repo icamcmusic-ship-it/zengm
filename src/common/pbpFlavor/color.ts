@@ -4,7 +4,7 @@
 // generator (never Math.random), so none of it can change a game.
 import { pickV } from "./variety.ts";
 import type { Rng } from "./rng.ts";
-import { aNum, cap, poss, type FPlayer } from "./types.ts";
+import { aNum, bare as bareTeam, cap, poss, type FPlayer } from "./types.ts";
 
 export const ordinal = (n: number) => {
 	const s = ["th", "st", "nd", "rd"];
@@ -264,11 +264,26 @@ export class ShootingNotes {
 // ---- reactions ----
 export const benchLine = (
 	rng: Rng,
-	kind: "hustle" | "move" | "block",
+	kind: "hustle" | "move" | "block" | "dunk" | "charge",
 	team: string,
 	who: string,
 ) => {
 	const Team = cap(team);
+	// content4: the bench gets up on a dunk or a charge
+	if (kind === "dunk") {
+		return pickV(rng, [
+			`The whole ${bareTeam(team)} bench is on its feet after that dunk.`,
+			`Towels are waving on ${team} bench.`,
+			`${Team} bench erupts.`,
+		]);
+	}
+	if (kind === "charge") {
+		return pickV(rng, [
+			`The whole ${bareTeam(team)} bench is on its feet after that charge.`,
+			`${Team} bench jumps up to celebrate the charge.`,
+			`${who} gets mobbed by the bench at the next whistle.`,
+		]);
+	}
 	if (kind === "hustle") {
 		return pickV(rng, [
 			`${Team} bench is up to help ${who} off the floor.`,

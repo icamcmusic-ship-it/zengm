@@ -20,6 +20,21 @@ export type ActionKind =
 	| "handoff"
 	| "leak-out"
 	| "outlet"
+	// named actions and situations (content4)
+	| "chicago"
+	| "zipper"
+	| "floppy"
+	| "iverson-cut"
+	| "pistol"
+	| "ghost-screen"
+	| "short-roll"
+	| "extra-pass"
+	| "decoy"
+	| "drag-screen"
+	| "reset"
+	| "inbound-set"
+	| "hit-ahead"
+	| "trailer"
 	// what the defense did
 	| "switch"
 	| "double-team"
@@ -68,6 +83,20 @@ export const ACTION_KINDS: readonly ActionKind[] = [
 	"handoff",
 	"leak-out",
 	"outlet",
+	"chicago",
+	"zipper",
+	"floppy",
+	"iverson-cut",
+	"pistol",
+	"ghost-screen",
+	"short-roll",
+	"extra-pass",
+	"decoy",
+	"drag-screen",
+	"reset",
+	"inbound-set",
+	"hit-ahead",
+	"trailer",
 	"switch",
 	"double-team",
 	"zone",
@@ -589,6 +618,13 @@ export const setPlay = (
 		defense: string;
 		// a late-game isolation: the go-ahead or tying shot in the last seconds, unassisted (the floor clears for the closer)
 		iso?: boolean;
+		// content4: the defense's pick-and-roll coverage, from its coach's system ("drop", "blitz", "packPaint", "switch"; undefined: none
+		// known), the name of its zone ("2-3"), a shot early in the shot clock after a stop (a drag screen in semi-transition), and the
+		// seconds left on the shot clock when a stalled possession was reset (a re-screen)
+		cov?: string;
+		zoneName?: string;
+		early?: boolean;
+		reset?: number;
 	},
 ): SetResult | null => {
 	if (o.iso && !o.ast && o.zone !== "post") {
@@ -957,6 +993,137 @@ export const setPlay = (
 			}
 		}
 	}
+	// ---- content4: named actions, the pick-and-roll coverage, the zone by name, early offense, a reset, the decoy ----
+	const Def = cap(o.defense);
+	const wing = !big(p);
+	if (A && an) {
+		const third = others.length > 0 ? others[0] : undefined;
+		if (o.zone === "three" || o.zone === "mid") {
+			if (screener && wing) {
+				add(
+					0.3,
+					`Chicago action: ${n} comes off the pin-down into a hand-off from ${an}.`,
+					"chicago",
+				);
+				add(
+					0.25,
+					`${Off} run floppy: ${n} picks a side off the baseline screens.`,
+					"floppy",
+				);
+			}
+			if (wing) {
+				add(0.25, `${n} comes up off the zipper screen to the top.`, "zipper");
+				add(0.2, `${n} runs the Iverson cut across the elbows.`, "iverson-cut");
+				add(
+					0.2,
+					`${Off} flow into pistol action on the wing, ${an} and ${n} in a two-man game.`,
+					"pistol",
+				);
+			}
+		}
+		if (o.zone === "three") {
+			if (big(p) && r.tp >= 45) {
+				add(0.9, `${n} ghosts the screen and pops to the arc.`, "ghost-screen");
+			}
+			if (big(A) && A.R.pss >= 45) {
+				add(
+					0.9,
+					`${an} catches it on the short roll and finds the shooter.`,
+					"short-roll",
+				);
+			}
+		}
+		if (o.zone === "rim" && big(A) && A.R.pss >= 45 && !big(p)) {
+			add(
+				0.4,
+				`${an} catches it on the short roll and finds the cutter.`,
+				"short-roll",
+			);
+		}
+		if (o.zone === "three" || o.zone === "mid") {
+			if (third) {
+				add(
+					0.8,
+					`${third.name} swings it, and ${an} makes the extra pass.`,
+					"extra-pass",
+				);
+			}
+		}
+		// the decoy: a star with the ball draws two, and a lesser scorer is left open
+		const star = (q: FPlayer) => (q.R.drb + q.R.oiq + q.R.fg + q.R.tp) / 4;
+		if (
+			(o.zone === "three" || o.zone === "rim") &&
+			star(A) >= 60 &&
+			star(A) >= star(p) + 8
+		) {
+			add(
+				0.6,
+				`Everybody's eyes on ${an}, and that leaves ${n} all alone.`,
+				"decoy",
+			);
+			add(
+				0.4,
+				`${an} draws two defenders, and ${n} is the one left open.`,
+				"decoy",
+			);
+		}
+		if (zone && o.zoneName && o.zone !== "rim") {
+			add(0.6, `${Off} work the ball around the ${o.zoneName} zone.`, "zone");
+			add(
+				0.4,
+				`${an} finds the hole in the middle of the ${o.zoneName}.`,
+				"zone",
+			);
+		}
+	} else if (o.zone !== "post") {
+		const handler = r.drb >= 55 || r.pss >= 60;
+		if (handler && screener) {
+			const sn = screener.name;
+			// the coverage the defense plays on the pick-and-roll, from its coach's system
+			if (o.cov === "drop" && o.zone !== "rim") {
+				add(
+					0.8,
+					`${Def} drop their big on the screen from ${sn}, and ${n} has room to pull up.`,
+					"pick-and-roll",
+				);
+			} else if (o.cov === "blitz") {
+				add(
+					0.8,
+					`${Def} blitz ${n} off the screen from ${sn}, and he splits the trap.`,
+					"pick-and-roll",
+				);
+			} else if (o.cov === "packPaint" && o.zone !== "rim") {
+				add(
+					0.8,
+					`${Def} go under the screen from ${sn}, daring ${n} to shoot.`,
+					"pick-and-roll",
+				);
+			} else if (o.cov === "switch" && D) {
+				add(
+					0.5,
+					`${Def} switch the screen from ${sn}, and ${n} goes at ${D.name}.`,
+					"pick-and-roll",
+				);
+			}
+			if (o.early && o.zone !== "three") {
+				add(
+					2,
+					`Drag screen from ${sn} in early offense, and ${n} turns the corner.`,
+					"drag-screen",
+				);
+			}
+			if (o.reset !== undefined && o.reset >= 3) {
+				add(
+					2,
+					`The first action goes nowhere; ${o.offense} reset with a high screen from ${sn} and ${o.reset} on the clock.`,
+					"reset",
+				);
+			}
+		}
+		if (zone && o.zoneName && o.zone !== "rim") {
+			add(0.5, `${n} finds a gap in the ${o.zoneName}.`, "zone");
+		}
+	}
 	const x = pickW(rng, freshOnly(rows));
 	return x ? { text: x[1], action: x[2] } : null;
 };
@@ -1054,6 +1221,41 @@ const isoSet = (
 				"isolation",
 			]);
 		}
+	}
+	// content4: the isolation's variants. The mismatch hunt (he calls for the switch and gets a big on him), the elbow isolation, and a
+	// wing posting up his man from the wing
+	const tall =
+		o.defs.length > 0
+			? o.defs.reduce((a, b) => (b.R.hgt > a.R.hgt ? b : a))
+			: undefined;
+	if (tall && tall.R.hgt >= o.p.R.hgt + 15) {
+		rows.push(
+			[
+				0.25,
+				`${n} calls for the switch, gets ${tall.name} on him and isolates.`,
+				"isolation",
+			],
+			[
+				0.15,
+				`${n} hunts the mismatch: ${tall.name} is switched onto him, and everyone clears out.`,
+				"isolation",
+			],
+		);
+	}
+	if (o.zone === "mid" && !/baseline|corner|wing|block/i.test(o.line)) {
+		rows.push([0.4, `${n} isolates at the elbow.`, "isolation"]);
+	}
+	if (
+		o.zone === "mid" &&
+		o.p.R.hgt < 55 &&
+		o.p.R.stre >= 50 &&
+		!/drives?\b|pull-?up|pulls up|step-?back|three/i.test(o.line)
+	) {
+		rows.push([
+			0.5,
+			`${n} backs his man down from the wing, an isolation on the block.`,
+			"isolation",
+		]);
 	}
 	const x = pickW(rng, freshOnly(rows));
 	return x ? { text: x[1], action: x[2] } : null;
