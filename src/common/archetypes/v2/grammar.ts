@@ -20,6 +20,12 @@ import type {
 } from "../types.ts";
 
 import { HONEST_ROLES } from "./honest.ts";
+import {
+	compactName,
+	dedupeDescs,
+	describeDynamic,
+	ideaClash,
+} from "./naming.ts";
 export type PosGroup = "guard" | "wing" | "big";
 export const GROUP_OF: Record<Pos, PosGroup> = {
 	PG: "guard",
@@ -2637,7 +2643,9 @@ export const compatible = (
 		// (archv3: "2-Way" on a defender's role says defense twice: "2-Way Lock", "2-Way Shot Eraser"; a word that reads
 		// against the role: "3PT Maestro", "Rim-Rocking Maestro")
 		(DEFENSIVE_ROLES.has(role.key) && descs.some((d) => d.key === "twoWay")) ||
-		descs.some((d) => CLASHES[role.key]?.includes(d.key))
+		descs.some((d) => CLASHES[role.key]?.includes(d.key)) ||
+		// archnaming: no two words that say the same thing ("Ball-Handling Point", "Physical Bulldozer")
+		ideaClash(role, descs)
 	) {
 		return false;
 	}
@@ -2750,6 +2758,29 @@ export const composeName = (
 		...orderDescs(descs).map((d) => descWord(d, pick, group)),
 		roleWord(role, group, shortForm(role, descs), pick),
 	].join(" ");
+// archnaming: the name as shown. composeName stays the full wording (the reading parses it for concepts and families);
+// the label a person reads drops same-idea words and collapses a name past three words (or a position word carrying
+// two skill words) to the pair's own name (naming.ts PAIR_NAMES), else trims it to three words. A function of the id
+// alone, so stored labels read the new way without a re-run.
+export const displayName = (
+	role: RoleDef,
+	descs: readonly DescDef[],
+	group: PosGroup,
+	pick?: WordPick,
+): string => {
+	const { descs: dd, defPair } = dedupeDescs(role, orderDescs(descs));
+	const full = composeName(role, dd, group, pick);
+	if (comboName(role, dd, group)) return full;
+	return compactName(
+		role,
+		dd,
+		group,
+		full,
+		(d) => descWord(d, pick, group),
+		roleWord(role, group, shortForm(role, dd), pick),
+		defPair,
+	).name;
+};
 // The role's short form ("Bully", "Creator") follows a style or skill word; after 2-Way alone the role keeps its whole
 // name where the short form is no name of its own ("2-Way Post Bully", not "2-Way Bully": archv3)
 const FULL_AFTER_2WAY: ReadonlySet<string> = new Set([
@@ -3160,10 +3191,12 @@ export const composedArchetype = (
 	let out: Archetype | null = null;
 	if (parsed) {
 		const { role, descs, group, pick } = parsed;
-		const name = composeName(role, descs, group, pick);
+		const name = displayName(role, descs, group, pick);
+		// archnaming: the profile and family come from every word of the id, not from the shorter display name
+		const fullName = composeName(role, descs, group, pick);
 		const w: Archetype["w"] = {};
 		const tags = new Set<string>();
-		for (const c of conceptsOf(name)) {
+		for (const c of conceptsOf(fullName)) {
 			for (const [k, v] of Object.entries(c.w)) {
 				w[k as keyof typeof w] = Math.max(w[k as keyof typeof w] ?? 0, v!);
 			}
@@ -3172,13 +3205,20 @@ export const composedArchetype = (
 			}
 		}
 		const positions = POSITIONS_OF[group];
-		const fam = role.family ?? familyOf(name, positions[1]);
+		const fam = role.family ?? familyOf(fullName, positions[1]);
 		out = {
 			id,
 			name,
 			group: GROUP_TO_ARCH[group],
 			family: FAMILY_TO_OLD[fam],
-			desc: describe(role, descs),
+			// archnaming: every word of the name says something in the description
+			desc: describeDynamic(
+				role,
+				dedupeDescs(role, orderDescs(descs)).descs,
+				group,
+				(d) => CUSTOM_PHRASE[d.concept] ?? CONCEPT_PHRASE.get(d.concept),
+				(r) => describe(r, []),
+			),
 			w,
 			hgt: [0, 100],
 			positions,
