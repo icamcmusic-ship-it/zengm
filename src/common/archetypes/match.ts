@@ -66,21 +66,30 @@ export const buildNorms = (
 		pos: isPos(r.pos) ? r.pos : positionOf(r.ratings),
 	}));
 	const base = baseNorms ?? buildBaseNorms(withPos);
+	// (prepare only reads the norms, so one object does for everyone)
+	const baseReading = { ...base, match: {} };
 	const prepared = withPos.map((r) => ({
-		...prepare(r.ratings, { ...base, match: {} }, { pos: r.pos, age: r.age }),
+		...prepare(r.ratings, baseReading, { pos: r.pos, age: r.age }),
 		pos: r.pos,
 	}));
+	// perf: an archetype's peers are only looked for at the positions it allows (its prior depends on nothing else). The
+	// values are sorted below, so the order they are gathered in doesn't matter
+	const preparedByPos = Map.groupBy(prepared, (p) => p.pos);
 	const match: Norms["match"] = {};
 	for (const a of archetypes) {
-		const inGate = prepared
+		const inGate: number[] = [];
+		for (const [pos, players] of preparedByPos) {
 			// His peers: players inside the height gate at positions the archetype allows
-			.filter(
-				(p) =>
-					gateFactor(p.hgt, a.hgt) >= 0.9 &&
-					(archetypePrior(a, p.pos) ?? -Infinity) > -1,
-			)
-			.map((p) => rawMatch(a, p.z, p.hgt, p.skills, p.expanded))
-			.sort((x, y) => x - y);
+			if (!((archetypePrior(a, pos) ?? -Infinity) > -1)) {
+				continue;
+			}
+			for (const p of players) {
+				if (gateFactor(p.hgt, a.hgt) >= 0.9) {
+					inGate.push(rawMatch(a, p.z, p.hgt, p.skills, p.expanded));
+				}
+			}
+		}
+		inGate.sort((x, y) => x - y);
 		// Too few peers (a small league, or a very rare body type): reuse the reference league's table rather than read him
 		// against everyone, which would make any player look like an exceptional fit for an archetype nobody in the league has
 		if (inGate.length < 40 && fallback?.match[a.id]) {

@@ -233,6 +233,29 @@ describe("AI trait valuation in a league", () => {
 			}
 		});
 
+		test("the cache notices a changed player and a changed roster", () => {
+			g.setWithoutSavingToDB("playerTraits", true);
+			const getFactor = makeAiTraitValueFactorCache();
+			const teamPlayers = makeTeam(2, 20, 30);
+			const team = getFactor.teamContext(teamPlayers);
+			// An unchanged roster gets the same context back
+			assert.strictEqual(getFactor.teamContext([...teamPlayers]), team);
+			const p = makePlayer({ ego: 10, temper: 10 });
+			const before = getFactor(p, { team });
+			assert.strictEqual(getFactor(p, { team }), before);
+			// New trait seeds (God Mode): read again, like the uncached version
+			setTraitScores(p, { ego: 95, temper: 95 });
+			assert.strictEqual(
+				getFactor(p, { team }),
+				getAiTraitValueFactor(p, { team }),
+			);
+			assert.notStrictEqual(getFactor(p, { team }), before);
+			// A different roster gets a different context
+			const team2 = getFactor.teamContext(teamPlayers.slice(1));
+			assert.notStrictEqual(team2, team);
+			assert.deepEqual(team2, getAiTraitTeamContext(teamPlayers.slice(1)));
+		});
+
 		test("averages ~1 over the league when every team values every other team's players", () => {
 			g.setWithoutSavingToDB("playerTraits", true);
 			const getFactor = makeAiTraitValueFactorCache();

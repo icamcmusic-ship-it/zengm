@@ -1,4 +1,4 @@
-import { PLAYER } from "../../../common/constants.ts";
+import { PHASE, PLAYER } from "../../../common/constants.ts";
 import { player, team } from "../index.ts";
 import getBest from "./getBest.ts";
 import {
@@ -88,6 +88,22 @@ const veteranMinimumSigning = <
 	return freeAgents.find((p) => usefulVeteran(p, values, t.strategy));
 };
 
+let traitFactorCache:
+	| { key: string; cache: ReturnType<typeof makeAiTraitValueFactorCache> }
+	| undefined;
+const getDailyTraitFactorCache = () => {
+	// During the season games change ratings in place (injuries), so only the offseason, when nobody plays, keeps it
+	if (g.get("phase") <= PHASE.PLAYOFFS) {
+		traitFactorCache = undefined;
+		return makeAiTraitValueFactorCache();
+	}
+	const key = `${g.get("lid")}|${g.get("season")}|${g.get("phase")}`;
+	if (traitFactorCache?.key !== key) {
+		traitFactorCache = { key, cache: makeAiTraitValueFactorCache() };
+	}
+	return traitFactorCache.cache;
+};
+
 const autoSign = async () => {
 	const players = await idb.cache.players.indexGetAll(
 		"playersByTid",
@@ -101,8 +117,9 @@ const autoSign = async () => {
 	// List of free agents, sorted by value
 	let playersSorted = orderBy(players, "value", "desc");
 
-	// Player traits: the same free agents are valued by every team, so remember their trait factors
-	const getTraitFactor = makeAiTraitValueFactorCache();
+	// Player traits: the same free agents are valued by every team, so remember their trait factors. perf: kept from one day of
+	// free agency to the next (each remembered part is checked against what it was computed from)
+	const getTraitFactor = getDailyTraitFactorCache();
 
 	// Randomly order teams
 	const teams = await idb.cache.teams.getAll();
