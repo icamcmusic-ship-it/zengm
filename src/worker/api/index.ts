@@ -158,6 +158,7 @@ import {
 import addFirstNameShort from "../util/addFirstNameShort.ts";
 import statsBaseball from "../core/team/stats.baseball.ts";
 import { extraRatings } from "../views/playerRatings.ts";
+import { getDraftScoutingSeasons } from "../views/draftScouting.ts";
 import {
 	groupByUnique,
 	last,
@@ -7197,6 +7198,8 @@ const api = {
 		realtimeUpdate,
 		regenerateDraftClass,
 		regenerateAllDraftClasses,
+		// Draft Scouting: the classes of another page
+		draftScoutingSeasons: getDraftScoutingSeasons,
 		regenerateSchedule,
 		releasePlayer,
 		stashDraftPick,

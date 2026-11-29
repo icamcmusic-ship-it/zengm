@@ -26,6 +26,8 @@ import ovr from "../player/ovr.ts";
 import { ovrV2On } from "../player/ratingsModelSwitch.ts";
 
 let indexPromise: Promise<RealCompIndex | undefined> | undefined;
+// (the index once it is built: the background warm-up only uses it then, see warmRealComps)
+let loadedIndex: RealCompIndex | undefined;
 let failedAt = 0;
 let loader: () => Promise<unknown> = loadDataBasketball;
 
@@ -39,7 +41,8 @@ export const getRealCompIndex = (): Promise<RealCompIndex | undefined> => {
 		}
 		indexPromise = (async () => {
 			try {
-				return buildRealCompIndex((await loader()) as any);
+				loadedIndex = buildRealCompIndex((await loader()) as any);
+				return loadedIndex;
 			} catch {
 				failedAt = Date.now();
 				indexPromise = undefined;
@@ -128,6 +131,65 @@ export const compsForInput = (
 	});
 };
 
+// The prospects of one class: what each one is matched with, his level read as his standing in his class
+const classCompInputs = (list: Player[]) => {
+	const inputs = list.map((p) => shownCompInput(p));
+	const levels = inputs.map((x) =>
+		ratingsLevel(COMP_RATINGS.map((key) => x.ratings[key])),
+	);
+	const order = levels.map((_, i) => i).sort((a, b) => levels[a]! - levels[b]!);
+	const pct = new Array<number>(list.length);
+	// (a class holds more prospects than ever make the league, and every real player made it: a class's standing is
+	// stretched so its bottom part lines up with the real rookies at the bottom, not with the middle of the real pool)
+	order.forEach((i, rank) => {
+		const classPct = list.length > 1 ? rank / (list.length - 1) : 0.5;
+		pct[i] =
+			Math.round(
+				100 * Math.max(0, Math.min(1, 1 - (1 - classPct) * CLASS_STRETCH)),
+			) / 100;
+	});
+	return { inputs, pct };
+};
+
+/**
+ * Background warm-up (Draft Scouting): each prospect's closest real seasons, which are kept (candidatesFor), so the first visit
+ * doesn't wait for them (~1.5 ms a prospect). classes: the prospects of each class, in the order the page reads them, so the
+ * standings, and so the kept answers, are the same. Stops when stop() says so, and yields between prospects.
+ */
+export const warmRealComps = async (
+	classes: Player[][],
+	stop: () => boolean,
+	pause: () => Promise<unknown>,
+) => {
+	// Only once the data is loaded (a page with comps was opened this session): the warm-up never loads the real players
+	// file (~13 MB) itself
+	if (!realCompsOn() || !loadedIndex) {
+		return;
+	}
+	const index = loadedIndex;
+	for (const list of classes) {
+		const prospects = list.filter(
+			(p) => p.tid === PLAYER.UNDRAFTED && p.ratings.length > 0,
+		);
+		if (prospects.length === 0) {
+			continue;
+		}
+		if (stop()) {
+			return;
+		}
+		const { inputs, pct } = classCompInputs(prospects);
+		for (const [i, x] of inputs.entries()) {
+			if (i % 8 === 0) {
+				await pause();
+				if (stop()) {
+					return;
+				}
+			}
+			candidatesFor(index, { ...x, levelPct: pct[i] });
+		}
+	}
+};
+
 // Comps for draft prospects (other players get none), by pid. Empty when the feature is off or the data can't be loaded.
 export const getRealComps = async (
 	players: Player[],
@@ -156,23 +218,7 @@ export const getRealComps = async (
 		byClass.set(p.draft.year, list);
 	}
 	for (const list of byClass.values()) {
-		const inputs = list.map((p) => shownCompInput(p));
-		const levels = inputs.map((x) =>
-			ratingsLevel(COMP_RATINGS.map((key) => x.ratings[key])),
-		);
-		const order = levels
-			.map((_, i) => i)
-			.sort((a, b) => levels[a]! - levels[b]!);
-		const pct = new Array<number>(list.length);
-		// (a class holds more prospects than ever make the league, and every real player made it: a class's standing is
-		// stretched so its bottom part lines up with the real rookies at the bottom, not with the middle of the real pool)
-		order.forEach((i, rank) => {
-			const classPct = list.length > 1 ? rank / (list.length - 1) : 0.5;
-			pct[i] =
-				Math.round(
-					100 * Math.max(0, Math.min(1, 1 - (1 - classPct) * CLASS_STRETCH)),
-				) / 100;
-		});
+		const { inputs, pct } = classCompInputs(list);
 		const cands = inputs.map((x, i) =>
 			candidatesFor(index, { ...x, levelPct: pct[i] }),
 		);
@@ -220,6 +266,7 @@ export const resetRealCompsForTests = (
 	newLoader: () => Promise<unknown> = loadDataBasketball,
 ) => {
 	indexPromise = undefined;
+	loadedIndex = undefined;
 	failedAt = 0;
 	loader = newLoader;
 	cache.clear();

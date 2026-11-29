@@ -375,6 +375,7 @@ export const findRealComps = (
 		}
 	};
 	const n = index.rowPlayer.length;
+	const rowRatings = index.rowRatings;
 	for (let row = 0; row < n; row++) {
 		const i = index.rowPlayer[row]!;
 		if (!posOk[i]) {
@@ -401,15 +402,48 @@ export const findRealComps = (
 				continue;
 			}
 		}
+		// The distance, worked out like ratingsDistance/shapeDistance (the same operations in the same order, so the same
+		// number), but given up as soon as the shape sum so far (which only grows) puts it clearly above the threshold: like the
+		// lower bound above, such a row can't change the result. (speed: most rows are given up halfway)
+		const off = row * NUM;
+		let level = 0;
+		for (let k = 1; k < NUM; k++) {
+			level += WEIGHTS[k]! * (a[k]! - rowRatings[off + k]!);
+		}
+		level /= WEIGHT_SUM;
+		const dh = a[0]! - rowRatings[off]!;
+		const extra =
+			prospect.levelPct === undefined
+				? level * level
+				: (LEVEL_PCT_SCALE * (prospect.levelPct - index.rowLevelPct[row]!)) **
+					2;
+		// d > threshold for sure once shape > shapeLimit (with a margin far above rounding errors)
+		const need = threshold - age;
+		let shapeLimit = Infinity;
+		if (need > 0 && need < Infinity) {
+			const base =
+				(need * need - extra) * (WEIGHT_SUM + HEIGHT_WEIGHT) -
+				HEIGHT_WEIGHT * dh * dh;
+			shapeLimit = base + Math.abs(base) * 1e-9 + 1e-9;
+		}
+		let shape = 0;
+		let givenUp = false;
+		for (let k = 1; k < NUM; k++) {
+			const x = a[k]! - rowRatings[off + k]! - level;
+			shape += WEIGHTS[k]! * x * x;
+			if (shape > shapeLimit) {
+				givenUp = true;
+				break;
+			}
+		}
+		if (givenUp) {
+			continue;
+		}
 		const d =
-			(prospect.levelPct === undefined
-				? ratingsDistance(a, index.rowRatings, row * NUM)
-				: Math.sqrt(
-						shapeDistance(a, index.rowRatings, row * NUM) +
-							(LEVEL_PCT_SCALE *
-								(prospect.levelPct - index.rowLevelPct[row]!)) **
-								2,
-					)) + age;
+			Math.sqrt(
+				(shape + HEIGHT_WEIGHT * dh * dh) / (WEIGHT_SUM + HEIGHT_WEIGHT) +
+					extra,
+			) + age;
 		if (d < bestD[i]!) {
 			bestD[i] = d;
 			bestRow[i] = row;

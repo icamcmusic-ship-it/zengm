@@ -46,6 +46,7 @@ import {
 import { PLAYER } from "../../../common/constants.ts";
 import type { MoodTrait, NonEmptyArray } from "../../../common/types.ts";
 import { last } from "../../../common/utils.ts";
+import { getLeagueSalt } from "../../../common/leagueSalt.ts";
 import { agingCurveOf, ensureTrajectorySeed } from "./trajectory.ts";
 
 type TraitPlayer = {
@@ -255,6 +256,81 @@ export const getPlayerTraitsForUI = (
 	if (!traitsEnabled()) {
 		return undefined;
 	}
+	// Pages like Draft Scouting read every prospect's traits several times on every load (his row, badges, archetype, scouts'
+	// flags). The answer is a pure function of everything in this key (his trait seeds, ratings row, age/experience/pro seasons,
+	// team, the league's seeds and salt and the options), so it is kept under it. Each caller gets its own copy
+	const memoKey = JSON.stringify([
+		p.pid,
+		p.tid ?? null,
+		season,
+		scoutingLevel ?? null,
+		godMode,
+		includeExact,
+		getLeagueTraitSeed(),
+		getPersonalityTraitSeed(),
+		getLeagueSalt(),
+		getContext(p, season),
+		p.trajectorySeed ?? null,
+		p.traits ?? null,
+		TRAIT_RATING_KEYS.map((key) => `${last(p.ratings)[key]}`),
+	]);
+	let info = traitsForUIMemo.get(memoKey);
+	if (!info) {
+		info = computePlayerTraitsForUI(p, {
+			scoutingLevel,
+			season,
+			godMode,
+			includeExact,
+		});
+		if (traitsForUIMemo.size >= MAX_TRAITS_FOR_UI_MEMO) {
+			traitsForUIMemo.clear();
+		}
+		traitsForUIMemo.set(memoKey, info);
+	}
+	return {
+		...info,
+		agingCurve: info.agingCurve ? { ...info.agingCurve } : undefined,
+		traits: info.traits.map((t) => ({ ...t })),
+		scores: { ...info.scores },
+		exactScores: info.exactScores ? { ...info.exactScores } : undefined,
+	};
+};
+const traitsForUIMemo = new Map<string, PlayerTraitsForUI>();
+// The ratings trait scores read (TraitRatings)
+const TRAIT_RATING_KEYS = [
+	"hgt",
+	"stre",
+	"spd",
+	"jmp",
+	"endu",
+	"ins",
+	"dnk",
+	"ft",
+	"fg",
+	"tp",
+	"oiq",
+	"diq",
+	"drb",
+	"pss",
+	"reb",
+] as const satisfies readonly (keyof TraitRatings)[];
+// (a few hundred prospects a page; small enough to keep memory use modest)
+const MAX_TRAITS_FOR_UI_MEMO = 2000;
+
+const computePlayerTraitsForUI = (
+	p: TraitPlayer & { pid: number },
+	{
+		scoutingLevel,
+		season,
+		godMode,
+		includeExact,
+	}: {
+		scoutingLevel: number | undefined;
+		season: number;
+		godMode: boolean;
+		includeExact: boolean;
+	},
+): PlayerTraitsForUI => {
 	const exact = getPlayerTraitScores(p, season);
 	const isProspect = p.tid === PLAYER.UNDRAFTED;
 	const experience = getTraitExperience(p, season);
