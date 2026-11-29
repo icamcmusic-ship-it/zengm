@@ -13,6 +13,7 @@ import {
 import { expandedRatingsOn } from "./expandedRatingsSwitch.ts";
 import { applyFuzz, getFuzz } from "./fuzzRating.ts";
 import { featureOn } from "../../util/nativeFeatures.ts";
+import { SIM_FIX_COMPOSITE_WEIGHTS } from "../GameSim.basketball/simSettings.ts";
 import { fuzzSubs, subRatingsOn } from "./subRatings.ts";
 import {
 	subSimComposite,
@@ -69,9 +70,14 @@ export const skillsFromRow = (
 	const cutoffs = skillCutoffs({ expanded, simFixes: flags.simFixes });
 	const sp = flags.subRatingsSim ? subSimPlayer(row as any) : undefined;
 
-	for (const [key, { ratings, skill, weights }] of Object.entries(
-		compositeWeights,
-	)) {
+	for (const [key, entry] of Object.entries(compositeWeights)) {
+		const { skill } = entry;
+		// Game Sim Fixes: the V (volume scorer) label reads the usage the sim uses (inside scoring and mid-range count less), so a post
+		// scorer isn't labelled a volume scorer he isn't in games (ratings audit R7; same cutoff, same number of V players)
+		const { ratings, weights } =
+			key === "usage" && flags.simFixes
+				? SIM_FIX_COMPOSITE_WEIGHTS.usage!
+				: entry;
 		if (skill) {
 			const value =
 				sp && subSimTouches(key)

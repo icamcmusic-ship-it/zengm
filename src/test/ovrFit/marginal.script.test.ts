@@ -7,6 +7,10 @@
 // RA_MODE=off|on  RA_ROSTERS  RA_GAMES (per roster)  RA_OUT (full output with player records)  RA_FIT_OUT (the trimmed file the fit
 // reads, default src/test/ovrFit/marginal-<mode>.json). RA_SIM=defaults (default: the new-league game sim extras on) | off (stock sim). Measured with ovrV2 off, so the rotation is the stock one:
 //   RA_MODE=off RA_ROSTERS=16 RA_GAMES=1000 node_modules/.bin/vitest run --project basketball src/test/ovrFit/marginal.script.test.ts
+// RA_GROUPS=1: separate slopes for guards (hgt < 40), wings (40-54) and bigs (55+). RA_TRAITS=1: the trait study instead (docs/ratings-audit.md
+// M2): player traits on, every player gets trait seeds, and each game his 23 trait seeds are perturbed by +-10/12 (+-10 score points)
+// instead of his ratings; the slopes are per +10 trait score (written to RA_FIT_OUT, default marginal-traits.json, not read by the fit).
+// Also prints corr(ovr, +/- per 48) over player records with 500+ minutes, for the stored ovr and the current ovr v2 formula.
 import { test } from "vitest";
 import { writeFileSync } from "node:fs";
 import GameSim from "../../worker/core/GameSim.basketball/index.ts";
@@ -20,16 +24,56 @@ import { DEFAULT_LEVEL } from "../../common/budgetLevels.ts";
 import { last, range } from "../../common/utils.ts";
 import { idb } from "../../worker/db/index.ts";
 import { nativeFeatureNewLeagueDefaults } from "../../common/nativeFeatures.ts";
+import {
+	TRAIT_KEYS,
+	generateTraitSeeds,
+	seedKey,
+	SEED_SD,
+} from "../../common/playerTraits/index.ts";
+import { OVR_V2_WEIGHTS } from "../../worker/core/player/ovrWeights.basketball.ts";
+import { SUB_DEFS } from "../../common/subRatings.ts";
 
-// League extras that change the game sim (player traits stay off: generated players here have no trait seeds)
-const SIM_SETTINGS = [
-	"realisticPossessions",
-	"technicalFouls",
-	"perimeterDefense",
-	"simFixes",
-	"positionalComposites",
-	"realisticRotations",
-];
+// Sub-ratings move with their base rating: a player +10 in a rating is +10 in its sub-ratings too (they develop together, and with
+// Sub-Ratings in Sim a composite reads base + w (sub - base), so perturbing the base alone measured almost nothing for ratings whose subs
+// replace them, like dnk in the drive make: ratings audit, after). With expanded ratings, the defense and rebounding subs follow pdef/idef
+// and oreb/dreb (anchorToExpanded), not diq/reb.
+const subsOf = (expanded: boolean): Record<string, number[]> => {
+	const out: Record<string, number[]> = {};
+	const add = (key: string, sub: string) => {
+		const i = SUB_DEFS.findIndex((d) => d.key === sub);
+		if (i >= 0) {
+			(out[key] ??= []).push(i);
+		}
+	};
+	for (const d of SUB_DEFS) {
+		if (expanded && (d.base === "diq" || d.base === "reb")) {
+			continue;
+		}
+		add(d.base, d.key);
+	}
+	if (expanded) {
+		add("pdef", "pdf");
+		add("pdef", "stl");
+		add("idef", "idf");
+		add("idef", "blk");
+		add("oreb", "orb");
+		add("dreb", "drd");
+	}
+	return out;
+};
+
+// League extras the games are played with: every new-league default that is on (the whole current game sim: realistic possessions,
+// sim fixes, positional composites, rotations, spacing and shot creation, matchup defense, shot share, star and clutch, play types,
+// realistic turnovers, offensive emphasis, load and fatigue, coaching systems, ...). Player traits stay off in the ratings study
+// (RA_TRAITS=1 is the trait study), ovr v2 off (the stock rotation, so ovr doesn't steer who plays), no play-by-play. (Until the
+// ratings audit this was six settings: realistic possessions, technical fouls, perimeter defense, sim fixes, positional composites,
+// realistic rotations; docs/ratings-audit.md M1.)
+const NOT_SIM_SETTINGS = new Set(["playerTraits", "ovrV2", "storePlayByPlay"]);
+const SIM_SETTINGS = Object.entries(
+	nativeFeatureNewLeagueDefaults() as Record<string, unknown>,
+)
+	.filter(([key, value]) => value === true && !NOT_SIM_SETTINGS.has(key))
+	.map(([key]) => key);
 const simDefaults = (env_: any) => (env_.RA_SIM ?? "defaults") === "defaults";
 
 const env = (globalThis as any).process?.env ?? {};
@@ -57,6 +101,12 @@ const EXP = ["wng", "pdef", "idef", "oreb", "dreb", "csh", "dsh", "bsc"];
 
 const genLeague = async (expandedGen: boolean) => {
 	resetG();
+	// (generated as a new league generates them: sub-ratings, their wider shapes, ...; then the expanded ratings setting of the mode)
+	if (simDefaultsOn) {
+		for (const key of SIM_SETTINGS) {
+			g.setWithoutSavingToDB(key as any, true);
+		}
+	}
 	g.setWithoutSavingToDB("expandedRatings", expandedGen);
 	await resetCache({});
 	const players: any[] = await createRandomPlayers({
@@ -154,7 +204,10 @@ test.skipIf(!env.RA_MODE)(
 	"marginal rating values",
 	async () => {
 		const expanded = env.RA_MODE === "on";
-		const keys = expanded ? [...STOCK, ...EXP] : STOCK;
+		const traitStudy = Boolean(env.RA_TRAITS);
+		const ratingKeys = expanded ? [...STOCK, ...EXP] : STOCK;
+		const keys = traitStudy ? [...TRAIT_KEYS] : ratingKeys;
+		const SUBS = subsOf(expanded);
 		const GROUPS = env.RA_GROUPS ? ["G", "W", "B"] : [""];
 		const grpOf = (h: number) =>
 			!env.RA_GROUPS ? "" : h < 40 ? "G" : h < 55 ? "W" : "B";
@@ -193,7 +246,8 @@ test.skipIf(!env.RA_MODE)(
 				async () => {
 					await genLeague(expanded);
 					g.setWithoutSavingToDB("expandedRatings", expanded);
-					g.setWithoutSavingToDB("playerTraits", false);
+					g.setWithoutSavingToDB("playerTraits", traitStudy);
+					g.setWithoutSavingToDB("playerTraitsSeed", 12345);
 					g.setWithoutSavingToDB("ovrV2", false);
 					// Game sim settings: the new-league defaults (RA_SIM=defaults, the default) or the stock sim (RA_SIM=off)
 					for (const key of SIM_SETTINGS) {
@@ -206,10 +260,19 @@ test.skipIf(!env.RA_MODE)(
 					}
 					g.setWithoutSavingToDB("storePlayByPlay", false);
 					const players = await idb.cache.players.getAll();
+					// (ratings, for the player records and groups; trait seeds in the trait study)
 					const base = new Map<number, Record<string, number>>();
+					const baseSeeds = new Map<number, Record<string, number>>();
 					for (const p of players) {
 						const r = last(p.ratings) as any;
-						base.set(p.pid, Object.fromEntries(keys.map((k) => [k, r[k]])));
+						base.set(
+							p.pid,
+							Object.fromEntries(ratingKeys.map((k) => [k, r[k]])),
+						);
+						if (traitStudy) {
+							p.traits = generateTraitSeeds(12345, p.pid);
+							baseSeeds.set(p.pid, { ...p.traits });
+						}
 					}
 					for (let i = 0; i < gamesPerRoster; i++) {
 						const a = i % NUM_TEAMS;
@@ -218,11 +281,28 @@ test.skipIf(!env.RA_MODE)(
 							NUM_TEAMS;
 						// perturb
 						const deltas = new Map<number, Record<string, number>>();
+						const subBase = new Map<number, number[]>();
 						for (const p of players) {
 							if (p.tid !== a && p.tid !== b) continue;
 							const r = last(p.ratings) as any;
 							const b0 = base.get(p.pid)!;
 							const d: Record<string, number> = {};
+							if (traitStudy) {
+								// +-10 score points: +-10/SEED_SD on the seed (a new object, so the sim's trait effects are worked out again)
+								const s0 = baseSeeds.get(p.pid)!;
+								const next: Record<string, number> = { ...s0 };
+								for (const k of keys) {
+									const sign = Math.random() < 0.5 ? -1 : 1;
+									next[seedKey(k as any)] =
+										s0[seedKey(k as any)]! + (sign * AMP) / SEED_SD;
+									d[k] = sign * AMP;
+								}
+								p.traits = next as any;
+								deltas.set(p.pid, d);
+								continue;
+							}
+							const sub0 = Array.isArray(r.sub) ? r.sub : undefined;
+							const sub = sub0 ? [...sub0] : undefined;
 							for (const k of keys) {
 								const v = helpers.bound(
 									b0[k]! + (Math.random() < 0.5 ? -AMP : AMP),
@@ -231,6 +311,15 @@ test.skipIf(!env.RA_MODE)(
 								);
 								d[k] = v - b0[k]!;
 								r[k] = v;
+								if (sub) {
+									for (const i of SUBS[k] ?? []) {
+										sub[i] = helpers.bound(sub[i]! + d[k]!, 0, 100);
+									}
+								}
+							}
+							if (sub0) {
+								r.sub = sub;
+								subBase.set(p.pid, sub0);
 							}
 							deltas.set(p.pid, d);
 						}
@@ -251,9 +340,14 @@ test.skipIf(!env.RA_MODE)(
 						// restore
 						for (const p of players) {
 							if (!deltas.has(p.pid)) continue;
+							if (traitStudy) {
+								p.traits = { ...baseSeeds.get(p.pid)! } as any;
+								continue;
+							}
 							const r = last(p.ratings) as any;
 							const b0 = base.get(p.pid)!;
 							for (const k of keys) r[k] = b0[k];
+							if (subBase.has(p.pid)) r.sub = subBase.get(p.pid);
 						}
 						const X: number[][] = [[], []];
 						const minOvr = [0, 0];
@@ -346,6 +440,40 @@ test.skipIf(!env.RA_MODE)(
 			minOvrFit: ols(minOvrRows, yMargin),
 			players: [...playerRec.values()].filter((r) => r.min >= 500),
 		};
+		// Ovr vs on-court +/- per 48 (player records with 500+ minutes): the stored ovr, and the current ovr v2 formula on his ratings
+		const recs = out.players;
+		const corr = (xs: number[], ys: number[]) => {
+			const mx = xs.reduce((a, b) => a + b, 0) / xs.length;
+			const my = ys.reduce((a, b) => a + b, 0) / ys.length;
+			let sxy = 0;
+			let sxx = 0;
+			let syy = 0;
+			for (let i = 0; i < xs.length; i++) {
+				sxy += (xs[i]! - mx) * (ys[i]! - my);
+				sxx += (xs[i]! - mx) ** 2;
+				syy += (ys[i]! - my) ** 2;
+			}
+			return sxy / Math.sqrt(sxx * syy);
+		};
+		const v2 = expanded ? OVR_V2_WEIGHTS.expanded : OVR_V2_WEIGHTS.stock;
+		const pm48 = recs.map((rec: any) => (48 * rec.pm) / rec.min);
+		const ovrV2Now = recs.map((rec: any) =>
+			Object.entries(v2.weights).reduce(
+				(acc, [k, w]) => acc + (w as number) * (rec.r[k] ?? 0),
+				v2.intercept,
+			),
+		);
+		out.ovrCorr = {
+			n: recs.length,
+			stored: corr(
+				recs.map((rec: any) => rec.ovr),
+				pm48,
+			),
+			v2: corr(ovrV2Now, pm48),
+		};
+		(globalThis as any).process.stdout.write(
+			`corr(ovr, +/- per 48), ${out.ovrCorr.n} player records: stored ovr ${out.ovrCorr.stored.toFixed(3)}, current ovr v2 formula ${out.ovrCorr.v2.toFixed(3)}\n`,
+		);
 		if (env.RA_OUT) {
 			writeFileSync(env.RA_OUT, JSON.stringify(out));
 		}
@@ -360,7 +488,10 @@ test.skipIf(!env.RA_MODE)(
 			})),
 		};
 		writeFileSync(
-			env.RA_FIT_OUT ?? `src/test/ovrFit/marginal-${env.RA_MODE}.json`,
+			env.RA_FIT_OUT ??
+				(traitStudy
+					? "src/test/ovrFit/marginal-traits.json"
+					: `src/test/ovrFit/marginal-${env.RA_MODE}.json`),
 			JSON.stringify(trimmed, null, "\t") + "\n",
 		);
 		(globalThis as any).process.stdout.write(

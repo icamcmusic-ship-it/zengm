@@ -5,78 +5,78 @@
 	"ratings": [
 		{
 			"key": "hgt",
-			"margin": 1.1149,
-			"marginSE": 0.0416
+			"margin": 1.2691,
+			"marginSE": 0.0424
 		},
 		{
 			"key": "stre",
-			"margin": 0.3439,
-			"marginSE": 0.0418
+			"margin": 0.2943,
+			"marginSE": 0.0426
 		},
 		{
 			"key": "spd",
-			"margin": 0.7085,
-			"marginSE": 0.0416
+			"margin": 0.6725,
+			"marginSE": 0.0428
 		},
 		{
 			"key": "jmp",
-			"margin": 0.3506,
-			"marginSE": 0.0418
+			"margin": 0.3427,
+			"marginSE": 0.0426
 		},
 		{
 			"key": "endu",
-			"margin": 0.1837,
-			"marginSE": 0.0418
+			"margin": 0.1941,
+			"marginSE": 0.0427
 		},
 		{
 			"key": "ins",
-			"margin": 0.0148,
-			"marginSE": 0.0415
+			"margin": 0.0336,
+			"marginSE": 0.0427
 		},
 		{
 			"key": "dnk",
-			"margin": 0.1412,
-			"marginSE": 0.0419
+			"margin": 0.2169,
+			"marginSE": 0.0426
 		},
 		{
 			"key": "ft",
-			"margin": 0.1465,
-			"marginSE": 0.0418
+			"margin": 0.038,
+			"marginSE": 0.0431
 		},
 		{
 			"key": "fg",
-			"margin": 0.0021,
-			"marginSE": 0.0414
+			"margin": 0.1326,
+			"marginSE": 0.0427
 		},
 		{
 			"key": "tp",
-			"margin": 0.4674,
-			"marginSE": 0.0418
+			"margin": 0.9629,
+			"marginSE": 0.0427
 		},
 		{
 			"key": "oiq",
-			"margin": 0.4733,
-			"marginSE": 0.0416
+			"margin": 0.4267,
+			"marginSE": 0.0426
 		},
 		{
 			"key": "diq",
-			"margin": 0.4898,
-			"marginSE": 0.0413
+			"margin": 0.8028,
+			"marginSE": 0.0427
 		},
 		{
 			"key": "drb",
-			"margin": 0.5632,
-			"marginSE": 0.0418
+			"margin": 0.3538,
+			"marginSE": 0.0427
 		},
 		{
 			"key": "pss",
-			"margin": 0.2152,
-			"marginSE": 0.0417
+			"margin": 0.3047,
+			"marginSE": 0.0428
 		},
 		{
 			"key": "reb",
-			"margin": 0.1618,
-			"marginSE": 0.0415
+			"margin": 0.3018,
+			"marginSE": 0.0429
 		}
 	]
 }

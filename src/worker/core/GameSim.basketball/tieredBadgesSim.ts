@@ -161,8 +161,9 @@ export const BADGE_SIM = {
 	chargeTaker: 0.25,
 	// Relative: who commits a defensive foul (pick weight, fewer: only who, not how many)
 	whistleProof: 0.3,
-	// His make probability in clutch time (scaled by the clutch weight of the moment, playerTraits clutchSituationWeight; not in the cap)
-	clutchGene: 0.02,
+	// His make probability in clutch time (scaled by the clutch weight of the moment, playerTraits clutchSituationWeight). 0.01 and inside
+	// the cap (was 0.02 outside it): it reads the clutch trait, whose own clutch-time make bonus already pays for it (ratings audit T4)
+	clutchGene: 0.01,
 	// Relative: his energy drain on the court (fewer)
 	ironLungs: 0.06,
 	workhorse: 0.04,
@@ -229,6 +230,10 @@ export const BADGE_SIM = {
 	bigStage: 0.012,
 	// A shot's total badge make effect is at most this, either way
 	cap: 0.045,
+	// A shot's player traits plus badges make effect (his form, shot discipline, clutch, big game, competitiveness, screens, and every
+	// badge) is at most this, either way: a perfect-trait star with Clutch Gene in a playoff clutch possession stacked up to +0.24
+	// (ratings audit T4)
+	traitBadgeCap: 0.08,
 };
 
 // Diagnostics: sums and counts of the raw effects (calibration)
@@ -299,7 +304,8 @@ export type BadgeShotType =
 /**
  * The raw badge effect on a shot's make probability (before calibration), capped. shooter, passer (assisted), defender (his man, if
  * matchups are on), the defense and the offense on the floor, whether he created it himself, its situation (SIT_* bits) and his
- * fatigue factor on the shot (1 = fresh). No allocations: called once per shot.
+ * fatigue factor on the shot (1 = fresh), and the clutch weight of the moment (Clutch Gene, 0 outside clutch time). No allocations:
+ * called once per shot.
  */
 export const shotMakeEffect = (
 	type: BadgeShotType,
@@ -311,6 +317,7 @@ export const shotMakeEffect = (
 	selfCreated: boolean,
 	situation: number,
 	fatigue: number,
+	clutchWeight = 0,
 ) => {
 	const k = BADGE_SIM;
 	// Unassisted and his own creation (the pull-up, the drive)
@@ -415,6 +422,9 @@ export const shotMakeEffect = (
 	x -= k.coachOnTheFloor * maxScale(defense, BI.coachOnTheFloor);
 	if (fatigue < 1) {
 		x += k.relentless * (1 - fatigue) * tierScale(shooter, BI.relentless);
+	}
+	if (clutchWeight > 0) {
+		x += k.clutchGene * clutchWeight * tierScale(shooter, BI.clutchGene);
 	}
 	if (passer) {
 		x += k.dimer * tierScale(passer, BI.dimer);

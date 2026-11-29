@@ -1229,6 +1229,9 @@ export type GameAttributesLeague = NativeFeatureGameAttributes & {
 		| Record<number, import("./tieredBadges/compute.ts").TieredBadgeCutoffs>
 		| undefined;
 	draftBoardAutoDraft: boolean;
+	// Basketball: the version of how ovr and skills are computed from ratings this league's stored values follow (undefined = before
+	// version 1; worker/core/player/ratingsModelVersion.ts recomputes them once when it's older)
+	ratingsModelVersion: number | undefined;
 	// Game Sim Fixes (basketball): the league's talent center, its rotation players' mean ratings (worker/core/game/talentCenter.ts)
 	simTalentCenter: SimTalentCenter | undefined;
 

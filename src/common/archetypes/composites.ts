@@ -176,7 +176,11 @@ export const compositeValues = (r: ArchetypeRatings) => {
 	const weights = weightsFor(r);
 	for (const dim of DIMS) {
 		const comp = COMPOSITE_OF[dim];
-		if (comp) {
+		if (dim === "mid") {
+			// The mid-range make (fg, strength), not the stock mid-range composite: that one has oiq -0.5 over a shrunken denominator, so it
+			// saturated at 1.0 and read a smart shooter as a worse one (ratings audit R7)
+			out[dim] = composite(r, ["fg", "stre"], [1, 0.2]);
+		} else if (comp) {
 			const c = weights[comp]!;
 			out[dim] = composite(r, c.ratings, c.weights);
 		} else if (dim === "len") {

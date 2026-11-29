@@ -30,8 +30,11 @@ export const REFERENCE_RATINGS: Required<TraitRatings> = {
 	reb: 52.6,
 };
 
-// How much of the score comes from ratings (weights per trait sum to 1, times this)
-export const RATING_SCALE = 0.9;
+// How much of the score comes from ratings (weights per trait sum to 1 or less, times this). 0.45 (was 0.9, ratings audit T2/T8): the
+// game already pays for the ratings through the composites, and with 0.9 the mental traits read mostly offensive/defensive IQ (their
+// scores correlated 0.83-0.99 through the ratings), so traits re-paid for ratings and "good players were good at everything". Now the
+// stored seed (personality) carries most of a trait, the ratings tilt it
+export const RATING_SCALE = 0.45;
 // Standard deviation, in score points, of the stored random component. Bigger than the rating part on purpose: two players with the same ratings can have very different traits.
 export const SEED_SD = 12;
 
@@ -41,10 +44,14 @@ export const NEUTRAL_EXPERIENCE = 4;
 const RATING_WEIGHTS: Record<TraitKey, TraitRatings> = {
 	clutch: { oiq: 0.35, tp: 0.2, ft: 0.2, fg: 0.15, pss: 0.1 },
 	consistency: { oiq: 0.3, diq: 0.2, ft: 0.2, endu: 0.15, drb: 0.15 },
-	durability: { endu: 0.55, stre: 0.3, hgt: -0.15 },
+	// (a "body" trait: strength and endurance already lower his injury rate through the sim's injury factor, simFixInjuryFactor, so
+	// they are not counted again here; ratings audit T3. Only size, and age below)
+	durability: { hgt: -0.15 },
 	shotDiscipline: { oiq: 0.55, ft: 0.15, fg: 0.15, pss: 0.15 },
-	offBall: { oiq: 0.35, spd: 0.2, tp: 0.2, jmp: 0.1, endu: 0.15 },
-	screen: { stre: 0.3, hgt: 0.25, oiq: 0.2, ins: 0.15, reb: 0.1 },
+	// (off-ball movement and screening are team-wide synergy traits: mostly personality, the ratings only tilt them, so the best players
+	// don't get the team bonus on top of their ratings; ratings audit T1)
+	offBall: { oiq: 0.2, tp: 0.1 },
+	screen: { stre: 0.2, hgt: 0.15 },
 	hustle: { endu: 0.3, spd: 0.2, diq: 0.15, stre: 0.15, jmp: 0.1, reb: 0.1 },
 	foulDiscipline: { diq: 0.5, oiq: 0.2, stre: 0.15, endu: 0.15 },
 	recovery: { endu: 0.75, stre: 0.25 },
@@ -125,23 +132,25 @@ const contextPart = (
 // Offsets that make the average player on the court average (score 50): the average of the rotation (top 300 by ovr in a generated league), then moved down by the amount
 // the players who actually play minutes and take the shots sit above that average (about 1-2 points, see playerTraitsSim.test.ts: the minutes-weighted mean of every trait is
 // 50 in the sim, so the league-wide averages of points, FG%, turnovers, fouls and injuries do not move when traits are on). Found by simulation.
+// Re-measured after the ratings audit (RATING_SCALE 0.9 -> 0.45; offBall, screen and durability rating parts cut): each offset moved by
+// the change of its trait's minutes-weighted mean in the sim, paired (same leagues and seeds, 1,000 games of traitsMetrics' league)
 export const CALIBRATION_OFFSETS: Record<TraitKey, number> = {
-	clutch: -5.5,
-	consistency: -1.2,
-	durability: 0.3,
-	shotDiscipline: -4,
-	offBall: -1.5,
+	clutch: -4.5,
+	consistency: -0.1,
+	durability: 2.0,
+	shotDiscipline: -2.9,
+	offBall: -0.3,
 	// Re-centered (was -1.8) for development reliability (prospect variety version 2), which leaves a generated league's rotation
 	// weaker in the ratings screening reads (top 300 by ovr, 12 leagues: strength 53.8 -> 52.1, inside 45.5 -> 43.9, offensive IQ
 	// 51.5 -> 50.3), 0.9 points of screen score lower; this puts the rotation's mean back where it was calibrated
-	screen: -0.9,
-	hustle: -0.6,
-	foulDiscipline: -3.8,
-	recovery: 0.6,
-	handle: -2,
-	lateGameIq: -3.6,
-	leadership: -5,
-	veteranSavvy: -4.5,
+	screen: -0.4,
+	hustle: 0,
+	foulDiscipline: -2.8,
+	recovery: 1.7,
+	handle: -0.8,
+	lateGameIq: -2.3,
+	leadership: -3.8,
+	veteranSavvy: -3.2,
 	// Pure personality (no ratings part), so the average on the court is already 50
 	workEthic: 0,
 	bigGame: 0,
@@ -151,8 +160,8 @@ export const CALIBRATION_OFFSETS: Record<TraitKey, number> = {
 	roleAcceptance: 0,
 	moneyVsWinning: 0,
 	// Top 300 by ovr in generated leagues (12 leagues), like recovery
-	motor: 0.4,
-	defensiveVersatility: -0.2,
+	motor: 1.1,
+	defensiveVersatility: 0.2,
 	// Pure personality
 	competitiveness: 0,
 };
