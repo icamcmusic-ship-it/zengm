@@ -89,6 +89,7 @@ const AwardSettings = ({
 	awardCandidates,
 	baseNewAward,
 	confs,
+	cpoyAward,
 	divs,
 	errorMessages,
 	legacyAllDefensive,
@@ -361,6 +362,27 @@ const AwardSettings = ({
 						>
 							Clear settings
 						</Dropdown.Item>
+						{cpoyAward &&
+						!awardsState.some(
+							(row) => row.editing.shortName === cpoyAward.shortName,
+						) ? (
+							<Dropdown.Item
+								onClick={() => {
+									// A league created before Clutch Player of the Year was a default award
+									const newAward = helpers.deepCopy(cpoyAward);
+									setAwardsState((oldState) => [
+										...oldState,
+										{
+											awards: [newAward],
+											editing: awardToEditingState(newAward),
+										},
+									]);
+									setDirty(true);
+								}}
+							>
+								Add Clutch Player of the Year
+							</Dropdown.Item>
+						) : null}
 						<Dropdown.Divider />
 						<Dropdown.Item
 							onClick={() => {

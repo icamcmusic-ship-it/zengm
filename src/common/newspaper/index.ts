@@ -294,6 +294,7 @@ const leaguePaper = (c: Ctx): Section[] => {
 				awardStory(c, "ROY"),
 				awardStory(c, "SMOY"),
 				awardStory(c, "MIP"),
+				awardStory(c, "CPOY"),
 				allLeagueBlock(c),
 				...awardPages,
 			])

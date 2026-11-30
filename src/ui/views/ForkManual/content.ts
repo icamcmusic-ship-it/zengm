@@ -201,7 +201,7 @@ export const MANUAL_SECTIONS: ManualSection[] = [
 				],
 				how: [
 					"The lead story follows the biggest thing in the league right now: the MVP race and the standings in the regular season, the series still alive in the playoffs, the champion after the Finals. The By the numbers box and league standings sidebar update with every game.",
-					"An award race tracker shows the top 3 of the MVP, DPOY, ROY, Sixth Man and MIP races with weekly movement (▲/▼ spots, new for a player who wasn't in the top 5). Named columnists (four per league, two per edition) argue the MVP debate, luck (record vs. point margin), the best defense or history. A medical desk lists who is out, day to day and back in the lineup, plus durability notes (Iron man, Durability watch).",
+					"An award race tracker shows the top 3 of the MVP, DPOY, ROY, Sixth Man, MIP and Clutch Player of the Year races with weekly movement (▲/▼ spots, new for a player who wasn't in the top 5). Named columnists (four per league, two per edition) argue the MVP debate, luck (record vs. point margin), the best defense or history. A medical desk lists who is out, day to day and back in the lineup, plus durability notes (Iron man, Durability watch).",
 					"A team edition (Newspaper button on a team page) focuses on one franchise; Back issues cover earlier seasons; Print edition gives a print-friendly layout.",
 					"Ratings quoted in stories are the ones your scouts see, with scouting fuzz. Under the No Visible Player Ratings challenge the paper describes players in words instead.",
 				],
@@ -417,6 +417,20 @@ export const MANUAL_SECTIONS: ManualSection[] = [
 				],
 				how: [
 					"Both are scored by formulas you can edit in Award Settings; they show in Award Races (with odds), Award History and the season's History page. Winning them counts toward a coach's or GM's Hall of Fame case (each Coach of the Year is worth 2 points of the coaches' 25-point line, each Executive of the Year 3 of the GMs').",
+				],
+			},
+			{
+				title: "Clutch Player of the Year",
+				where:
+					"Award Races, Award Vote, Award History, History, player pages, Newspaper; formula in Award Settings",
+				toggle:
+					"A default award in new leagues (CPOY in Award Settings); an older league adds it with Award Settings → Actions → Add Clutch Player of the Year, or removes it like any award",
+				body: [
+					"Given after the playoffs with the other regular-season awards, from NBA clutch time: the last 5 minutes of the 4th quarter or overtime with the margin within 5 points (the Clutch tab of Player Stats).",
+				],
+				how: [
+					"Score: clutch points / 12 + clutch plus/minus / 20 + clutch true shooting vs 55% (±3 at most, at 40%/70%; shrunk below 50 attempts) + 0.75 per game-winning or game-tying shot + usage / 10 − turnovers / 6 + 3 × team win%. Only players with 20+ clutch games who played 79% of their team's games (65 of 82, like the NBA rule) can win, at full weight from 60 clutch minutes.",
+					"Game-winning and game-tying shots are counted from the season's clutch plays (since this version; the All-Star Game doesn't count). Seasons before the award simply have no winner. The newspaper's award tracker follows the race and the final edition writes up the winner.",
 				],
 			},
 			{

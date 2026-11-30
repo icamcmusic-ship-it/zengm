@@ -315,11 +315,17 @@ describe("default formulas", () => {
 			[],
 		);
 		const star = {
+			seasonFraction: 1,
+			winp: 0.5,
+			gp: 80,
+			teamGp: 82,
+			clGp: 30,
 			clMin: 70,
 			clPts: 70,
 			clPm: 20,
 			clFg: 24,
 			clFga: 50,
+			clTsp: 58,
 			clUsgp: 32,
 		};
 		const role = {
@@ -328,6 +334,7 @@ describe("default formulas", () => {
 			clPm: 5,
 			clFg: 6,
 			clFga: 13,
+			clTsp: 52,
 			clUsgp: 14,
 		};
 		const few = { ...star, clMin: 10 };

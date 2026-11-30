@@ -8,15 +8,25 @@ import league from "../league/index.ts";
 import type { AwardRaceHistory } from "../../../common/types.ts";
 
 // The races the tracker follows, in this order, when the league has them
-export const TRACKED_AWARDS = ["MVP", "DPOY", "ROY", "SMOY", "MIP"];
+export const TRACKED_AWARDS = ["MVP", "DPOY", "ROY", "SMOY", "MIP", "CPOY"];
 const NUM_KEPT = 5;
 const MAX_SNAPSHOTS = 6;
 
 export type AwardRace = {
 	key: string;
 	name: string;
-	rows: { pid: number; name: string; tid: number; score: number }[];
+	rows: {
+		pid: number;
+		name: string;
+		tid: number;
+		score: number;
+		// Clutch Player of the Year: his clutch line (points, plus/minus, minutes, game-winning/tying shots)
+		clutch?: { pts: number; pm: number; min: number; gw: number };
+	}[];
 };
+
+const num = (value: unknown) =>
+	typeof value === "number" && Number.isFinite(value) ? value : 0;
 
 export const getAwardRaces = async (season: number): Promise<AwardRace[]> => {
 	const candidates = (await getAwardCandidates(season)).awardCandidates.flat();
@@ -40,6 +50,16 @@ export const getAwardRaces = async (season: number): Promise<AwardRace[]> => {
 				name: `${p.firstName} ${p.lastName}`,
 				tid: p.tid,
 				score: p.currentStats.score ?? 0,
+				...(key === "CPOY"
+					? {
+							clutch: {
+								pts: num(p.currentStats.clPts),
+								pm: num(p.currentStats.clPm),
+								min: num(p.currentStats.clMin),
+								gw: num(p.currentStats.clGw),
+							},
+						}
+					: {}),
 			})),
 		});
 	}

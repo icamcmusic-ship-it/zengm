@@ -80,6 +80,8 @@ import {
 } from "../core/awards/awardRaceHistory.ts";
 import { getActiveSeasonSelector } from "../db/merged/players.ts";
 import { idb } from "../db/index.ts";
+import { advStat, seasonAdv, sumAdv } from "../../common/advStats.ts";
+import { clutchShotCounts } from "../core/awards/clutchPoy.ts";
 import { league, player, team } from "../core/index.ts";
 import getNumPlayoffTeams from "../core/season/getNumPlayoffTeams.ts";
 import { defineView } from "../util/defineView.ts";
@@ -811,6 +813,9 @@ export const getNewsFacts = async (
 						.map((w) => w.pid)
 						.filter((pid): pid is number => pid !== undefined),
 					group,
+					...(a.shortName === "CPOY" && group === undefined
+						? { clutch: await clutchLine(winner.pid, season) }
+						: {}),
 				});
 			}
 		} else if (!group) {
@@ -1184,6 +1189,7 @@ export const getNewsFacts = async (
 						name: row.name,
 						tid: row.tid,
 						prev: prev ? (prev.ranks.get(row.pid) ?? 0) : undefined,
+						...(row.clutch ? { clutch: row.clutch } : {}),
 					})),
 				};
 			});
@@ -1477,6 +1483,26 @@ const currentGp = async (season: number) => {
 		0,
 		...tss.map((ts) => ts.won + ts.lost + (ts.tied ?? 0) + (ts.otl ?? 0)),
 	);
+};
+
+// Clutch Player of the Year story: the winner's regular-season clutch line, from his tracking stats and clutch play events
+const clutchLine = async (pid: number, season: number) => {
+	const p = await idb.merged.players.get(pid);
+	const rows = (p?.stats ?? []).filter(
+		(row) => row.season === season && row.playoffs === false,
+	);
+	const adv = sumAdv(rows.map((row) => ({ adv: seasonAdv(row) })));
+	if (!adv) {
+		return undefined;
+	}
+	const gw = (await clutchShotCounts(season)).get(pid)?.regularSeason ?? 0;
+	return {
+		pts: advStat(adv, "clPts") ?? 0,
+		pm: advStat(adv, "clPm") ?? 0,
+		min: advStat(adv, "clMin") ?? 0,
+		fgp: advStat(adv, "clFgp"),
+		gw,
+	};
 };
 
 export default defineView({

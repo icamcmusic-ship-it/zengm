@@ -107,6 +107,7 @@ const OLD_AWARD_VARIABLES = bySport<
 		smoy: { shortName: "SMOY", name: "Sixth Man of the Year" },
 		dpoy: { shortName: "DPOY", name: "Defensive Player of the Year" },
 		mip: { shortName: "MIP", name: "Most Improved Player" },
+		cpoy: { shortName: "CPOY", name: "Clutch Player of the Year" },
 		finalsMvp: { shortName: "FMVP", name: "Finals MVP" },
 		sfmvp: { shortName: "SFMVP", name: "Semifinals MVP" },
 		allLeague1: { shortName: "ALL", name: "First Team All-League", teamNum: 1 },

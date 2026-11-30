@@ -8,7 +8,11 @@ import { groupByUnique } from "../../common/utils.ts";
 import { actualPhase } from "../util/actualPhase.ts";
 import { PHASE } from "../../common/constants.ts";
 import getPlayoffsByConf from "../core/season/getPlayoffsByConf.ts";
-import { defaultAwards } from "../../common/defaultGameAttributes.ts";
+import {
+	defaultAwards,
+	defaultAwardsBasketball,
+} from "../../common/defaultGameAttributes.ts";
+import * as college from "../core/college/index.ts";
 import { defineView } from "../util/defineView.ts";
 import { team } from "../core/index.ts";
 import { legacyAllDefensiveSelection } from "../core/awards/perimeterDefense.ts";
@@ -80,9 +84,33 @@ export default defineView({
 				}),
 			};
 
+			// Clutch Player of the Year (basketball, pro leagues): the default award, for the Add Clutch Player of the Year action of a
+			// league created before it was a default
+			const cpoy = defaultAwardsBasketball.cpoy;
+			const cpoyAward: typeof baseNewAward | undefined =
+				__SPORT === "basketball" && !college.isCollege()
+					? {
+							shortName: cpoy.shortName,
+							name: cpoy.name,
+							formula: cpoy.formula,
+							showStats: cpoy.showStats,
+							advStats: cpoy.advStats,
+							numTeams: undefined,
+							players: [],
+							stats: [],
+							winner: [],
+							keyStats: getAwardKeyStats({
+								award: cpoy,
+								fallback: awardCandidateStats[cpoy.showStats] ?? [],
+								rows: [],
+							}),
+						}
+					: undefined;
+
 			return {
 				awardCandidates,
 				baseNewAward,
+				cpoyAward,
 				confs: g.get("confs", season),
 				divs: g.get("divs", season),
 				errorMessages,

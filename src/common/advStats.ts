@@ -938,6 +938,8 @@ Object.assign(ADV_STAT_FUNCTIONS, {
 	clFgp: (adv) => pct(at(adv, ADV.clFg), at(adv, ADV.clFga)),
 	clTpp: (adv) => pct(at(adv, ADV.clTp), at(adv, ADV.clTpa)),
 	clFtp: (adv) => pct(at(adv, ADV.clFt), at(adv, ADV.clFta)),
+	clTsp: (adv) =>
+		pct(at(adv, ADV.clPts) / 2, at(adv, ADV.clFga) + 0.44 * at(adv, ADV.clFta)),
 	clTov: (adv) => at(adv, ADV.clTov),
 	clPm: (adv) => at(adv, ADV.clPm),
 	clUsgp: (adv) =>
@@ -1019,6 +1021,7 @@ export type AdvStatKey =
 	| "clFgp"
 	| "clTpp"
 	| "clFtp"
+	| "clTsp"
 	| "clTov"
 	| "clPm"
 	| "clUsgp";
@@ -1351,6 +1354,11 @@ export const ADV_STAT_META: Record<
 		clFtp: {
 			title: "FT%",
 			desc: "Clutch free throw percentage",
+			format: "pct",
+		},
+		clTsp: {
+			title: "TS%",
+			desc: "Clutch true shooting percentage",
 			format: "pct",
 		},
 		clTov: { title: "TOV", desc: "Clutch turnovers", format: "count" },

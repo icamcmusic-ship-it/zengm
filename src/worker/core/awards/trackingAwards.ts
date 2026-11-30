@@ -12,7 +12,11 @@ import {
 	type AdvStatKey,
 } from "../../../common/advStats.ts";
 import { defaultAwards } from "../../../common/defaultGameAttributes.ts";
-import { defaultAwardsBasketball } from "../../../common/defaultGameAttributes.ts";
+import {
+	CPOY_FORMULA,
+	CPOY_FORMULA_V1,
+	defaultAwardsBasketball,
+} from "../../../common/defaultGameAttributes.ts";
 import { nativeFeatureEnabled } from "../../../common/nativeFeatures.ts";
 import g from "../../util/g.ts";
 
@@ -404,6 +408,9 @@ export const trackingAwardFormula = (award: AwardLike) => {
 			term = TRACKING_FORMULA_TERMS.mvp;
 		} else if (award.formula === defaultAwardsBasketball.smoy.formula) {
 			term = TRACKING_FORMULA_TERMS.smoy;
+		} else if (award.formula === CPOY_FORMULA_V1) {
+			// Clutch Player of the Year saved with the first default formula: scored with the current one
+			return CPOY_FORMULA;
 		}
 	} else if (
 		award.statRange === defaultAwards.fmvp.statRange &&

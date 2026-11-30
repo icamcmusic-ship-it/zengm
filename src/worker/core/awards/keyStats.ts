@@ -265,6 +265,10 @@ const SPECIAL_COLS: Record<string, { title: string; desc: string }> = {
 		desc: "Fraction of the team's season completed",
 	},
 	teamGp: { title: "Team G", desc: "Team games played" },
+	clGw: {
+		title: "GW",
+		desc: "Clutch game-winning and game-tying shots (including shots forcing overtime)",
+	},
 };
 
 export type KeyStatColInfo = Record<string, { title: string; desc?: string }>;

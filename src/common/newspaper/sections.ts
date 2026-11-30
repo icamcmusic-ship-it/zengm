@@ -49,6 +49,10 @@ const AWARD_BEATS: Record<string, { label: string; what: string }> = {
 	ROY: { label: "Rookie of the Year", what: "Rookie of the Year" },
 	SMOY: { label: "Sixth Man of the Year", what: "Sixth Man of the Year" },
 	MIP: { label: "Most Improved Player", what: "Most Improved Player" },
+	CPOY: {
+		label: "Clutch Player of the Year",
+		what: "Clutch Player of the Year",
+	},
 };
 
 const shortLine = (p: Pick<NPPlayer, "pts" | "trb" | "ast">) =>
@@ -88,6 +92,13 @@ export const awardStory = (c: Ctx, key: string): Article | undefined => {
 		body.push(
 			P(
 				`A year ago ${c.pr("he")} averaged ${fmt1(p.prevLine.pts)} points in ${plural(p.prevLine.gp, "game")}; this season it was ${fmt1(p.pts)}${p.prevOvr !== undefined && !c.noRatings ? `, and ${c.pr("his")} rating climbed from ${p.prevOvr} to ${p.ovr}` : ""}.`,
+			),
+		);
+	} else if (key === "CPOY" && a.clutch) {
+		const cl = a.clutch;
+		body.push(
+			P(
+				`With the game within five points in the last five minutes, ${c.pr("he")} scored ${plural(Math.round(cl.pts), "point")} in ${fmt1(cl.min)} minutes${cl.fgp !== undefined ? ` on ${fmt1(cl.fgp)}% shooting` : ""}, and ${c.pr("his")} team was ${cl.pm > 0 ? "+" : ""}${Math.round(cl.pm)} with ${c.pr("him")} on the floor${cl.gw > 0 ? `. ${c.pr("He")} hit ${plural(cl.gw, "game-winning or game-tying shot")}` : ""}.`,
 			),
 		);
 	} else if (key === "ROY") {
