@@ -1973,6 +1973,7 @@ export const MANUAL_SECTIONS: ManualSection[] = [
 				how: [
 					"Development plans: the staff picks a focus for each player from his weaknesses, archetype and role (Finishing, Add a three, Free throws, Playmaking...), shifting a small part of his yearly development toward those sub-ratings. Set a team priority or override per player on the Staff Report.",
 					"Careers: new coaches start as assistants and are promoted; good assistants are hired away as head coaches and carry their mentor's systems, and a team familiar with a system installs it faster.",
+					"Former players: retired players (4+ seasons) can go into coaching 0-5 years after retiring, more often with high basketball IQ, point guards, long careers, All-Star games, titles and leadership. Most start in the assistant job their game points to (shooters as shooting coaches); a rare star goes straight into the head coach pool. Their systems lean on how they played. With AI GM personalities on, a great former player (Hall of Fame, 3+ All-Star games) is now and then hired as an AI team's GM, more likely by a team he played 10+ productive seasons for. Player, coach and GM pages link to each other.",
 				],
 			},
 			{

@@ -80,6 +80,8 @@ export type Gm = {
 	};
 	face?: FaceConfig;
 	traits: GmTraits;
+	// A former player of the league (his pid): a great player hired to run a team (core/gm exPlayerGm)
+	exPlayer?: number;
 	// AI GM finance styles (core gmFinance): how he runs the team's money. Missing in older leagues: derived from his gmid (gmFinance.ts)
 	financeStyle?: GmFinanceStyle;
 	seasons: GmSeason[];

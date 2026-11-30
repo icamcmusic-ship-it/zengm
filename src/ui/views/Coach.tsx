@@ -34,6 +34,7 @@ const Coach = ({
 	awards,
 	coach: c,
 	colors,
+	playerPid,
 	playerThen,
 	relationships,
 	stats,
@@ -75,6 +76,14 @@ const Coach = ({
 					<div>
 						Age {c.age}, born in {c.born.loc}
 					</div>
+					{playerPid !== undefined ? (
+						<a
+							className="btn btn-sm btn-light-bordered my-1"
+							href={helpers.leagueUrl(["player", playerPid])}
+						>
+							Player profile
+						</a>
+					) : null}
 					{c.tid >= 0 ? (
 						<div>
 							Contract: {helpers.formatCurrency(c.contract.amount / 1000, "M")}{" "}

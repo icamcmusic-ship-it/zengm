@@ -113,6 +113,15 @@ const FrontOffices = ({
 													<a href={helpers.leagueUrl(["gm", gm.gmid])}>
 														{gm.name}
 													</a>
+													{gm.exPlayer !== undefined ? (
+														<a
+															className="text-body-secondary small ms-1"
+															href={helpers.leagueUrl(["player", gm.exPlayer])}
+															title="Former player"
+														>
+															(former player)
+														</a>
+													) : null}
 													{gm.previousTeams.length > 0 ? (
 														<span className="text-body-secondary">
 															{" "}

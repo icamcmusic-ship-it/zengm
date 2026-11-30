@@ -32,6 +32,16 @@ const VsGms = ({ rows }: { rows: VsGmRow[] }) => {
 							<tr>
 								<td>
 									<a href={helpers.leagueUrl(["gm", row.gmid])}>{row.name}</a>
+									{row.exPlayer !== undefined ? (
+										<span className="text-body-secondary small">
+											{" "}
+											(
+											<a href={helpers.leagueUrl(["player", row.exPlayer])}>
+												former player
+											</a>
+											)
+										</span>
+									) : null}
 									{row.current ? null : (
 										<span className="text-body-secondary small"> (former)</span>
 									)}

@@ -343,6 +343,7 @@ const TopStuff = ({
 	currentSeason,
 	faceDisplay,
 	jerseyNumberInfos,
+	postCareer,
 	player,
 	randomDebutsForeverPids,
 	retired,
@@ -368,7 +369,7 @@ const TopStuff = ({
 	| "teamURL"
 	| "willingToSign"
 > &
-	Partial<Pick<View<"player">, "faceDisplay">> & {
+	Partial<Pick<View<"player">, "faceDisplay" | "postCareer">> & {
 		currentSeason: number;
 		season?: number;
 		showRatings: boolean;
@@ -760,6 +761,11 @@ const TopStuff = ({
 						</div>
 					</div>
 
+					{postCareer && postCareer.roles.length > 0 ? (
+						<div className="mt-1" data-testid="player-post-career">
+							After playing: {postCareer.roles.join("; ")}
+						</div>
+					) : null}
 					<div className="d-flex flex-wrap gap-2 mt-2">
 						<a
 							href={helpers.leagueUrl(["customize_player", player.pid])}
@@ -789,6 +795,24 @@ const TopStuff = ({
 								className="btn btn-light-bordered"
 							>
 								Storylines
+							</a>
+						) : null}
+						{postCareer?.cid !== undefined ? (
+							<a
+								href={helpers.leagueUrl(["coach", postCareer.cid])}
+								className="btn btn-light-bordered"
+								data-testid="player-coach-profile"
+							>
+								Coach profile
+							</a>
+						) : null}
+						{postCareer?.gmid !== undefined ? (
+							<a
+								href={helpers.leagueUrl(["gm", postCareer.gmid])}
+								className="btn btn-light-bordered"
+								data-testid="player-gm-profile"
+							>
+								GM profile
 							</a>
 						) : null}
 						<ExportProfileButton name={player.name} pid={player.pid} />

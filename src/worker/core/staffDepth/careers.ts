@@ -16,10 +16,21 @@ import type {
 	Coach,
 	CoachRole,
 	CoachWithoutKey,
+	Player,
 } from "../../../common/types.ts";
 import { idb } from "../../db/index.ts";
 import { g, logEvent } from "../../util/index.ts";
 import { profileForNewCoach } from "../staff/systems.ts";
+import {
+	coachChance,
+	coachDelay,
+	exPlayerCareer,
+	exPlayerRole,
+	exPlayerStyleLean,
+	startsAsHead,
+	type ExPlayerCareer,
+} from "../../../common/exPlayerCareer.ts";
+import { getPlayerTraitScores, traitsEnabled } from "../player/traits.ts";
 import {
 	activeCoachRoles,
 	ensureDepthRatings,
@@ -53,7 +64,7 @@ const hasBeenHead = (c: CoachWithoutKey) =>
  * for one out of work (the league's first coaches count as experienced).
  */
 export const isHeadEligible = (c: Coach) => {
-	if (hasBeenHead(c)) {
+	if (hasBeenHead(c) || c.tree?.exPlayerHead) {
 		return true;
 	}
 	if (g.get("season") - c.born.year > 66) {
@@ -252,48 +263,89 @@ const suggestHiresFor = async (tid: number) => {
 };
 
 /**
- * Former players who start coaching: last season's retirees with at least six pro seasons, 30-40 years old, about one in twelve (more for
- * high basketball IQ), at most three a season, as assistants (offense or defense by which IQ is higher). Seeded by league and season.
+ * Former players who start coaching (common/exPlayerCareer.ts): each retiree is decided once, seeded by league and pid: whether he ever
+ * coaches (basketball IQ, position, years played, All-Star games, titles, leadership, age at retirement), how many years after retiring
+ * he starts (0-5) and his first job (an assistant role his game points to; a rare star straight into the head coach pool). At most
+ * max(3, teams/8) a season, and no more once former players are half the free agent pool. His ratings and systems lean on how he played.
  */
 export const exPlayerCoaches = async (): Promise<CoachWithoutKey[]> => {
 	const season = g.get("season");
-	const retired = await idb.merged.players.getAll({ retiredYear: season - 1 });
+	const coaches = await idb.cache.coaches.getAll();
+	const numTeams = g.get("numActiveTeams");
+	const poolExPlayers = coaches.filter(
+		(c) => c.tid === COACH_FREE_AGENT && c.tree?.exPlayer !== undefined,
+	).length;
+	const max = Math.min(
+		Math.max(3, Math.ceil(numTeams / 8)),
+		Math.ceil(numTeams / 2) - poolExPlayers,
+	);
+	if (max <= 0) {
+		return [];
+	}
+	const retired: Player[] = [];
+	for (let y = season - 1 - MAX_COACH_DELAY; y <= season - 1; y++) {
+		retired.push(...(await idb.merged.players.getAll({ retiredYear: y })));
+	}
 	if (retired.length === 0) {
 		return [];
 	}
-	const already = new Set(
-		(await idb.cache.coaches.getAll())
-			.map((c) => c.tree?.exPlayer)
-			.filter((x) => x !== undefined),
-	);
+	const already = await exPlayerIds();
+	const roles = activeCoachRoles();
 	const out: CoachWithoutKey[] = [];
 	const salaryCap = g.get("salaryCap");
+	const candidates: { p: Player; career: ExPlayerCareer; rng: Rng }[] = [];
 	for (const p of retired.sort((a, b) => a.pid - b.pid)) {
-		if (out.length >= 3 || already.has(p.pid)) {
+		if (already.has(p.pid) || p.retiredYear === undefined) {
 			continue;
 		}
-		const age = season - p.born.year;
-		const proSeasons = new Set(
-			p.stats.filter((s) => !s.playoffs && s.tid >= 0).map((s) => s.season),
-		).size;
-		if (age < 30 || age > 40 || proSeasons < 6) {
+		let leadership: number | undefined;
+		if (traitsEnabled()) {
+			try {
+				leadership = getPlayerTraitScores(p as any, p.retiredYear).leadership;
+			} catch {}
+		}
+		const career = exPlayerCareer(p as any, leadership);
+		if (!career || season - career.born > 48) {
 			continue;
 		}
+		// Decided once per player (not per season), so the delay is real
+		const rng = new Rng(`exPlayerCoach|${g.get("lid")}|${p.pid}`);
+		if (rng.random() >= coachChance(career)) {
+			continue;
+		}
+		if (p.retiredYear + 1 + coachDelay(rng.random()) !== season) {
+			continue;
+		}
+		candidates.push({ p, career, rng });
+	}
+	// The best known first when the cap bites
+	candidates.sort(
+		(a, b) =>
+			b.career.allStars - a.career.allStars ||
+			b.career.proSeasons - a.career.proSeasons ||
+			a.p.pid - b.p.pid,
+	);
+	for (const { p, career, rng } of candidates.slice(0, max)) {
 		const r = p.ratings.at(-1) as any;
-		const iq = (r.oiq + r.diq) / 2;
-		const rng = new Rng(`exPlayerCoach|${g.get("lid")}|${p.pid}|${season}`);
-		const chance = Math.max(0.03, Math.min(0.2, 0.08 + 0.004 * (iq - 55)));
-		if (rng.random() >= chance) {
-			continue;
-		}
+		const head = roles.includes("head") && startsAsHead(career, rng.random());
+		const role: CoachRole = head
+			? "head"
+			: exPlayerRole(career, roles, rng.random());
 		const b = (x: number) => Math.max(1, Math.min(100, Math.round(x)));
-		const ratings = {
-			dev: b(36 + rng.normal(0, 8)),
+		const fame = Math.min(10, 2 * career.allStars + 3 * Number(career.hof));
+		const lead = (career.leadership ?? 50) - 50;
+		const ratings: CoachWithoutKey["ratings"] = {
+			dev: b(32 + 0.5 * career.proSeasons + 0.15 * lead + rng.normal(0, 8)),
 			off: b(22 + 0.4 * r.oiq + rng.normal(0, 6)),
 			def: b(22 + 0.4 * r.diq + rng.normal(0, 6)),
-			mot: b(44 + rng.normal(0, 8)),
+			mot: b(42 + fame + 0.2 * lead + rng.normal(0, 8)),
 		};
-		const role: CoachRole = r.oiq >= r.diq ? "off" : "def";
+		const lean = exPlayerStyleLean(career);
+		const st = (x: number) =>
+			Math.max(
+				-1,
+				Math.min(1, Math.round((x + rng.normal(0, 0.3)) * 100) / 100),
+			);
 		const c: CoachWithoutKey = {
 			firstName: p.firstName,
 			lastName: p.lastName,
@@ -307,10 +359,10 @@ export const exPlayerCoaches = async (): Promise<CoachWithoutKey[]> => {
 			role,
 			ratings,
 			style: {
-				pace: Math.round(rng.normal(0, 0.45) * 100) / 100,
-				threes: Math.round(rng.normal(0, 0.45) * 100) / 100,
-				defense: Math.round(rng.normal(0, 0.45) * 100) / 100,
-				rotation: Math.round(rng.normal(0, 0.45) * 100) / 100,
+				pace: st(lean.pace),
+				threes: st(lean.threes),
+				defense: st(lean.defense),
+				rotation: st(0),
 			},
 			contract: {
 				amount: coachSalaryDemand(ratings, role, salaryCap),
@@ -323,6 +375,7 @@ export const exPlayerCoaches = async (): Promise<CoachWithoutKey[]> => {
 				start: role,
 				startSeason: contractStartSeason(),
 				exPlayer: p.pid,
+				...(head ? { exPlayerHead: true } : {}),
 				...(p.faceAging?.ba === undefined && p.retiredYear !== undefined
 					? {
 							exPlayerFace: {
@@ -335,10 +388,14 @@ export const exPlayerCoaches = async (): Promise<CoachWithoutKey[]> => {
 					: {}),
 			},
 		};
-		for (const key of ["pace", "threes", "defense", "rotation"] as const) {
-			c.style[key] = Math.max(-1, Math.min(1, c.style[key]));
-		}
 		ensureDepthRatings(c);
+		// A great shooter teaches shooting
+		if (c.ratings.sht !== undefined && career.tp >= 60) {
+			c.ratings.sht = b(
+				Math.max(c.ratings.sht, 30 + 0.5 * career.tp + rng.normal(0, 5)),
+			);
+		}
+		c.contract.amount = coachSalaryDemand(c.ratings, role, salaryCap);
 		const profile = profileForNewCoach(c);
 		if (profile) {
 			c.profile = profile;
@@ -347,6 +404,16 @@ export const exPlayerCoaches = async (): Promise<CoachWithoutKey[]> => {
 	}
 	return out;
 };
+
+export const MAX_COACH_DELAY = 5;
+
+// Pids of former players who already have a coaching identity
+export const exPlayerIds = async () =>
+	new Set(
+		(await idb.cache.coaches.getAll())
+			.map((c) => c.tree?.exPlayer)
+			.filter((x) => x !== undefined),
+	);
 
 // The coaching tree page of a coach (Coach page): his start, his mentors upward, every head coach he mentored (and theirs), and the
 // assistants who worked under him
