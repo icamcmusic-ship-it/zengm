@@ -8,7 +8,7 @@ driven by ratings (extreme superstars), this audit covers only how the sim turns
 **NBA reference values are approximate.** They are typical league values for the 2023-24 and 2024-25 regular seasons from memory of
 Basketball-Reference, NBA.com stats, Synergy play types and Cleaning the Glass style zone splits, rounded and given as ranges where
 seasons or sources differ. Treat them as targets to within about ±1 unit, not as exact values. No web source could be checked from the
-audit machine.
+audit machine. **The recommendations have since been applied: see Applied (2026-11-30).**
 
 ## Top 10 recommendations
 
@@ -24,6 +24,64 @@ audit machine.
 | 8   | Multi-season harness results all share one League Eras path (test leagues have salt 0), and Eras' bounds allow non-modern box scores (ORB 7.3/g) ([F1](#f1-league-eras-and-harness-salt))     | Medium   | Harnesses: per-seed `leagueSalt` or Eras off; Eras: narrow `orbFactor` to ±10% and pace to ±5%                                                                                                               | Trustworthy long-run measurements; no 7-ORB seasons                                          | Low    |
 | 9   | Home court a little strong: 56.5% home wins, +3.3 margin (58-59% / +3.6-4.1 with Eras off or the preset) vs NBA ~54-55% / +2-2.5 ([B3](#b3-home-court))                                       | Low      | `homeCourtAdvantage` default 1 → ~0.7 (or shrink the crowd part)                                                                                                                                             | ~55% home wins                                                                               | Low    |
 | 10  | Minutes too flat at the top: 2.7 players a season at 36+ mpg (NBA ~8-12), 23 at 34+ (NBA ~35-40), bench 89 min a team game (37%, NBA ~33-35%) ([C2](#c2-minutes-and-rotations))               | Low      | Raise the top-3 tip-off plan ~1.5 min each, and let fewer games reach garbage time (follows from #2)                                                                                                         | NBA-like minutes leaders; stars' totals up a little                                          | Low    |
+
+## Applied (2026-11-30)
+
+All ten recommendations were applied, then calibrated together with ratings audit 2's sim changes (`docs/ratings-audit-2.md`, Applied).
+Code: `simSettings.ts` (`SIM_FIX_SCORE`, `SIM_FIX_FOULS`, `SIM_FIX_AND_ONE`, `SIM_FIX_STRENGTH_GAP`), `realisticPlayTypes.ts`, `shotZones.ts`,
+`starClutch.ts`, `realisticTurnovers.ts`, `rotationPlanner.ts`, `leagueEras/index.ts`, `common/gameSimPresets.ts`, `worker/views/newLeague.ts`
+and `defaultGameAttributes.ts` (`NEW_LEAGUE_HOME_COURT`). Summary in `docs/native-features.md` ("Sim audit and ratings audit 2 changes").
+
+| #   | Status      | What was done                                                                                                                                                                                                                                                                                                      | Measured result (target)                                                                                             |
+| --- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- |
+| 1   | **Partial** | New basketball leagues start on the latest preset. `ERA_CAL` was re-run but its preview-game fit is biased against whole seasons (its 2026 fit played ORtg 102 in `simAudit`), so the 2026 preset was fit by hand on whole seasons and every other season scaled by 2026's per-knob ratio: not a per-season re-fit | ORtg 113.9 (114-115), pts 112.4 (113-114), TS% 57.6 (57.5-58), 2P% 54.1 (54-55), 3P% 36.5 (~36.3), dunks 85.5% (~90) |
+| 2   | Done        | Leader letdown / trailer press on the make (2nd half, from 3, span 10, 0.035); only the leader rests its stars; `SIM_FIX_STRENGTH_GAP.k` 0.0023 → 0.0015                                                                                                                                                           | mean margin 12.6 (~12), 20+ 20.3% (18-20), 30+ 6.4% (5-6), Q3 leader 84.5% (78-80: missed), OT 3.7% (~6: missed)     |
+| 3   | Done        | Shooting fouls to the shooter's assignment (p 0.6); 2 / 1 fouls from fouling out × 0.4 / × 0.2 on every foul he can be charged with                                                                                                                                                                                | foul-outs 112 a season (80-120)                                                                                      |
+| 4   | Done        | Per-context make deltas on top of `make2` (off a pass +0.07, transition +0.05, post +0.06, putback −0.10); dunk make shift 0.30                                                                                                                                                                                    | PPP cut 1.16 (~1.25), post 0.87 (~0.95), putback 1.21 (~1.1), roll 1.10, transition 1.11                             |
+| 5   | **Partial** | Attention × 1 + 0.05 × (ovr − defense mean ovr − 5) (the help defense's knees on rim/mid/post makes already existed); no separate usage cap (a tighter `SHOT_SHARE.attnShare` was tried and raised league scoring)                                                                                                 | PER leader 34.9 (~31: missed), players at PER 30+ 4.2 (1-3: missed); long run's best PER 33-45 (was 48-68)           |
+| 6   | Done        | `tovMult` 0.875 → 0.78, steal share × 1.36, preset `turnoverFactor` 0.9                                                                                                                                                                                                                                            | TOV% 12.3 (12.5-13)                                                                                                  |
+| 7   | Done        | And-one chance × 0.38 rim / × 0.40 post, misses fouled × 1.2                                                                                                                                                                                                                                                       | 1.78 and-ones a team game (1.5-2); FTA/FGA .263                                                                      |
+| 8   | Done        | Per-seed league salt in six harnesses; Eras pace ±5%, ORB ±10%                                                                                                                                                                                                                                                     | long run pace 95.2-100.3, ORB 10.3-12.1 a game                                                                       |
+| 9   | Done        | New basketball leagues `homeCourtAdvantage` 0.7 (stock default stays 1)                                                                                                                                                                                                                                            | home win% 54.5, margin +1.8 (54-55, +2-2.5)                                                                          |
+| 10  | Done        | Minutes plan 40.5 / 38.5 / 35.5 / 32 / 29 / 21 / 17.5 / 13.5 / 9.5 / 3                                                                                                                                                                                                                                             | 8.8 players at 36+ mpg (8-12), 36.5 at 34+ (35-40), bench 86.1 min (~80: missed)                                     |
+
+**Before / after** (`simAudit.script.test.ts`, seeds 2, 3, 4 × 3 seasons, seasons 2-3 of each (6 league-seasons), each seed with its own
+league salt; "before" is the code at `7befcb9` with the same harness, so it differs a little from the table above, which had salt 0):
+
+| stat                                | before               | after                | NBA target                       |
+| ----------------------------------- | -------------------- | -------------------- | -------------------------------- |
+| pace / ORtg / pts                   | 99.3 / 104.4 / 104.0 | 98.3 / 113.9 / 112.4 | 98.5-99.5 / 114-115 / 113-114    |
+| FG% / eFG% / TS%                    | 44.5 / 51.3 / 54.4   | 47.2 / 54.3 / 57.6   | 46.5-47.5 / 54-55 / 57.5-58      |
+| 2P% / 3P% / 3PA rate                | 51.2 / 34.2 / 39.5   | 54.1 / 36.5 / 39.3   | 54-55 / ~36.3 / 39.5-42          |
+| FTA / FTA per FGA                   | 19.6 / .226          | 23.0 / .263          | 21.5-22 / .24-.26                |
+| TOV / TOV%                          | 15.3 / 15.4          | 12.1 / 12.3          | 13-14 / 12.5-13                  |
+| ORB / ORB%                          | 11.2 / 25.3          | 11.0 / 25.9          | 10.5-11.5 / 24-26                |
+| rim / dunk / post FG%               | 62.4 / 71.1 / 37.1   | 67.4 / 85.5 / 45.8   | 65-66 / ~90 / 47-49              |
+| and-ones per team game              | 3.3                  | 1.8                  | 1.5-2                            |
+| home win% / margin                  | 56.6 / +3.2          | 54.5 / +1.8          | 54-55 / +2-2.5                   |
+| OT games                            | 3.0%                 | 3.7%                 | ~6%                              |
+| mean margin / margin SD             | 15.0 / 18.4          | 12.6 / 15.7          | ~12 / ~15                        |
+| games by 20+ / 30+                  | 29.0% / 11.2%        | 20.3% / 6.4%         | 18-20% / 5-6%                    |
+| leader after 3Q wins                | 86.5%                | 84.5%                | 78-80%                           |
+| foul-outs per season                | 295                  | 112                  | 80-120                           |
+| 40 / 50-point games per season      | 133 / 11             | 244 / 29             | 110-140 / 10-15                  |
+| PER leader / players at PER 30+     | 38.0 / 5.5           | 34.9 / 4.2           | ~31 / 1-3                        |
+| BPM leader / players at BPM 8+      | 18.7 / 15            | 18.4 / 17            | 12-13.5 / 6-10                   |
+| players at 36+ / 34+ mpg, bench min | 3.0 / 22.5 / 88.8    | 8.8 / 36.5 / 86.1    | 8-12 / 35-40 / ~80               |
+| win% SD / MOV SD                    | .159 / 7.0           | .151 / 5.7           | .15-.16 / 6.5-7                  |
+| play-type PPP cut / post / putback  | 1.02 / 0.70 / 1.32   | 1.16 / 0.87 / 1.21   | 1.25-1.32 / 0.95-1.0 / 1.05-1.12 |
+
+Other final checks: **gameNoise** (15 pairs × 30 neutral games) margin noise SD 14.45 → **11.65** (NBA ~11-12), OT 5.3% at a neutral site;
+**longRun** (seed 1, 10 seasons, League Eras on): points 113.4-118.3 every season, pace 95.2-100.3, ORB 10.3-12.1, home win% 52.8-58.1%,
+mean ovr 49.5-51.1 and top-10 ovr 76.5-79.5 (no drift; the best player 83-88 every season, was 97-100), BEST lines PER 32.9-45.0;
+**starCalibration** (2 leagues, season 1): PER leaders 38.2 / 36.5, typical top-3-10 scorer PER 30.7; **threeGradient** (seed 1, 2 seasons):
+corr(tp, 3P%) .40, corr(fg, mid FG%) .63.
+
+Not reached and why: OT (3.7%, the extra noise is gone, so the remaining gap is late-game decisions, B2), the Q3 leader (84.5%: a stronger
+score effect flattened the team spread below the NBA's), the superstar ceiling (PER 35, the best seasons 40-45) and 40-point games (the
+league scores ~8 points more than before). The 2-point and 3-point levels come from the preset, which was fit by hand on 8 league-seasons:
+re-check with `simAudit` after further sim changes; `eraPresetCalibration.script.test.ts` needs to play whole seasons before its fits can
+be trusted again.
 
 ## Measured vs NBA
 

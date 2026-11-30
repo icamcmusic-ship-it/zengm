@@ -11,7 +11,9 @@ recommendations (nine applied, the tenth in part) and the calibration re-tune (`
 classifier change in Advanced Tracking (`078b769`). Measured numbers (sim values, rotation means and spreads, label shares) were
 re-measured on this code for the second audit (`docs/ratings-audit-2.md`). One correction against the first audit's write-up: its
 recommendation 4 (at-rim composite hgt 1.65 → 1.1, dnk 0.3 → 0.8) was **not** actually applied in the code: only the rim make's
-intercept moved (0.54 → 0.531). This guide gives the formula the code runs (§2).
+intercept moved (0.54 → 0.531). It was applied by ratings audit 2 (R1, 2026-11-30), with the rest of that audit's recommendations and
+the sim audit's (`docs/sim-audit.md`); ovr was re-fit on that sim (`ratingsModelVersion` 2) and the archetype reading is 30. This guide
+gives the formula the code runs (§2).
 
 **Which model this describes.** The fork's "core" features are on in every league (`common/nativeFeatures.ts`, `core: true`;
 `worker/core/league/forceCoreFeatures.ts` turns them on when an older league is loaded): Expanded Ratings, Sub-Ratings (and
@@ -143,13 +145,13 @@ folds them in, which this column does not).
 | `turnovers`                 | const 50 ×.5, ins 1, pss 1, oiq −.5, bsc −1, const 55 ×.5  | expanded             | .454 / .115              | Who commits a turnover (carelessness), times his usage^1.5 and creation^0.5                                                          |
 | `ballSecurity`              | bsc 2, drb .5, pss .5, spd .5                              | expanded             | .543 / .099              | 60% of the team turnover denominator                                                                                                 |
 | `creation`                  | drb 1, pss 1, oiq .6, bsc .6                               | spacing & creation   | .527 / .101              | Who creates the shot (power 4), self-creation chance, who gets the assist                                                            |
-| `shootingAtRim`             | hgt 1.65, wng .4, stre .3, dnk .3, oiq .2                  | expanded             | .483 / .114              | **Make** of drives (`0.531 + 0.41 × c`, knee 0.63); putbacks                                                                         |
+| `shootingAtRim`             | hgt 1.1, wng .4, stre .3, dnk .8, oiq .2                   | expanded             | .487 / —                 | **Make** of drives (`0.526 + 0.41 × c`, knee 0.63); putbacks                                                                         |
 | `shootingAtRimSelect`       | const 35 ×.5, hgt .8, spd .4, drb .4, dnk .3, oiq .2       | sim fixes            | .471 / .043              | How often he drives                                                                                                                  |
 | `shootingLowPost`           | hgt 1, stre .6, spd .2, ins 1, oiq .4                      | stock                | .481 / .081              | **Po** skill (0.61); fallback                                                                                                        |
 | `shootingLowPostSelect`     | const 30 ×.2, hgt 1, stre .6, spd .2, ins .5, oiq .4       | sim fixes            | .475 / .070              | How often he posts up                                                                                                                |
 | `shootingLowPostMake`       | hgt .8, stre .5, spd .2, ins 2, oiq .4                     | sim fixes            | .470 / .093              | Post-up make (`0.193 + 0.6 × c`, knee 0.62)                                                                                          |
 | `shootingMidRange`          | oiq −.5, fg 1, stre .2                                     | stock                | .500 / .203              | Fallback and archetypes only (can saturate at 1.0)                                                                                   |
-| `shootingMidRangeSelect`    | const 51 ×.2, fg 1, stre .2, oiq −.25                      | sim fixes            | .502 / .127              | How often he takes a mid-range jumper                                                                                                |
+| `shootingMidRangeSelect`    | const 50.5 ×.2, fg .6, stre .2, oiq −.25                   | sim fixes            | .502 / .127              | How often he takes a mid-range jumper                                                                                                |
 | `shootingMidRangeMake`      | fg 1, stre .2                                              | sim fixes            | .501 / .127              | Mid-range make (`0.343 + 0.5 × c`, knee 0.65)                                                                                        |
 | `shootingThreePointer`      | oiq .1, tp 1                                               | stock                | .508 / .147              | 3PA tendency and three make (`0.36 + 0.3 × c`, knee 0.85); spacing; **3** skill (0.59)                                               |
 | `catchShoot` / `offDribble` | csh / dsh                                                  | expanded             | .493/.513 (sd .143/.166) | Jumper style gap; catch-and-shoot is half of spacing threat                                                                          |
@@ -186,7 +188,7 @@ defenseInterior (0.91). Practically: the same handful of ratings (height, wingsp
 
 Each possession (`GameSim.basketball/index.ts getPossessionOutcome`), in order. "c" is the player's composite times his fatigue.
 
-**Turnover.** `P(tov) = 1.048 × 0.14 × D_def / (0.4 × ½(dribbling + passing) + 0.6 × ballSecurity) × 0.875`, team composites of
+**Turnover.** `P(tov) = 1.048 × 0.14 × D_def / (0.4 × ½(dribbling + passing) + 0.6 × ballSecurity) × 0.78`, team composites of
 the five on the floor, `D_def` the opponent's team defense. Then coaching system, 2K badges (Handles, Ball Security,
 Unpluckable, Bail Out) and traits (clutch, handle under pressure, big-game, competitiveness) multiply it. **Who** turns it over: the
 turnovers composite (high ins and pss, low oiq and bsc = careless) times usage^1.5 × creation^0.5 (ball handlers commit them).
@@ -228,7 +230,7 @@ types and the play-by-play wording, never a result; the archetype reading no lon
 | Shot       | Formula                                                                                 | Elite knee (diminishing returns) |
 | ---------- | --------------------------------------------------------------------------------------- | -------------------------------- |
 | Three      | `0.352 + 0.30 × c3` (+ jumper style gap ±)                                              | above 0.85 keeps 25%             |
-| Mid-range  | `0.327 + 0.50 × midMake` (+ style gap ±)                                                | above 0.65 keeps 25%             |
+| Mid-range  | `0.272 + 0.60 × midMake` (+ style gap ±)                                                | above 0.65 keeps 25%             |
 | At rim     | `0.531 + 0.41 × atRim` (with sub-ratings the dnk term reads finesse and ½ max vertical) | above 0.63 keeps 25%             |
 | Post-up    | `0.193 + 0.60 × postMake`                                                               | above 0.62 keeps 25%             |
 | Putback    | `0.531 + 0.41 × putback composite` (the dnk term reads close shots)                     |                                  |
@@ -282,10 +284,10 @@ points of make probability).
 
 ### Elite rim finisher / rim runner (hgt, wng, dnk, stre, spd, drb, jmp)
 
-- **Make**: atRim = (1.65 hgt + .4 wng + .3 stre + .3 dnk + .2 oiq) / 285. +10 hgt = +2.4 pp per drive, +10 wng +0.6 pp, +10 stre
-  +0.4 pp, +10 dnk only +0.4 pp (with sub-ratings the dnk term reads finesse plus half the max-vertical lean, each bounded ±15).
-  Height is 58% of the composite that decides every drive and putback; the "finishing" rating is 10.5%. (The first ratings audit
-  proposed hgt 1.1 / dnk 0.8 and its write-up reports it as applied, but the code was never changed: `docs/ratings-audit-2.md`.)
+- **Make**: atRim = (1.1 hgt + .4 wng + .3 stre + .8 dnk + .2 oiq) / 280 (ratings audit 2 R1; it was 1.65 hgt / .3 dnk until then).
+  +10 hgt = +1.6 pp per drive, +10 dnk +1.2 pp, +10 wng +0.6 pp, +10 stre +0.4 pp (with sub-ratings the dnk term reads finesse plus
+  half the max-vertical lean, bounded ±15). Measured value per +10 after the change (whole-game study): hgt 0.71 (was 0.90), dnk 0.16
+  (was 0.17: the expected rise to ~0.3 did not show up; dnk also drives the dunk share and foul drawing, which partly offset it).
 - **Volume**: drive selection = (.8 hgt + .4 spd + .4 drb + .3 dnk + .2 oiq) on a 2.6 denominator; spacing around him matters more
   (2.5× per unit) than any rating, and a speed gap over his defender of 15-39 points adds up to +40%.
 - **Fouls drawn**: drawingFouls = mean of hgt, spd, drb, dnk, oiq, **squared**: +10 in one of them is +0.02 composite → about
@@ -309,8 +311,10 @@ points of make probability).
 - Make: 0.352 + 0.30 × (tp + .1 oiq)/110: +10 tp = +2.7 pp on every three (knee at 0.85, i.e. tp ≈ 88-90).
 - Volume: the three draw rises steeply from composite 0.35 to 0.45 (squash 0.1 → 0.45), so going from a 30 to a 45 three-point
   rating changes a player from "never shoots threes" to "shoots them"; the top end is squashed and kneed.
-- Catch-and-shoot: +10 (csh − dsh) = +1.6 pp on assisted jumpers, −1.6 pp on pull-ups. Most threes are assisted (~85% target), so
-  a catch-and-shoot lean is worth more than an off-the-dribble lean to a role player.
+- Catch-and-shoot: centered on his own shot mix (ratings audit 2 R2): a jumper off a pass + 0.32 × gap × (1 − a), a self-created one
+  − 0.32 × gap × a, with a his share of jumpers off a pass this game (from a 0.75 prior worth 6 jumpers). His expected make over his
+  own mix is unchanged by the lean; it pays only when it matches how he gets his jumpers. Measured: +10 lean (csh +5, dsh −5) is worth
+  +0.16 a game (spacing reads csh), where it was about +0.6.
 - Spacing: his threat (½ three + ½ catch-and-shoot) raises every teammate's drive selection and rim/post make; below 0.40 he is a
   non-shooter who cramps the floor. Two shooters on the floor is the centre of the `3` synergy sigmoid.
 - Defense: perimeter composite (1.75 spd, 1.5 pdef, .5 wng, .5 jmp, .25 hgt, .25 stre) contests jumpers, forces steals and puts
@@ -727,7 +731,7 @@ All amplitudes at z = ±1 (`common/playerTraits/effects.ts EFFECT_AMPLITUDES`), 
 | consistency                        | game-to-game form sd × (1 − 0.4 z): form = 0.03 × that × N(0,1) per game added to every shot; streakier players get the hot hand after 2 makes instead of 3                                                                                                      | `gameFormShotDelta`, shot share hot hand               |
 | shotDiscipline                     | shot weight × (1 − 0.4 z × usage), make + 0.06 z × usage (gunners shoot more, worse); fewer shot-clock violations. `usage` is the sim's usage composite after its 1.9 power (mean .27, a star ~.4), so the real swing is about ±11-16% of weight and ±1.6-2.4 pp | shooter draw, `getShotInfo`, possession model          |
 | offBall                            | team offensive synergy +0.03 per player                                                                                                                                                                                                                          | `updateSynergy`                                        |
-| screen                             | team offensive synergy +0.03; his assisted jumpers and finishes +0.02                                                                                                                                                                                            | `updateSynergy`, `traitShotDelta`                      |
+| screen                             | team offensive synergy +0.015; his assisted jumpers and finishes +0.02                                                                                                                                                                                           | `updateSynergy`, `traitShotDelta`                      |
 | hustle                             | weight ×1.2 in who gets rebounds and steals                                                                                                                                                                                                                      | `traitPickWeight`                                      |
 | foulDiscipline                     | fouls × (1 − 0.25 z) (rate and who), steals × (1 − 0.12 z) (disciplined players gamble less)                                                                                                                                                                     | `probNonShootingFoul`, shooting fouls, `probStl`       |
 | recovery                           | bench energy recovery × (1 + 0.15 z)                                                                                                                                                                                                                             | `updatePlayingTime`                                    |
@@ -797,9 +801,8 @@ From the perturbation studies (§1; `docs/ratings-audit-2.md`), the formulas and
    (+0.67); three-point shooting most to guards (+0.94) and least to bigs (+0.74); speed about the same everywhere (+0.68-0.76).
    Height drives rim finishing, defense, blocks and rebounding at once; speed drives perimeter defense, steals, dribbling, pace
    and drives; tp drives makes, volume and spacing.
-2. **Catch-and-shoot is underrated.** csh +0.51 per +10 (more than oiq, drb or pss), because spacing reads it and most threes are
-   assisted. A 3&D wing with a catch-and-shoot lean helps every teammate's drives. Off-the-dribble shooting on its own is worth
-   −0.10: it only counts against the catch-and-shoot gap.
+2. **Catch-and-shoot spaces the floor.** Since ratings audit 2 the jumper style term is centered on each player's own mix, so a lean
+   is worth +0.16 per +10 (spacing reads csh), not the ~0.6 it was; fg with csh/dsh moving with it is +0.18 per +10, tp +0.86.
 3. **Offensive IQ, dribbling, wingspan, interior and perimeter defense are solid** (+0.26-0.47 each; pdef/idef also count through
    diq in help defense, about +0.1 more each).
 4. **Overrated (by box score, by labels or by ovr):** mid-range (fg 0.00 on its own, about +0.2 with the catch-and-shoot rating

@@ -4,7 +4,7 @@ The second audit of how ratings, composites, ovr, player traits, 2K badges and a
 first audit's ten recommendations (`docs/ratings-audit.md`), the 2K badge sim effects for all 68 badges and the calibration re-tune.
 Same method as the first: the measurement studies re-run on the current code, compared with the first audit's before/after numbers,
 then the remaining and new issues, each with evidence, severity, a concrete change, its expected impact and risk. **Recommendations
-only: no game code was changed.** Code at `ec6295b` (2026-11-29). Formulas: `docs/ratings-guide.md`; archetypes:
+only: no game code was changed.** (Since applied: see Applied below.) Code at `ec6295b` (2026-11-29). Formulas: `docs/ratings-guide.md`; archetypes:
 `docs/archetype-formulas.md`.
 
 Severity: **High** = changes who is good or how teams should be built in a way players notice; **Medium** = a real distortion of one
@@ -27,6 +27,32 @@ system; **Low** = cosmetic, clarity, small, or process.
 
 Order of work: 1, 2, 3 (sim changes) → 5, 6 (traits and badges) → 10 then re-fit ovr on the final sim (as the first audit did) →
 4, 7, 9 (labels; one reading-version bump) → 8 (aging, with the rating-inflation check).
+
+## Applied (2026-11-30)
+
+All ten were applied (verified in the code), then ovr was re-fit on the final sim (after the sim audit's changes, `docs/sim-audit.md`)
+and `ratingsModelVersion` bumped to 2, and the archetype reading to 30.
+
+| #   | Status            | What was done                                                                                                                                                                                                                                                                                              | Measured result                                                                                                                             |
+| --- | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Done              | `EXPANDED_COMPOSITE_WEIGHTS.shootingAtRim` hgt 1.65 → 1.1, dnk 0.3 → 0.8 (grep: `weights: [1.1, 0.4, 0.3, 0.8, 0.2]`); `EXPANDED_RIM_MAKE` 0.531 → 0.526 and its comment corrected; ovr re-fit, `RATINGS_MODEL_VERSION` 2                                                                                  | hgt 0.90 → 0.71 per +10; **dnk 0.17 → 0.16: the expected rise to ~0.3 did not happen**                                                      |
+| 2   | Done              | `jumpShotStyleDelta`: off a pass + 0.32 × gap × (1 − a), self-created − 0.32 × gap × a, a his in-game share of jumpers off a pass (prior 0.75 worth 6 jumpers)                                                                                                                                             | a +10 catch-and-shoot lean (csh +5, dsh −5): +0.16 a game (was ≈ +0.6)                                                                      |
+| 3   | Done              | `shootingMidRangeSelect` fg 1 → 0.6 (constant 51 → 50.5); `SIM_FIX_MID_RANGE` slope 0.5 → 0.6, intercept 0.327 → 0.272                                                                                                                                                                                     | fg with csh/dsh moving with it +0.18 per +10 (fg alone was 0.00); league mid-range FG% held                                                 |
+| 4   | Done, bar changed | 2-Way's defensive side from perimD / steal / rimD only; `TWO_WAY_CORE` 0.70 → **0.90** (at the proposed 0.80, 2-Way was still on 20%)                                                                                                                                                                      | 2-Way 25.4% → 11.6% (guards 9%, wings 11%, bigs 15%); holders' steals + blocks z +0.33 → +0.54                                              |
+| 5   | Done              | Big Stage: competitiveness + leadership + oiq; Bail Out: + pss; Unpluckable: + hnd; Ankle Breaker: + spd; Relentless: competitiveness + hustle + endu (the handle / big game / motor traits dropped, ratings in their place to keep the tiers stationary); traits × badges turnover multiplier capped ±15% | holders' trait z not re-measured                                                                                                            |
+| 6   | Done              | `screenSynergy` 0.03 → 0.015                                                                                                                                                                                                                                                                               | screen +0.20 → +0.10 per +10 (12 × 1,000 games, ±0.04)                                                                                      |
+| 7   | Done              | Rim-protection standing held at 0.55 below the 70th league percentile of the sim's blocking composite (`blockingValue`, table `blkC`); the finishing noun reads the at-rim make composite (`rimMakeValue`, table `rimMake`)                                                                                | wings with rim words block 1.2-1.3 per 36 (wing mean 0.58; were 0.71 vs 0.52); finishing words' rim FGA z +0.39 → +0.31 (**no gain**)       |
+| 8   | Done              | Realistic Aging: shooting, handle, passing and finishing +0.4 a year at 26-28; speed 0 at 26-27                                                                                                                                                                                                            | skills peak at 28; ovr flat 25-27 (normal curve peak 25 → 27); long run mean ovr 49.5-51.1, top-10 76.5-79.5 over 10 seasons (no inflation) |
+| 9   | Done              | Skill picks kept by `STICK_COVER`; runner-up via `displayName`; a role word dropped by the shown pair name loses its clause in the description                                                                                                                                                             | see the test note below                                                                                                                     |
+| 10  | Done              | `RA_FULL` the default; fg/tp perturbed with csh/dsh plus a lean perturbation (`RA_TIED`); `RA_INJURIES=1`                                                                                                                                                                                                  | durability +0.07 ± 0.04 per +10 with in-game injuries (12 × 1,000 games)                                                                    |
+
+**Rating values after** (whole game, `RA_MODE=on`, 24 × 1,000 games, ±0.029; fg and tp with csh/dsh moving with them, lean = csh +5 / dsh
+−5): hgt .71, stre .33, spd .59, jmp .26, endu .18, ins .04, dnk .16, ft .13, fg .18, tp .86, oiq .38, diq .15, drb .29, pss .22, reb .04,
+wng .31, pdef .22, idef .32, oreb .05, dreb .11, bsc .12, lean .16. corr(ovr v2, +/- per 48) **0.441** (was 0.433).
+
+Test note: after the label tables were regenerated (`gateScale.data.ts`, `nounGroups.data.ts`, for the new `blkC` / `rimMake` keys and the
+new ovr), `stick.test.ts` fails for one generated player (a "2-Way Slasher" kept by stickiness whose slasher promise fails); it passes on
+the old tables. Not resolved. The grammar and reference-set archetype test failures were already failing before these changes.
 
 ---
 
