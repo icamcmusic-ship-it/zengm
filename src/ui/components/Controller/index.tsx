@@ -1,6 +1,6 @@
 import { LazyMotion } from "framer-motion";
 import { TablesCSV } from "../TablesCSV.tsx";
-import { memo, useCallback, useEffect, type ReactNode } from "react";
+import { memo, Suspense, useCallback, useEffect, type ReactNode } from "react";
 import { localActions, useLocal } from "../../util/local.ts";
 import { CommandPalette } from "../CommandPalette/index.tsx";
 import { Footer } from "./Footer.tsx";
@@ -116,7 +116,10 @@ export const Controller = () => {
 										) : null}
 										{Component ? (
 											<KeepPreviousRenderWhileUpdating updating={updating}>
-												<Component {...data} />
+												{/* Pages load on demand (lazyView); viewManager preloads them, so this only shows if a render beats it */}
+												<Suspense fallback={null}>
+													<Component {...data} />
+												</Suspense>
 											</KeepPreviousRenderWhileUpdating>
 										) : null}
 										{inLeague ? <MultiTeamMenu /> : null}

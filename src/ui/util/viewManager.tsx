@@ -255,6 +255,11 @@ class ViewManager {
 	) {
 		actions.startLoading(id);
 
+		// Pages are loaded on demand (lazyView): fetch this one's code while the worker computes its data
+		const componentLoaded = (
+			Component as { preload?: () => Promise<void> }
+		).preload?.();
+
 		const updateEvents = context.state.updateEvents ?? [];
 
 		let lidUrl: number | undefined;
@@ -347,6 +352,13 @@ class ViewManager {
 		// If there was an error before, still show it unless we've received some other data. Otherwise, noop refreshes (return undefined from view, for non-matching updateEvent) would clear the error. Clear it only when some data is returned... which still is not great, because maybe the data is from a runBefore function that's different than the one that produced the error. Ideally would either need to track which runBefore function produced the error, this is a hack. THIS MAY NO LONGER BE TRUE AFTER CONSOLIDATING RUNBEFORE INTO A SINGLE FUNCTION, ideally the worker/views function could then handle conflicts itself. But currently the only ones returning errorMessage have just one function so it's either all or nothing.
 		if (results && Object.keys(results).length > 0) {
 			delete prevData.errorMessage;
+		}
+
+		if (componentLoaded) {
+			await componentLoaded;
+			if (navigationId !== this.navigationId) {
+				return;
+			}
 		}
 
 		let NewComponent = Component;
