@@ -56,7 +56,7 @@ const WORDS: [RegExp, string, Src[]][] = [
 	],
 	[/Post/, "Post scoring", [base("Inside", "ins"), subR("Post Moves", "pst")]],
 	[
-		/Iso|Shot-Creat|Shot Creator|Shot-Making|Bucket|Triple-Threat|Ball-Handling|Handler|Shifty|Engine/,
+		/Iso|Shot Hunter|Shotmaker|Shot-Maker|Shot-Creat|Shot Creator|Shot-Making|Bucket|Triple-Threat|Ball-Handling|Handler|Shifty|Engine/,
 		"Creation",
 		[
 			base("Dribble", "drb"),
