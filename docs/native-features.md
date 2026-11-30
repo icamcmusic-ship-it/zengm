@@ -3388,6 +3388,23 @@ concept's word groups (`compatible`).
   Monte Carlo (`monteCarloPot`, about a third of a class now) draws random numbers, so it can't be skipped or cached without
   changing classes; GameSim is as perf4 left it.
 
+**perf7: profile after the sim/coaching audits, progression and archetype reading 31.** Sim benchmark (node, `SIM_BENCH=stock`,
+seed 1, CPU profiled; whole run 75 s of samples): game sim 26% (`simPossession`; `getPossessionOutcomeRealistic` 14%, `doShot`
+8.5%, `getShotInfo` 4.3%, substitutions 4.1%; the new defensive tracking, matchup defense and coach decisions are each under 1%),
+`monteCarloPot` 12.8% (league creation and the preseason; ~6000 calls a season, no repeated inputs, so memoizing does not help;
+the RNG stream is sequential, so fewer draws would change pots), archetype readings 10% (`updateArchetypesForPreseason` 4.8%,
+`initArchetypesForNewLeague` 3.9%, prospect label steering 1.9%), fake-indexeddb structured clone 6.5% (node only), Cache flush 4%.
+Browser (built app, Playwright, localhost): create league 12.7 s, "Until regular season" 0.7 s, "One month" 7.4 s, league reload
+1.1 s fresh / 1.5 s after a month, page navigation 60-350 ms (Newspaper 0.75-0.93 s on first visit, player page 0.3 s).
+
+- Pages load on demand (`ui/util/lazyView.ts`, `ui/views/index.ts`): each page component is its own chunk, fetched by
+  `viewManager` while the worker computes the page's data (so nothing suspends; a `Suspense` in `Controller` covers a render that
+  beats it). Views also imported statically by other modules (34 of them) stay in the main bundle. Startup UI JS 4.59 MB → 3.04 MB
+  (main file 4.58 MB → 1.03 MB, 91 preloaded chunks); on localhost the timings above are within noise (parse time saved roughly
+  offsets the extra requests), the gain is for slower devices and connections. Game results are untouched.
+- Not changed (result-changing, left for a decision): fewer pot sims (30 → 20 would cut roughly a third of `monteCarloPot`, ~4% of
+  a season's CPU and ~1-1.5 s of league creation, but changes every pot).
+
 **Sim speed in the browser and in long leagues (perf6).** Measured with the sim benchmark (node, new league defaults), a 30-season
 `longRun.script.test.ts` (`LONG_RUN_SIM_PROF=prefix` profiles the regular season and playoffs of every `LONG_RUN_SIM_PROF_EVERY`-th
 season, `LONG_RUN_PROF_EVERY` the offseason likewise) and the built app in Playwright (new league, "One month", "Until playoffs",
