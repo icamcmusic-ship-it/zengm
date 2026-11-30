@@ -10,6 +10,8 @@ import {
 	type CoachTerm,
 } from "../../common/staffText.ts";
 import { COACH_RATING_NAMES } from "../../common/staff.ts";
+import { COACH_RATING_HELP } from "../../common/staffText.ts";
+import { OverlayTrigger, Tooltip } from "react-bootstrap";
 import type { CoachRatings } from "../../common/types.ts";
 import { helpers } from "../util/helpers.ts";
 import { HelpPopover } from "./HelpPopover.tsx";
@@ -136,9 +138,12 @@ const RATING_KEYS: (keyof CoachRatings)[] = [
 
 // The four ratings as words and small bars (not just numbers)
 export const RatingBars = ({
+	help,
 	highlight,
 	ratings,
 }: {
+	// Show what each rating does in a tooltip on its name
+	help?: boolean;
 	highlight?: keyof CoachRatings;
 	ratings: CoachRatings;
 }) => (
@@ -147,7 +152,29 @@ export const RatingBars = ({
 			{RATING_KEYS.filter((key) => ratings[key] !== undefined).map((key) => (
 				<tr key={key} className={clsx({ "fw-bold": key === highlight })}>
 					<td className="py-0 ps-0 text-body-secondary">
-						{COACH_RATING_NAMES[key]}
+						{help ? (
+							<OverlayTrigger
+								placement="top"
+								overlay={
+									<Tooltip id={`coach-rating-${key}`}>
+										{COACH_RATING_HELP[key]}
+									</Tooltip>
+								}
+							>
+								<span
+									// eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
+									tabIndex={0}
+									style={{
+										textDecoration: "underline dotted",
+										cursor: "help",
+									}}
+								>
+									{COACH_RATING_NAMES[key]}
+								</span>
+							</OverlayTrigger>
+						) : (
+							COACH_RATING_NAMES[key]
+						)}
 					</td>
 					<td className="py-0 text-end">{ratings[key]!}</td>
 					<td className="py-0" style={{ width: "34%", minWidth: 50 }}>

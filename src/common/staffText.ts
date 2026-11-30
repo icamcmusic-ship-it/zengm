@@ -177,3 +177,16 @@ export const roleNoun = (role: CoachRole) =>
 			: role === "off"
 				? "offensive coordinator"
 				: "defensive coordinator";
+
+// What each coach rating does, one or two sentences (the tooltips on the coach page's ratings)
+export const COACH_RATING_HELP: Record<keyof CoachRatings, string> = {
+	dev: "How fast players improve. The player development coach's counts most (half of the staff's development); the head coach's, with his motivation, about 30%; each coordinator's 10%.",
+	off: "Offense. A head coach's offense is his system's strength (shot making); an offensive coordinator teaches it, 40% of the staff's offense strength.",
+	def: "Defense. A head coach's defense is his system's strength (opponents' shot making); a defensive coordinator teaches it, 40% of the staff's defense strength.",
+	mot: "Gets the best out of players. With development, the head coach's part (about 30%) of how fast players improve, and a big part of a head coach's overall.",
+	sht: "Coaching Staff Depth, the shooting coach's job: above the league's average shooting coach, three-point, mid-range and free throw ratings grow up to 0.8 points a season faster.",
+	cnd: "Coaching Staff Depth, the strength & conditioning job: slows the athletic decline of players 27 and older and lowers the in-game injury rate.",
+	vid: "Coaching Staff Depth, the video/analytics coordinator's job: feeds the head coach's late-game management and his adjustments in a playoff series.",
+	prp: "Reading opponents: how well he scouts the other team, whether he assigns (and starts) a defensive stopper, and how much he plays to the opponent's weaknesses.",
+	plm: "Roles, promises, egos and rest: how fast the rotation follows form, how big hot/cold hand minute changes are, how much diva stars get their way, how evenly rest is spread.",
+};
