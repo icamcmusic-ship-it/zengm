@@ -20,6 +20,7 @@ import { autoPlayStopsAt, cleanupAutoPlay } from "../league/autoPlay.ts";
 import { scheduleLeagueAchievementsCheck } from "../../util/leagueAchievements.ts";
 import { schedulePageWarm } from "../../util/pageWarm.ts";
 import { unretireAtPhase } from "./unretire.ts";
+import { careerEndingsAtPhase } from "../player/careerEndings.ts";
 import { aiOffersAtPhase } from "../trade/aiOffers.ts";
 import { atPhase as rumorsAtPhase } from "../rumors/index.ts";
 import { warmProspectArchetypes } from "../player/archetype.ts";
@@ -52,6 +53,7 @@ const finalize = async (
 
 	// League extras that happen at a phase change (each one checks its own switch)
 	await unretireAtPhase(phase);
+	await careerEndingsAtPhase(phase, conditions);
 	await aiOffersAtPhase(phase);
 	await rumorsAtPhase();
 

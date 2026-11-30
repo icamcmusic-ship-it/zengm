@@ -64,6 +64,11 @@ import {
 } from "../../common/advStats.ts";
 import { getActiveSeasonSelector } from "../db/merged/players.ts";
 import { getStashInfo } from "../core/draftStash/index.ts";
+import { careerEndingsOn } from "../core/player/careerEndings.ts";
+import {
+	POST_CAREER_TEXT,
+	RETIRE_REASON_TEXT,
+} from "../../common/careerEndings.ts";
 
 export const processInputs = (
 	params: RouteParams<"player"> | RouteParams<"relatives">,
@@ -977,9 +982,36 @@ export default defineView({
 					text: `General manager, ${abbrevOf(tenure.tid)}`,
 				});
 			}
+			// Career Endings: TV analyst, team ambassador or scout, why he retired, and an announced final season
+			const raw = topStuff.pRaw;
+			const endings = careerEndingsOn();
+			if (endings && raw.postCareer && raw.tid === PLAYER.RETIRED) {
+				const pc = raw.postCareer;
+				const abbrev = pc.tid !== undefined ? abbrevOf(pc.tid) : undefined;
+				roles.push({
+					start: pc.start,
+					text: `${POST_CAREER_TEXT[pc.path]}${abbrev ? `, ${abbrev}` : ""}`,
+				});
+				roles.sort((a, b) => a.start - b.start);
+			}
+			const reasonText =
+				raw.tid === PLAYER.RETIRED && raw.retireReason
+					? RETIRE_REASON_TEXT[raw.retireReason]
+					: undefined;
 			const postCareer = {
 				cid: exCoach?.cid,
 				gmid: exGm?.gmid,
+				retired:
+					raw.tid === PLAYER.RETIRED && Number.isFinite(raw.retiredYear)
+						? `Retired ${raw.retiredYear} at ${raw.retiredYear - raw.born.year}${reasonText ? ` (${reasonText})` : ""}`
+						: undefined,
+				finalSeason:
+					endings &&
+					raw.tid !== PLAYER.RETIRED &&
+					raw.lastSeason !== undefined &&
+					raw.lastSeason.season >= g.get("season")
+						? raw.lastSeason.season
+						: undefined,
 				roles: roles.map(
 					(r) =>
 						`${r.start}${r.end === r.start ? "" : `-${r.end ?? ""}`} ${r.text}`,

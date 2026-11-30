@@ -761,6 +761,21 @@ const TopStuff = ({
 						</div>
 					</div>
 
+					{postCareer?.finalSeason !== undefined ? (
+						<div className="mt-1" data-testid="player-final-season">
+							<span
+								className="badge bg-warning text-dark"
+								title="He announced this will be his last season"
+							>
+								Final season ({postCareer.finalSeason})
+							</span>
+						</div>
+					) : null}
+					{postCareer?.retired !== undefined ? (
+						<div className="mt-1" data-testid="player-retired-reason">
+							{postCareer.retired}
+						</div>
+					) : null}
 					{postCareer && postCareer.roles.length > 0 ? (
 						<div className="mt-1" data-testid="player-post-career">
 							After playing: {postCareer.roles.join("; ")}

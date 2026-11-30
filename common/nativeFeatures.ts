@@ -1755,6 +1755,27 @@ export const NATIVE_FEATURES = [
 		],
 	},
 	{
+		id: "careerEndings",
+		college: false,
+		key: "featureCareerEndings",
+		name: "Career Endings",
+		description:
+			"How careers end, told in the news: retirements come with a reason (age, injuries, a title, no offers, a medical retirement, leaving to play overseas) and a career line, and big ones pop up. In the preseason a veteran in the last year of his contract may announce it will be his final season (a farewell season: a badge on his page, and he retires when it's over), and a veteran free agent may announce one last run, wanting a contender and taking less to join one. AI teams retire a great player's jersey in a ceremony one to three seasons after he retires (not if he comes back). Some former players become TV analysts, team ambassadors or scouts (coaching and front office jobs are separate).",
+		default: false,
+		defaultNewLeague: true,
+		sports: BBGM,
+		options: [
+			{
+				key: "careerEndingsMedicalCapHit",
+				name: "Medical Retirement Cap Hit",
+				description:
+					"A player who takes a medical retirement with seasons left on his contract still counts against his team's payroll for one more season (like a released player's salary), instead of coming off right away.",
+				type: "bool",
+				default: false,
+			},
+		],
+	},
+	{
 		id: "leagueEras",
 		key: "featureLeagueEras",
 		name: "League Eras",
