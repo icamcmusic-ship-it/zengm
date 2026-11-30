@@ -668,23 +668,32 @@ export const injuryAthleticLoss = ({
 // Career points milestones a veteran sticks around for
 const POINT_MILESTONES = [10000, 15000, 20000, 25000, 30000, 35000, 40000];
 
-// Extra multiplier on the retirement chance by age (on top of Realistic Aging's), tuned with longRun.script.test.ts toward the NBA's
-// 2000-2025 counts by age
-export const CAREER_RETIRE_AGE_SCALE: Record<number, number> = {
-	34: 0.5,
-	35: 0.45,
-	36: 0.45,
-	37: 0.5,
-	38: 0.7,
-	39: 1,
+// Multiplier on the stock retirement chance by age. This is the one calibrated age table: it replaces the old pair (Realistic Aging's
+// OLD_RETIRE_SCALE times Career Aging's own age scale, about 0.16 at 35, calibrated one after the other) with their product, and the
+// expiring-contract factor below moves the decision to the end of a veteran's contract, so more veterans retire from a roster instead
+// of being cut first and then retiring as free agents. Tuned with retirements.script.test.ts (docs/audit-retirements.md, Applied).
+export const RETIRE_AGE_SCALE: Record<number, number> = {
+	34: 0.2,
+	35: 0.16,
+	36: 0.16,
+	37: 0.2,
+	38: 0.32,
+	39: 0.6,
 	40: 1.4,
 };
+
+// A rostered veteran (34+) in the last season of his contract: the natural time to retire, after the season and before free agency
+export const EXPIRING_RETIRE_MULT = 2.2;
+// ... more so when his role has shrunk (under 1,000 minutes)
+export const EXPIRING_SMALL_ROLE_MULT = 1.4;
 
 export type RetireFactors = {
 	// Multiplies both retirement chances
 	mult: number;
 	// Added to the first one (retiring on top after a title, 41+)
 	add: number;
+	// The part of add that is the title bonus (to tell a "going out on top" retirement)
+	titleAdd: number;
 };
 
 /**
@@ -710,8 +719,9 @@ export const careerRetireFactors = ({
 	// 0-100 trait score, undefined without Player Traits
 	veteranSavvy?: number;
 }): RetireFactors => {
-	let mult = CAREER_RETIRE_AGE_SCALE[age] ?? 1;
+	let mult = RETIRE_AGE_SCALE[age] ?? 1;
 	let add = 0;
+	let titleAdd = 0;
 
 	let min = 0;
 	let pts = 0;
@@ -742,6 +752,12 @@ export const careerRetireFactors = ({
 	const contract = getCurrentContract(p as any);
 	if (contract && getContractExp(contract) > season) {
 		mult *= 0.55;
+	} else if (p.tid >= 0 && contract && age >= 34) {
+		// His contract is up: retire now, or test free agency
+		mult *= EXPIRING_RETIRE_MULT;
+		if (min < 1000) {
+			mult *= EXPIRING_SMALL_ROLE_MULT;
+		}
 	}
 
 	// A milestone within reach next season
@@ -774,6 +790,7 @@ export const careerRetireFactors = ({
 		p.awards.some((a) => a.season === season && a.type === "Won Championship")
 	) {
 		add += 0.15;
+		titleAdd = 0.15;
 	}
 
 	// Past 40 with a shrinking role
@@ -786,15 +803,16 @@ export const careerRetireFactors = ({
 		add += 0.4 * (age - 40);
 	}
 
-	return { mult, add };
+	return { mult, add, titleAdd };
 };
 
 // Free agents this old take the minimum to join a contender (freeAgents/autoSign.ts)
 export const RING_CHASE_AGE = 33;
 
 // A useful veteran (33-38, ovr 45+) waits up to two seasons as a free agent for a contender's call before retiring (one for everyone else)
+// 39+ and not good enough to be signed (ovr under 50): no waiting at all, he retires at the next check instead of sitting out a year
 export const freeAgentYearsBeforeRetiring = (age: number, ovr: number) =>
-	age >= 33 && age <= 38 && ovr >= 45 ? 2 : 1;
+	age >= 33 && age <= 38 && ovr >= 45 ? 2 : age >= 39 && ovr < 50 ? 0 : 1;
 
 // Veteran minimum (roster selection): a free agent or expiring player this old who would be in his team's top 13 by value (ahead of the
 // filler at the end of the bench) is kept or signed for the minimum for one season by a team that isn't rebuilding, like NBA teams keep

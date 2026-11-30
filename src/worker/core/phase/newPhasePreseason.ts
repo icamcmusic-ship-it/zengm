@@ -64,6 +64,7 @@ import { ageFacesForPreseason } from "../../util/faceAging.ts";
 import { developStashed } from "../draftStash/index.ts";
 import { updateZoneTendencies } from "../player/zoneTendencies.ts";
 import { updateTalentCenter } from "../game/talentCenter.ts";
+import { retireUnsignedVeterans } from "../player/careerEndings.ts";
 
 // When a player changes teams or leaves his team at the start of a new season without a normal signing or release (repeat season, forced historical rosters), his contract just ends before this season
 const endContractBeforeNewSeason = (
@@ -173,6 +174,10 @@ const newPhasePreseason = async (
 	const forceHistoricalRosters = g.get("forceHistoricalRosters");
 	if (repeatSeason?.type !== "playersAndRosters" && !forceHistoricalRosters) {
 		await freeAgents.autoSign();
+		// Veterans still unsigned after free agency may retire now, in the season they last played, instead of sitting out a season
+		if (!repeatSeason && !college.isCollege()) {
+			await retireUnsignedVeterans(conditions);
+		}
 	}
 	const newSeason = g.get("season") + 1;
 	await league.setGameAttributes({
