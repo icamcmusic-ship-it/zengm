@@ -22,6 +22,8 @@ import { tieredBadgesForPlayer } from "../core/player/tieredBadges.ts";
 import { idb } from "../db/index.ts";
 import { playerValueIndex } from "../util/valueData.ts";
 import { g, helpers } from "../util/index.ts";
+import { COACH_ROLE_NAMES } from "../../common/staff.ts";
+import type { Gm } from "../../common/types.ts";
 import type {
 	MenuItemHeader,
 	MenuItemLink,
@@ -931,8 +933,62 @@ export default defineView({
 			// Display-only face changes: playoff beard, expression (never stored)
 			const faceDisplay = await playerFaceDisplay(topStuff.pRaw);
 
+			// His post-playing career: coach and GM pages (former players who became coaches or general managers)
+			const pid = topStuff.pRaw.pid;
+			const exCoach = (await idb.cache.coaches.getAll()).find(
+				(c) => c.tree?.exPlayer === pid,
+			);
+			let exGm: Gm | undefined;
+			for (const t of await idb.cache.teams.getAll()) {
+				for (const gm of [...(t.gm ? [t.gm] : []), ...(t.formerGms ?? [])]) {
+					if (gm.exPlayer === pid) {
+						exGm = gm;
+					}
+				}
+			}
+			const abbrevOf = (tid: number) =>
+				g.get("teamInfoCache")[tid]?.abbrev ?? "?";
+			// Stints by season: consecutive seasons in the same job merged
+			const roles: { start: number; end?: number; text: string }[] = [];
+			for (const row of (exCoach?.stats ?? []).toSorted(
+				(a, b) => a.season - b.season,
+			)) {
+				const text = `${COACH_ROLE_NAMES[row.role]}, ${abbrevOf(row.tid)}`;
+				const prev = roles.at(-1);
+				if (prev && prev.text === text && prev.end === row.season - 1) {
+					prev.end = row.season;
+				} else {
+					roles.push({ start: row.season, end: row.season, text });
+				}
+			}
+			if (exCoach && exCoach.tid >= 0) {
+				const text = `${COACH_ROLE_NAMES[exCoach.role]}, ${abbrevOf(exCoach.tid)}`;
+				const prev = roles.at(-1);
+				if (prev?.text === text) {
+					prev.end = undefined;
+				} else {
+					roles.push({ start: g.get("season"), text });
+				}
+			}
+			for (const tenure of exGm?.tenures ?? []) {
+				roles.push({
+					start: tenure.start,
+					end: tenure.end,
+					text: `General manager, ${abbrevOf(tenure.tid)}`,
+				});
+			}
+			const postCareer = {
+				cid: exCoach?.cid,
+				gmid: exGm?.gmid,
+				roles: roles.map(
+					(r) =>
+						`${r.start}${r.end === r.start ? "" : `-${r.end ?? ""}`} ${r.text}`,
+				),
+			};
+
 			return {
 				...topStuffForUI,
+				postCareer,
 				faceDisplay,
 				rankings,
 				hofWatch,

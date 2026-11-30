@@ -63,10 +63,18 @@ export default defineView({
 					hotSeatText: hotSeatLabel(heat),
 				};
 			}
+			// A former player: his player page, unless the player was deleted (God Mode)
+			const playerPid =
+				c.tree?.exPlayer !== undefined &&
+				(await idb.merged.players.get(c.tree.exPlayer))
+					? c.tree.exPlayer
+					: undefined;
+			const tree = coachingDepthOn() ? await coachTreePage(c) : undefined;
 			return {
 				coach,
+				playerPid,
 				// Coaching Staff Depth: where his career started, his mentors, protégés and the assistants who worked under him
-				tree: coachingDepthOn() ? await coachTreePage(c) : undefined,
+				tree: tree ? { ...tree, exPlayer: playerPid } : undefined,
 				// Face Aging: an ex-player coach's "Then and Now", his face in his prime as a player (that season's jersey)
 				playerThen: await playerThen(c.tree?.exPlayer),
 				// Player–coach relationships (undefined when off)

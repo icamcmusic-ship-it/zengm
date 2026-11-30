@@ -373,6 +373,10 @@ export const teamLink = (tid: number) => {
 	return `the <a href="/l/${g.get("lid")}/staff/${info.abbrev}_${tid}">${info.region} ${info.name}</a>`;
 };
 
+// "his playing career ended", linking his player page
+const exPlayerLink = (c: Coach) =>
+	`his <a href="/l/${g.get("lid")}/player/${c.tree!.exPlayer}">playing career</a> ended`;
+
 export const coachLink = (c: Coach) =>
 	`<a href="/l/${g.get("lid")}/coach/${c.cid}">${c.firstName} ${c.lastName}</a>`;
 
@@ -388,6 +392,10 @@ export const hire = async (
 	const depthNews = coachingCareersOn()
 		? await onCoachHired(c, tid, role)
 		: undefined;
+	// A former player's first coaching job
+	const exPlayerFirstJob =
+		c.tree?.exPlayer !== undefined &&
+		!c.transactions.some((tx) => tx.type === "hired");
 	c.tid = tid;
 	c.role = role;
 	c.contract = {
@@ -425,10 +433,20 @@ export const hire = async (
 		} else {
 			await logHeadCoachEvent(
 				depthNews?.text ??
-					`${teamLink(tid)} hired ${coachLink(c)} as head coach.`,
+					(exPlayerFirstJob
+						? `${teamLink(tid)} hired ${coachLink(c)} as head coach, his first coaching job since ${exPlayerLink(c)}.`
+						: `${teamLink(tid)} hired ${coachLink(c)} as head coach.`),
 				tid,
 			);
 		}
+	} else if (exPlayerFirstJob) {
+		await logEvent({
+			type: "info",
+			text: `${teamLink(tid)} hired ${coachLink(c)} as ${COACH_ROLE_NAMES[role].toLowerCase()}, his first coaching job since ${exPlayerLink(c)}.`,
+			showNotification: false,
+			tids: [tid],
+			score: 0,
+		});
 	}
 	clearCoachSystemsCache();
 	clearDepthCache();

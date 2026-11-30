@@ -25,7 +25,21 @@ import {
 	withRandom,
 } from "../../../common/random.ts";
 import { saltedSeed } from "../../../common/leagueSalt.ts";
+import { applyAgingFields } from "../../../common/faceAging.ts";
+import {
+	exPlayerCareer,
+	exPlayerGmTraitShift,
+	gmCandidateChance,
+	GM_MAX_AGE,
+	GM_MAX_VACANCY_CHANCE,
+	GM_MAX_YEARS_RETIRED,
+	GM_MIN_YEARS_RETIRED,
+	HOMETOWN_SEASONS,
+	isGreatExPlayer,
+	type ExPlayerCareer,
+} from "../../../common/exPlayerCareer.ts";
 import type {
+	Player,
 	Gm,
 	GmSeason,
 	GmTenure,
@@ -1188,6 +1202,97 @@ export const runOffseason = async () => {
 	}
 };
 
+// ---- Former players as GMs (common/exPlayerCareer.ts) ----------------------------
+
+type ExGmCandidate = { p: Player; career: ExPlayerCareer };
+
+// Great former players who could be hired: retired 2-20 years, 62 or younger, not already a GM or a coach
+export const exPlayerGmCandidates = async (
+	teams: Team[],
+	season: number,
+): Promise<ExGmCandidate[]> => {
+	const taken = new Set<number>();
+	for (const gm of allGms(teams)) {
+		if (gm.exPlayer !== undefined) {
+			taken.add(gm.exPlayer);
+		}
+	}
+	for (const c of await idb.cache.coaches.getAll()) {
+		if (c.tree?.exPlayer !== undefined) {
+			taken.add(c.tree.exPlayer);
+		}
+	}
+	const out: ExGmCandidate[] = [];
+	for (
+		let y = season - GM_MAX_YEARS_RETIRED;
+		y <= season - GM_MIN_YEARS_RETIRED;
+		y++
+	) {
+		for (const p of await idb.merged.players.getAll({ retiredYear: y })) {
+			if (
+				taken.has(p.pid) ||
+				season + 1 - p.born.year > GM_MAX_AGE ||
+				(p.awards.length === 0 && !p.hof)
+			) {
+				continue;
+			}
+			const career = exPlayerCareer(p as any);
+			if (career && isGreatExPlayer(career)) {
+				out.push({ p, career });
+			}
+		}
+	}
+	return out.sort((a, b) => a.p.pid - b.p.pid);
+};
+
+export const pickExPlayerGm = (
+	candidates: ExGmCandidate[],
+	tid: number,
+	random: () => number = Math.random,
+) => {
+	// However many great former players there are, at most GM_MAX_VACANCY_CHANCE of a vacancy goes to one
+	const total = candidates.reduce(
+		(sum, x) => sum + gmCandidateChance(x.career, tid),
+		0,
+	);
+	const scale =
+		total > GM_MAX_VACANCY_CHANCE ? GM_MAX_VACANCY_CHANCE / total : 1;
+	for (const x of candidates) {
+		if (random() < scale * gmCandidateChance(x.career, tid)) {
+			return x;
+		}
+	}
+	return undefined;
+};
+
+export const exPlayerGm = async (
+	gmid: number,
+	{ p, career }: ExGmCandidate,
+): Promise<Gm> => {
+	const gm = await generateGm(gmid, { seeded: true });
+	const shift = exPlayerGmTraitShift(career);
+	const traits = { ...gm.traits };
+	for (const [key, value] of Object.entries(shift)) {
+		const k = key as keyof typeof traits;
+		traits[k] = Math.max(
+			-1,
+			Math.min(1, Math.round((traits[k] + value) * 100) / 100),
+		);
+	}
+	return {
+		...gm,
+		firstName: p.firstName,
+		lastName: p.lastName,
+		born: { year: p.born.year, loc: p.born.loc },
+		// His generated (un-aged) face, aged to his age when drawn
+		face: (p.faceAging?.b
+			? applyAgingFields(p.face, p.faceAging.b)
+			: p.face) as any,
+		traits,
+		exPlayer: p.pid,
+	};
+};
+
 // The GM carousel: each open job goes to the best candidate, a former GM with a good track record or someone new (an assistant GM,
 // a scout, a former player)
 const fillVacancies = async (vacancies: Team[]) => {
@@ -1199,6 +1304,7 @@ const fillVacancies = async (vacancies: Team[]) => {
 	const teams = await idb.cache.teams.getAll();
 	let gmid = nextGmid(teams);
 	const market = getMarket(teams, season);
+	const exCandidates = await exPlayerGmCandidates(teams, season);
 
 	for (const t of vacancies) {
 		let best: { gm?: Gm; from?: Team; score: number } = {
@@ -1223,7 +1329,15 @@ const fillVacancies = async (vacancies: Team[]) => {
 
 		let gm: Gm;
 		let text: string;
-		if (best.gm && best.from) {
+		// A great former player, now and then (more often for a team he played 10+ productive seasons for)
+		const ex = pickExPlayerGm(exCandidates, t.tid);
+		if (ex) {
+			exCandidates.splice(exCandidates.indexOf(ex), 1);
+			gm = await exPlayerGm(gmid, ex);
+			gmid += 1;
+			const home = (ex.career.productive[t.tid] ?? 0) >= HOMETOWN_SEASONS;
+			text = `${teamLink(t.tid)} hired former player ${gmLink(gm)}${financeText(gm)} as general manager${home ? `, bringing back a franchise great who played ${ex.career.productive[t.tid]} seasons for them` : ", his first job running a team"}.`;
+		} else if (best.gm && best.from) {
 			gm = best.gm;
 			const from = best.from;
 			from.formerGms = (from.formerGms ?? []).filter((x) => x !== gm);

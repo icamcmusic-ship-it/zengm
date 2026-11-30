@@ -414,6 +414,11 @@ export const getGmProfile = async (gmid: number) => {
 	return {
 		gmid: gm.gmid,
 		name: `${gm.firstName} ${gm.lastName}`,
+		// A former player: his player page, unless the player was deleted (God Mode)
+		exPlayer:
+			gm.exPlayer !== undefined && (await idb.merged.players.get(gm.exPlayer))
+				? gm.exPlayer
+				: undefined,
 		age: g.get("season") - gm.born.year,
 		born: gm.born,
 		face: gm.face,
@@ -506,6 +511,7 @@ const headToHeads = async () => {
 export type UserVsGm = {
 	gmid: number;
 	name: string;
+	exPlayer?: number;
 	current: boolean;
 	abbrevs: string[];
 	won: number;
@@ -530,6 +536,7 @@ export const getUserVsGms = async (): Promise<UserVsGm[]> => {
 			row = {
 				gmid: gm.gmid,
 				name: `${gm.firstName} ${gm.lastName}`,
+				exPlayer: gm.exPlayer,
 				current: teams.some((t) => t.gm?.gmid === gm.gmid),
 				abbrevs: [],
 				won: 0,

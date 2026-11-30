@@ -64,6 +64,7 @@ const Player2 = ({
 	customMenu,
 	events,
 	faceDisplay,
+	postCareer,
 	faceHistory,
 	feats,
 	jerseyNumberInfos,
@@ -155,6 +156,7 @@ const Player2 = ({
 				faceDisplay={faceDisplay}
 				jerseyNumberInfos={jerseyNumberInfos}
 				player={player}
+				postCareer={postCareer}
 				randomDebutsForeverPids={randomDebutsForeverPids}
 				retired={retired}
 				showRatings={showRatings}

@@ -64,6 +64,7 @@ export const formatGm = async (gm: Gm, tid?: number, behavior?: GmBehavior) => {
 	return {
 		gmid: gm.gmid,
 		name: `${gm.firstName} ${gm.lastName}`,
+		exPlayer: gm.exPlayer,
 		age: g.get("season") - gm.born.year,
 		born: gm.born,
 		face: gm.face,

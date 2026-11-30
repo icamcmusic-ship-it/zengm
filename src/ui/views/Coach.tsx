@@ -95,6 +95,7 @@ const Coach = ({
 	awards,
 	coach: c,
 	colors,
+	playerPid,
 	playerThen,
 	relationships,
 	stats,
@@ -276,6 +277,14 @@ const Coach = ({
 								</>
 							) : null}
 						</div>
+						{playerPid !== undefined ? (
+							<a
+								className="btn btn-sm btn-light-bordered my-1"
+								href={helpers.leagueUrl(["player", playerPid])}
+							>
+								Player profile
+							</a>
+						) : null}
 						<div className="d-flex flex-wrap align-items-center gap-1 mt-2">
 							<span className="me-1">
 								<Term term="ovr">Overall at his job</Term>{" "}

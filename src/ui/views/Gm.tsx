@@ -29,6 +29,7 @@ const Gm = ({
 	career,
 	currentTid,
 	execAwards,
+	exPlayer,
 	face,
 	hof,
 	hotSeatLabel,
@@ -86,6 +87,15 @@ const Gm = ({
 					<div>
 						Age {age}, born {born.year} in {born.loc}
 					</div>
+					{exPlayer !== undefined ? (
+						<a
+							className="btn btn-sm btn-light-bordered my-1"
+							href={helpers.leagueUrl(["player", exPlayer])}
+							data-testid="gm-player-profile"
+						>
+							Player profile
+						</a>
+					) : null}
 					<div>
 						Career: {won}-{lost}
 						{titles > 0 ? `, ${titles} title${titles > 1 ? "s" : ""}` : ""}
