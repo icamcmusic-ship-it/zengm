@@ -330,6 +330,8 @@ export class AdvTracker {
 	// Game flow: the contest level of the shot, set by the sim before shot() (-1: none)
 	ctLevel = -1;
 	clutch = false;
+	// Seconds of the segment's inbound that ran off before the 5:00 mark (not clutch time)
+	clutchPreWindow = 0;
 	// The lineups may have changed (GameSim.updatePlayersOnCourt ran)
 	dirty = true;
 	lastO: TeamNum | undefined;
@@ -468,10 +470,12 @@ export class AdvTracker {
 		period: number,
 		clutch: boolean,
 		onCourt: [AdvPlayer[], AdvPlayer[]],
+		clutchPreWindow = 0,
 	) {
 		this.cur = undefined;
 		this.afterBlock = false;
 		this.clutch = clutch;
+		this.clutchPreWindow = clutchPreWindow;
 		// The lineups of this segment (time() and stat() use these rows, substitutions happen between segments)
 		if (this.dirty) {
 			this.lineup(0, onCourt[0]);
@@ -552,10 +556,12 @@ export class AdvTracker {
 		this.lineupRow[0]![i]! += seconds;
 		this.lineupRow[1]![i]! += seconds;
 		if (this.clutch) {
+			// (an inbound that started before the 5:00 mark only counts from the mark)
+			const clSeconds = Math.max(0, seconds - this.clutchPreWindow);
 			for (const t of [0, 1] as const) {
-				this.teamTotals[t][TEAM_ADV.clSec]! += seconds;
+				this.teamTotals[t][TEAM_ADV.clSec]! += clSeconds;
 				for (const p of onCourt[t]) {
-					this.arr.get(p)![ADV.clSec]! += seconds;
+					this.arr.get(p)![ADV.clSec]! += clSeconds;
 				}
 			}
 		}

@@ -472,7 +472,10 @@ for (const realisticRotations of [true, false]) {
 				// anyone, the other a stopper who cannot shoot
 				const [shooter, stopper] = [roster[4], roster[5]];
 				stopper.valueNoPot = shooter.valueNoPot;
-				stopper.pos = shooter.pos;
+				// (a wing who counts as a guard and a forward, so that the lineup position rules never decide between them, whatever
+				// positions the rest of the generated roster has)
+				shooter.pos = "GF";
+				stopper.pos = "GF";
 				for (const p of roster) {
 					p.ptModifier = 1;
 					p.stat.energy = 1;

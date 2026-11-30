@@ -2242,6 +2242,7 @@ class GameSim extends GameSimBase {
 					this.t <= 300 &&
 					Math.abs(this.team[0].stat.pts - this.team[1].stat.pts) <= 5,
 				this.playersOnCourt,
+				Math.max(0, this.t + dtInbound - 300),
 			);
 		}
 		if (this.realPoss) {

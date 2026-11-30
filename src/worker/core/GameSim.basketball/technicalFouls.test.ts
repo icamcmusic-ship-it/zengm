@@ -280,7 +280,9 @@ test("with the setting on, box scores, the live text and the stored play-by-play
 	TECHNICAL_FOUL_RATES.techPerDeadBall = 0.02;
 	TECHNICAL_FOUL_RATES.flagrantPerPossession = 0.005;
 	TECHNICAL_FOUL_RATES.flagrant2 = 0.3;
-	const games = await simGames(6, 6, { doPlayByPlay: true });
+	// (12 games: at these rates about one in six games has an ejection, so 6 games of one seed can easily have none)
+	const games = await simGames(6, 12, { doPlayByPlay: true });
+	let ejections = 0;
 	const all: string[] = [];
 	for (const [i, { result, events }] of games.entries()) {
 		const gid = 6000 + i;
@@ -333,10 +335,17 @@ test("with the setting on, box scores, the live text and the stored play-by-play
 		);
 		assert.deepStrictEqual(replay, live);
 		all.push(...live.map((l) => l.text));
+		// Every ejection is in the text (the flavor wordings say "ejected", "ejection" or "tossed")
+		const gameEjections = (result as any).techCounts.ejections;
+		ejections += gameEjections;
+		if (gameEjections > 0) {
+			assert.match(live.map((l) => l.text).join("\n"), /eject|tossed/);
+		}
 	}
 	const text = all.join("\n");
 	assert.match(text, /[Tt]echnical/);
 	assert.match(text, /flagrant/);
-	assert.match(text, /ejected|tossed/);
+	assert.isAbove(ejections, 0);
+	assert.match(text, /eject|tossed/);
 	assert.notMatch(text, /undefined|NaN/);
 });
