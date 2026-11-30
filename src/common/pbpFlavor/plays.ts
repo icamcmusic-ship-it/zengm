@@ -131,6 +131,23 @@ export const nonShootingFoul = (
 		[r.hgt >= 65 ? 0.6 : 0.1, `${n} is called for pushing in the post`],
 		[r.hgt >= 62 ? 0.5 : 0.15, `Loose-ball foul on ${n} going for the rebound`],
 		[r.spd < 50 ? 0.5 : 0.15, `${n} can't stay in front and grabs his man`],
+		// content5
+		[0.6, `${n} is whistled for a reach on the dribble`],
+		[0.5, `${n} gets his arm caught fighting over the screen`],
+		[0.5, `${n} is called for a foul going for the steal`],
+		[0.5, `Ticky-tack foul on ${n} out on the perimeter`],
+		[0.5, `${n} is called for a shove on the inbound`],
+		[0.5, `${n} grabs the cutter's arm and the whistle blows`],
+		[r.hgt >= 62 ? 0.5 : 0.15, `${n} gets called for a hold boxing out`],
+		[
+			r.hgt < 58 ? 0.5 : 0.15,
+			`${n} gets caught with a hand on the ball handler's back`,
+		],
+		[
+			r.diq >= 60 ? 0.3 : 0.5,
+			`${n} picks up a foul chasing his man around a screen`,
+		],
+		[0.4, `The whistle catches ${n} for a little push away from the ball`],
 	];
 	const x = pickW(rng, rows)!;
 	if (opts.bonus && opts.shooter) {
@@ -140,10 +157,13 @@ export const nonShootingFoul = (
 			`${team} are in the penalty`,
 			`${cap(ballTeam)} are in the bonus`,
 			`${team} are over the limit`,
+			`${team} have used up their team fouls`,
+			`${cap(ballTeam)} are shooting on every foul now`,
+			`That puts ${ballTeam} in the bonus`,
 		]);
-		return `${x[1]} (${tag}). ${state}, so ${opts.shooter.name} ${pickV(rng, opts.oneAndOne ? ["heads to the line for a one-and-one", "will shoot the one-and-one", "goes to the line for a one-and-one"] : ["heads to the line", "goes to the line for two", "will shoot two"])}.`;
+		return `${x[1]} (${tag}). ${state}, so ${opts.shooter.name} ${pickV(rng, opts.oneAndOne ? ["heads to the line for a one-and-one", "will shoot the one-and-one", "goes to the line for a one-and-one", "gets a one-and-one at the line", "steps to the line for the one-and-one"] : ["heads to the line", "goes to the line for two", "will shoot two", "gets two free throws at the line", "steps to the line for a pair", "shoots a pair at the line"])}.`;
 	}
-	return `${x[1]} (${tag}). ${pickV(rng, [`Side out, ${ball} ball.`, `${cap(ballTeam)} inbound from the sideline.`, `Baseline inbound for ${ballTeam}.`, `${ball} ball.`, `${cap(ballTeam)} keep it.`, `${ball} will inbound.`, `${ball} ball out of bounds.`, `${cap(ballTeam)} take it out on the side.`, `No shots; ${ball} ball.`])}`;
+	return `${x[1]} (${tag}). ${pickV(rng, [`Side out, ${ball} ball.`, `${cap(ballTeam)} inbound from the sideline.`, `Baseline inbound for ${ballTeam}.`, `${ball} ball.`, `${cap(ballTeam)} keep it.`, `${ball} will inbound.`, `${ball} ball out of bounds.`, `${cap(ballTeam)} take it out on the side.`, `No shots; ${ball} ball.`, `Not in the bonus yet: ${ball} ball.`, `${cap(ballTeam)} reset on the side.`, `${cap(ballTeam)} get it back on the sideline.`, `Sideline out for ${ballTeam}.`, `${cap(ballTeam)} inbound on the side.`, `${cap(ballTeam)} keep possession.`, `No free throws; ${ballTeam} inbound.`, `${cap(ballTeam)} will take it out.`, `${ball} ball on the side.`])}`;
 };
 
 // A shooting foul: the shooter, the fouler and what it was on
@@ -171,6 +191,16 @@ export const shootingFoul = (
 				[" is clipped on the elbow shooting a three", "by"],
 				[" draws the foul on a three from the wing", "on"],
 				[" has his landing space taken away on a three", "by"],
+				[" gets his wrist slapped on a three from the corner", "by"],
+				[" draws contact on a step-back three", "from"],
+				[" is fouled launching from the top of the key", "by"],
+				[" gets knocked off balance on a three", "by"],
+				[" is hit on the follow-through from deep", "by"],
+				[" sells the contact on a three and gets the call", "on"],
+				[" gets fouled on a catch-and-shoot three", "by"],
+				[" is bumped on a pull-up three", "by"],
+				[" draws a foul on the three-point try", "on"],
+				[" gets caught on the shooting hand behind the arc", "by"],
 			]
 		: r.ins >= 60
 			? [
@@ -185,6 +215,15 @@ export const shootingFoul = (
 					[" gets bumped off his spot on the way up", "by"],
 					[" is grabbed on the arm in the lane", "by"],
 					[" draws the whistle going up on the block", "on"],
+					[" gets fouled on the turnaround", "by"],
+					[" is hit on the arm going up with the hook", "by"],
+					[" draws contact on the spin move", "from"],
+					[" gets fouled powering up from the block", "by"],
+					[" is held on the drop step", "by"],
+					[" gets hacked on the up-and-under", "by"],
+					[" draws a foul sealing deep in the paint", "on"],
+					[" is knocked off balance on the post move", "by"],
+					[" draws the foul going up through traffic", "on"],
 				]
 			: [
 					[" is fouled on the drive", "by"],
@@ -201,6 +240,18 @@ export const shootingFoul = (
 					[" draws the whistle on the drive", "on"],
 					[" is bumped in midair", "by"],
 					[" gets fouled on the way up", "by"],
+					[" is fouled on the teardrop in the lane", "by"],
+					[" draws contact on the Euro step", "from"],
+					[" gets hit on the hand on the layup", "by"],
+					[" draws a foul on the step-back jumper", "on"],
+					[" is fouled driving the baseline", "by"],
+					[" gets clipped on a short jumper", "by"],
+					[" is fouled on the finger roll", "by"],
+					[" draws the whistle attacking the closeout", "on"],
+					[" gets fouled on the elbow jumper", "by"],
+					[" draws contact going up off two feet", "from"],
+					[" is hit on the arm in the lane", "by"],
+					[" gets fouled on the scoop shot", "by"],
 				];
 	// (a break that has just started: the foul is on the run)
 	if (x?.trans && !three) {
@@ -211,9 +262,18 @@ export const shootingFoul = (
 			[" gets hit from behind on the break", "by"],
 			[" draws the foul in transition", "on"],
 			[" is fouled going in for the layup on the run", "by"],
+			[" is fouled on the break, beating everyone down the floor", "by"],
+			[" gets hacked from behind on the run", "by"],
+			[" is wrapped up on the break", "by"],
+			[" draws the foul racing in on the break", "on"],
+			[" gets fouled on the break before the defense can get back", "by"],
 		);
 	}
-	const [what, prep] = how[Math.floor(rng.random() * how.length)]!;
+	// (a variety pick: the same wording is unlikely to come back in the same game)
+	const [, what, prep] = pickW(
+		rng,
+		how.map(([a, b]): [number, string, string] => [1, a, b]),
+	)!;
 	const text = what + (f ? ` ${prep} ${f.name} (${tag})` : "");
 	const tail =
 		n === 3
@@ -224,6 +284,12 @@ export const shootingFoul = (
 					" Three shots coming up.",
 					" He'll get three from the line.",
 					" That's three free throws for him.",
+					" He'll have three at the line.",
+					" Three to shoot.",
+					" He goes to the line for three.",
+					" Three free throws on the way.",
+					" A trip to the line for three.",
+					" He'll take three from the stripe.",
 				])
 			: pickV(rng, [
 					" Two shots.",
@@ -237,6 +303,17 @@ export const shootingFoul = (
 					" He'll get two from the line.",
 					" Two shots on the way.",
 					" He goes to the line for a pair.",
+					" He'll have two at the line.",
+					" Two to shoot.",
+					" That sends him to the line for two.",
+					" Two free throws on the way.",
+					" He'll take two from the stripe.",
+					" A trip to the line for two.",
+					" Two shots for him.",
+					" He steps to the line for two.",
+					" That's two free throws.",
+					" Two attempts at the line coming.",
+					" He'll shoot a pair.",
 				]);
 	return shooter.name + text + "." + tail;
 };
@@ -1322,6 +1399,14 @@ export const crowdLine = (rng: Rng, kind: "wow" | "tight", team: string) =>
 				"Nobody is leaving this one early.",
 				"The building is as loud as it has been all night.",
 				"Both benches are standing.",
+				"The whole arena is holding its breath.",
+				"Every fan in the building is on their feet.",
+				"It's loud enough in here to rattle the rim.",
+				"Nobody wants to look away now.",
+				"The crowd lives and dies with every dribble.",
+				"Both coaches are pacing the sideline.",
+				"This is the kind of finish you remember.",
+				"The players can barely hear their coaches.",
 			]);
 
 export const pickOnCourt = (

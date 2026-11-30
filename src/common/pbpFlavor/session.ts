@@ -70,8 +70,11 @@ import {
 	StoryNotes,
 	parseCoachSystems,
 	parseGameContext,
+	parseStakes,
 	type CoachSystemsContext,
+	type Stakes,
 } from "./story.ts";
+import * as C5 from "./content5.ts";
 import {
 	isoShare,
 	roleNames,
@@ -636,6 +639,11 @@ export class FlavorSession {
 	private hurt: number[] = [];
 	private buzzerWinner = false;
 	private ftPressureSaid = 0;
+	// content5: the stakes stored with the game (series, season series, rematch), the clutch-time framing (said once), charges drawn by
+	// each defender
+	private stakes: Stakes | undefined;
+	private clutchFramed = false;
+	private chargesDrawn = new Map<number, number>();
 
 	constructor(init: FlavorInit) {
 		this.context = init.context ?? {};
@@ -718,6 +726,13 @@ export class FlavorSession {
 		// A stored game has no records of its own: the ones stored with it (the same numbers the live game had)
 		const stored = parseGameContext(this.context.game);
 		this.neutral = !!stored?.neutral;
+		this.stakes = this.context.exhibition
+			? undefined
+			: parseStakes(this.context.game);
+		// (the stored series score is the one said at the tip, live or stored)
+		if (this.stakes?.series) {
+			this.series = undefined;
+		}
 		if (
 			!this.records &&
 			!this.series &&
@@ -1566,6 +1581,13 @@ export class FlavorSession {
 			} else if (this.flow.largest[l] >= 12) {
 				bits.push(C4.comebackFinal(rng, this.the(w), this.flow.largest[l]));
 			}
+			// content5: where the series stands now
+			const sf = this.stakes
+				? C5.stakesFinal(rng, this.stakes, [this.the(0), this.the(1)], w)
+				: undefined;
+			if (sf) {
+				bits.push(sf);
+			}
 		}
 		if (top && top.pts >= 20) {
 			bits.push(
@@ -1699,10 +1721,24 @@ export class FlavorSession {
 						]);
 			res.note = [res.note, line].filter(Boolean).join(" ");
 		}
+		// content5: the stakes (a series score, the season series, a rematch), at the opening tip only (its own generator too)
+		if (this.period === 1 && this.stakes && !this.stakesTipped) {
+			this.stakesTipped = true;
+			const line = C5.stakesTip(
+				new Rng(this.gid, 99101),
+				[this.the(0), this.the(1)],
+				this.stakes,
+				!!this.context.playoffs || !!this.stakes.series,
+			);
+			if (line) {
+				res.note = [res.note, line].filter(Boolean).join(" ");
+			}
+		}
 		return res;
 	}
 
 	private rivalryTipped = false;
+	private stakesTipped = false;
 
 	// ---- shots ----
 	private defenderPicker(
@@ -2749,7 +2785,18 @@ export class FlavorSession {
 			(!charge && !play.shotClock && ev.outOfBounds && rng.random() < 0.04
 				? C4.deadBall(rng, this.the(t))
 				: undefined);
-		if (ctx.chargeTaken && !/get up/.test(text) && rng.random() < 0.3) {
+		// content5: a defender drawing his second (or later) charge of the game
+		// (counted from every offensive foul he drew, said when this one is worded as his charge)
+		const drawnN =
+			charge && ev.pidDefense !== undefined
+				? (this.chargesDrawn.get(ev.pidDefense) ?? 0) + 1
+				: 0;
+		if (drawnN > 0) {
+			this.chargesDrawn.set(ev.pidDefense, drawnN);
+		}
+		if (drawnN >= 2 && ctx.chargeTaken?.pid === ev.pidDefense) {
+			res.note = C5.chargeCount(rng, ctx.chargeTaken.name, drawnN);
+		} else if (ctx.chargeTaken && !/get up/.test(text) && rng.random() < 0.3) {
 			res.note = benchLine(
 				rng,
 				rng.random() < 0.4 ? "charge" : "hustle",
@@ -4196,11 +4243,50 @@ export class FlavorSession {
 			if (marginBefore <= 0 && marginAfter > 0) {
 				leadNote =
 					marginBefore === 0
-						? `${cap(this.the(t))} take the lead.`
-						: `${cap(this.the(t))} go back in front, ${score[t]}-${score[opp]}.`;
+						? C5.takeLead(rng, this.the(t), score[t], score[opp])
+						: C5.backInFront(rng, this.the(t), score[t], score[opp]);
 			} else if (marginAfter === 0 && marginBefore < 0) {
-				leadNote = `That ties it at ${score[t]}.`;
+				leadNote = C5.tiesIt(rng, score[t]);
 			}
+		}
+
+		// content5: clutch time framed once, at the first basket in the last five minutes of a close final period (an elimination game or a
+		// Game 7 says so)
+		let clutchFrame = "";
+		if (
+			!this.clutchFramed &&
+			o.fg &&
+			this.period === this.numPeriods &&
+			(o.clock ?? 999) < 300 &&
+			(o.clock ?? 0) >= 60 &&
+			Math.abs(marginAfter) <= 5 &&
+			clutch.length === 0
+		) {
+			this.clutchFramed = true;
+			const lead: 0 | 1 = marginAfter >= 0 ? t : opp;
+			clutchFrame =
+				(this.stakes &&
+					C5.stakesLate(
+						rng,
+						this.stakes,
+						[this.the(0), this.the(1)],
+						Math.abs(marginAfter),
+					)) ||
+				(rng.random() < 0.6
+					? C5.clutchFrame(rng, Math.abs(marginAfter), this.the(lead))
+					: "");
+		}
+		// content5: All-Star Game color on a highlight now and then
+		let allStarNote = "";
+		if (
+			this.context.exhibition &&
+			o.fg &&
+			rng.random() < (o.wow ? 0.25 : 0.04)
+		) {
+			allStarNote = C5.allStarLine(
+				rng,
+				o.wow && !o.three ? "dunk" : o.three ? "three" : "other",
+			);
 		}
 
 		// ---- the flow of the game: lead changes, ties, comebacks, a lead slipping away, the largest lead ----
@@ -4263,10 +4349,12 @@ export class FlavorSession {
 			runNote,
 			flowNote,
 			leadNote,
+			clutchFrame,
 			streakNote,
 			droughtNote,
 			hotNote,
 			tenNote,
+			allStarNote,
 			crowdNote,
 		]) {
 			if (n && out.length < 2) {

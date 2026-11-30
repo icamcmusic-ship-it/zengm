@@ -432,11 +432,17 @@ export const runLine = (
 		`${cap(team)} have ${S} of the last ${S + O} points.`,
 		`${cap(team)} are on ${aRun(label)}.`,
 		`The momentum is all with ${team}: ${aRun(label)}.`,
+		`${cap(team)} have ripped off ${aRun(label)}.`,
+		`${cap(team)} are rolling: ${aRun(label)}.`,
+		`${cap(aRun(label))} for ${team}, and the other bench needs an answer.`,
+		`${cap(team)} have taken control with ${aRun(label)}.`,
 	];
 	if (O === 0) {
 		rows.push(
 			`${cap(team)} have scored ${S} straight.`,
 			`${S} unanswered for ${team}.`,
+			`${cap(team)} have rattled off ${S} in a row.`,
+			`${S} straight points, and ${team} are flying.`,
 		);
 	}
 	if (overSecs !== undefined && overSecs >= 60) {
@@ -457,6 +463,9 @@ export const runEndedLine = (
 		`That ends ${aRun(label)} by ${runTeam}.`,
 		`${cap(scorer)} finally answer, stopping ${aRun(label)}.`,
 		`${cap(scorer)} stop the bleeding after ${aRun(label)} by ${runTeam}.`,
+		`${cap(scorer)} finally get one to fall after ${aRun(label)} by ${runTeam}.`,
+		`A much-needed basket for ${scorer}: ${runTeam} had gone on ${aRun(label)}.`,
+		`${cap(scorer)} break the spell after ${aRun(label)}.`,
 	]);
 
 // ---- streaks ----
@@ -467,6 +476,9 @@ export const streakLine = (rng: Rng, name: string, pts: number, team: string) =>
 		`${name} is doing it all himself: ${pts} in a row for ${team}.`,
 		`It's the ${name} show: ${pts} straight.`,
 		`That's ${pts} straight ${bare(team)} points, all from ${name}.`,
+		`${name} has taken over: the last ${pts} for ${team} are his.`,
+		`One-man show: ${name} with ${pts} in a row.`,
+		`${name} keeps scoring: ${pts} straight for ${team}.`,
 	]);
 
 export const hotLine = (rng: Rng, name: string, n: number) =>
@@ -475,11 +487,17 @@ export const hotLine = (rng: Rng, name: string, n: number) =>
 				`${name} is on fire: ${n} straight makes.`,
 				`${name} can't miss: ${n} in a row.`,
 				`${n} straight buckets for ${name}. Someone has to stop him.`,
+				`${name} is red-hot: ${n} makes in a row.`,
+				`Nobody can slow ${name} down: ${n} straight.`,
+				`${name} has hit ${n} in a row. The basket must look huge.`,
 			])
 		: pickV(rng, [
 				`${name} is heating up: ${n} straight makes.`,
 				`That's ${n} straight buckets for ${name}.`,
 				`${name} has found his rhythm: ${n} in a row.`,
+				`${n} straight for ${name}. He's feeling it.`,
+				`${name} is locked in: ${n} straight makes.`,
+				`${name} has the touch going: ${n} in a row.`,
 			]);
 
 // A reserve catching fire (the session knows who came off the bench), and his team riding him
@@ -489,6 +507,9 @@ export const benchHotLine = (rng: Rng, name: string, n: number) =>
 		`Instant offense from ${name}: ${n} in a row off the bench.`,
 		`${name} came off the bench hot: that's ${n} straight.`,
 		`The bench is giving them a lift: ${n} straight buckets for ${name}.`,
+		`${name} has given them a spark off the bench: ${n} straight.`,
+		`${n} in a row for ${name} since checking in.`,
+		`What a lift from ${name}: ${n} straight makes off the bench.`,
 	]);
 
 export const feedHotLine = (
@@ -510,6 +531,9 @@ export const droughtLine = (rng: Rng, d: string, team: string) => {
 		`That ends ${a} ${d} drought for ${team}.`,
 		`${cap(team)} finally score, ending ${a} ${d} drought.`,
 		`${cap(team)} snap ${a} ${d} scoring drought.`,
+		`${cap(team)} finally get on the board again after ${a} ${d} drought.`,
+		`${cap(team)} had gone ${d} without a point. Not anymore.`,
+		`${cap(team)} end ${a} ${d} dry spell.`,
 	]);
 };
 

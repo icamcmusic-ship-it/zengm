@@ -80,6 +80,38 @@ export const parseGameContext = (
 	return { teams: [team(0), team(6)], neutral: raw[5] === 1 };
 };
 
+// The stakes (worker/util/pbpGameContext.ts loadStakes): after this marker in the game context, the playoff series score coming in (home
+// team first), the wins needed (0: not a series), the regular season series and a rematch of last season's playoffs (1 a series, 2 the finals)
+const STAKES_MARKER = 9102;
+export type Stakes = {
+	series?: { won: [number, number]; toWin: number };
+	h2h: [number, number];
+	rematch: 0 | 1 | 2;
+};
+
+export const parseStakes = (raw: unknown): Stakes | undefined => {
+	if (!Array.isArray(raw)) {
+		return undefined;
+	}
+	for (let i = 12; i + 6 < raw.length; i++) {
+		if (raw[i] === STAKES_MARKER) {
+			const v = raw.slice(i + 1, i + 7);
+			if (!v.every((x) => Number.isInteger(x) && x >= 0 && x < 1000)) {
+				return undefined;
+			}
+			const [a, b, toWin, h0, h1, r] = v;
+			return {
+				...(toWin > 1 && a < toWin && b < toWin
+					? { series: { won: [a, b] as [number, number], toWin } }
+					: undefined),
+				h2h: [h0, h1],
+				rematch: r === 2 ? 2 : r === 1 ? 1 : 0,
+			};
+		}
+	}
+	return undefined;
+};
+
 // Coaching systems (worker/core/staff/systems.ts applyCoachSystems): after this marker in the game context, each team's offense and defense
 // system (indexes into common/coachSystems.ts OFFENSE_SYSTEMS / DEFENSE_SYSTEMS), home team first
 const COACH_SYSTEMS_MARKER = 9101;
