@@ -37,7 +37,8 @@ import develop from "../player/develop.ts";
 import genContract from "../player/genContract.ts";
 import updateValues from "../player/updateValues.ts";
 import { formatAll } from "../player/format.ts";
-import { developTraits } from "../player/traits.ts";
+import { developTraits, getTraitDevelopment } from "../player/traits.ts";
+import { DEFAULT_LEVEL } from "../../../common/budgetLevels.ts";
 import getPayroll from "../team/getPayroll.ts";
 import rosterAutoSort from "../team/rosterAutoSort.ts";
 import { userRunsTeam } from "../../util/userRunsTeam.ts";
@@ -335,12 +336,31 @@ export const addStashSeasons = async () => {
 /**
  * Preseason: stashed players develop like anyone else (a new ratings row, a year of development, values). Returns them so the preseason can do the rest (archetypes, faces) with everyone. Separate from the main loop so a league without stashed players develops exactly as before.
  */
-export const developStashed = async (scoutingLevel: number | undefined) => {
+export const developStashed = async (
+	scoutingLevel: number | undefined,
+	// The league's players developing this preseason: work ethic and the aging curve are centered over them and the stashed players
+	// together, so a stashed player's work ethic counts like anyone's (progression audit item 10) and the others' plans don't change
+	leaguePlayers: Player[] = [],
+) => {
 	const players = await getStashedPlayers();
+	const season = g.get("season");
+	const traitDevelopment =
+		players.length > 0
+			? getTraitDevelopment([...leaguePlayers, ...players] as any, season)
+			: undefined;
 	for (const p of players) {
 		addRatingsRow(p, scoutingLevel);
-		await develop(p, 1, false);
-		developTraits(p as any, g.get("season"));
+		// Overseas coaching is an average team's (DEFAULT_LEVEL); no staff plan, mentoring or Career Aging abroad
+		await develop(
+			p,
+			1,
+			false,
+			DEFAULT_LEVEL,
+			false,
+			undefined,
+			traitDevelopment?.get(p.pid),
+		);
+		developTraits(p as any, season);
 	}
 	for (const p of players) {
 		await updateValues(p);

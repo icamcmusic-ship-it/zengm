@@ -1759,6 +1759,11 @@ export type PlayerInjuryRecord = {
 	treatment?: InjuryTreatment;
 	// Setbacks during the recovery
 	setbacks?: number;
+	// Career Aging: the rating points this injury took (after the treatment's scale), for the partial recovery over the next two
+	// preseasons and the league balancing of injury losses (player/careerAging.ts). Missing on older records and stock-rule losses
+	ratingsLoss?: Record<string, number>;
+	// Career Aging: "never the same" (no recovery)
+	neverSame?: boolean;
 };
 
 // Only for legacy league files and the migration from before contracts were tracked

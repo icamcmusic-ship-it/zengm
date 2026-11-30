@@ -3,7 +3,8 @@
 // Everything that changes ratings uses the real game code: league creation (random players), draft class generation
 // (including the ratings regenerator and college stats hooks), player.develop with each team's coaching level, the
 // coaching staff market (staff.runOffseason / onPreseason), retirement (player.shouldRetire), unretirements and the
-// injury ratings loss rule. What is NOT simulated is the games themselves: injuries are drawn per player-season
+// injury ratings loss rule (Career Aging's when on), and the preseason development of newPhasePreseason itself (preseasonDevelopment.ts:
+// mentoring, work ethic, Career Aging with synthetic minutes, staff plans, philosophy). What is NOT simulated is the games themselves: injuries are drawn per player-season
 // (calibrated to the full engine: ~1 injury per rostered player per season), team records come from roster strength,
 // and rosters are kept as the 13 most valuable players, filled from free agency. Stats-side effects are measured
 // separately with the full engine (harness.ts).
@@ -27,6 +28,9 @@ import {
 	isInjuryProne,
 } from "../../worker/core/player/injuryDepth.ts";
 import { featureOn } from "../../worker/util/nativeFeatures.ts";
+import { careerAgingOn } from "../../worker/core/player/careerAging.ts";
+import { applyCareerInjuryLoss } from "../../worker/core/player/injuryRecovery.ts";
+import { preparePreseasonDevelopment } from "../../worker/core/phase/preseasonDevelopment.ts";
 import { DEFAULT_LEVEL, coachingEffect } from "../../common/budgetLevels.ts";
 import { createLeague, summarize, mulberry32 } from "./harness.ts";
 import type { SeasonSummary } from "./harness.ts";
@@ -48,9 +52,16 @@ const poisson = (lambda: number) => {
 	return k - 1;
 };
 
-// Same rule as writePlayerStats.ts (basketball)
+// Same rules as writePlayerStats.ts (basketball): Career Aging's seeded loss when it's on, the stock rule otherwise
 const maybeRatingsLoss = async (p: Player, gamesRemaining: number) => {
 	const r = p.ratings.at(-1)!;
+	if (careerAgingOn()) {
+		if (await applyCareerInjuryLoss(p, p.injuries.length - 1, 1)) {
+			// Keep a single row per season, like the game does at the next preseason
+			p.ratings.splice(p.ratings.length - 2, 1);
+		}
+		return;
+	}
 	if (gamesRemaining > 25 && Math.random() < gamesRemaining / 82 && !r.locked) {
 		player.addRatingsRow(p, undefined, p.injuries.length - 1);
 		const newRatings = p.ratings.at(-1)! as any;
@@ -94,6 +105,36 @@ const simInjuries = async (players: Player[]) => {
 				type: inj.type,
 			} as any);
 			await maybeRatingsLoss(p, inj.gamesRemaining);
+		}
+	}
+};
+
+// Regular season minutes by rank of ovr on his team (no games are played): Career Aging's wear and tear and the young players' minutes term
+// read them like the game's stats rows
+const SYNTHETIC_MINUTES = [
+	2700, 2500, 2300, 2100, 1900, 1600, 1300, 1000, 700, 450, 250, 120, 60,
+];
+const writeMinutes = (players: Player[]) => {
+	const season = g.get("season");
+	const byTid = Map.groupBy(
+		players.filter((p) => p.tid >= 0),
+		(p) => p.tid,
+	);
+	for (const [tid, roster] of byTid) {
+		roster.sort((a, b) => b.ratings.at(-1)!.ovr - a.ratings.at(-1)!.ovr);
+		for (const [i, p] of roster.entries()) {
+			const injured = p.injuries.filter((inj) => inj.season === season);
+			const missed = injured.reduce((a, inj) => a + inj.games, 0);
+			const min = Math.round(
+				(SYNTHETIC_MINUTES[i] ?? 0) * Math.max(0, 1 - missed / 82),
+			);
+			((p as any).stats ??= []).push({
+				season,
+				tid,
+				playoffs: false,
+				min,
+				gp: 1,
+			});
 		}
 	}
 };
@@ -210,6 +251,7 @@ export const runPopModel = async ({
 
 			// Regular season
 			await simInjuries(players);
+			writeMinutes(players);
 			await writeRecords(players);
 
 			const s = await summarize(config, seed);
@@ -284,9 +326,10 @@ export const runPopModel = async ({
 				PLAYER.FREE_AGENT,
 				Infinity,
 			]);
-			// Like newPhasePreseason: work ethic and aging curve (player traits)
-			const traitDevelopment = player.getTraitDevelopment(
-				players as any,
+			// newPhasePreseason's own development (preseasonDevelopment.ts): mentoring, work ethic and aging curve, Career Aging (with
+			// the young players' minutes term, from the synthetic minutes above), Coaching Staff Depth plans, the head coach's philosophy
+			const preseasonDev = await preparePreseasonDevelopment(
+				players,
 				season + 1,
 			);
 			for (const p of players) {
@@ -295,17 +338,13 @@ export const runPopModel = async ({
 					? h.reduce((a, b) => a + b, 0) / h.length
 					: DEFAULT_LEVEL;
 				player.addRatingsRow(p, DEFAULT_LEVEL);
-				await player.develop(
-					p,
-					1,
-					false,
-					level,
-					false,
-					undefined,
-					traitDevelopment.get(p.pid),
-				);
-				player.developTraits(p as any, season + 1);
+				await preseasonDev.develop(p, level);
+			}
+			for (const p of players) {
 				await player.updateValues(p);
+			}
+			await preseasonDev.finish(players);
+			for (const p of players) {
 				await idb.cache.players.put(p);
 			}
 			g.setWithoutSavingToDB("phase", PHASE.REGULAR_SEASON);

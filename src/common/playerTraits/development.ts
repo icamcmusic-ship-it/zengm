@@ -265,19 +265,31 @@ export const centerDevelopment = (
 	if (rows.length === 0) {
 		return output;
 	}
+	// Work ethic is centered in each age band (its amplitude differs: workEthicGrowthYoung up to WORK_ETHIC_YOUNG_MAX_AGE, workEthicGrowthOld
+	// after), so the league's development is unchanged even when work ethic is correlated with age (progression audit). A band with no
+	// players uses the league mean
 	let zMean = 0;
 	let agingMean = 0;
+	const band = [
+		{ sum: 0, n: 0 },
+		{ sum: 0, n: 0 },
+	];
+	const bandOf = (age: number) => (age <= WORK_ETHIC_YOUNG_MAX_AGE ? 0 : 1);
 	for (const row of rows) {
 		zMean += row.workEthicZ;
 		agingMean += row.agingDelta;
+		const b = band[bandOf(row.age)]!;
+		b.sum += row.workEthicZ;
+		b.n += 1;
 	}
 	zMean /= rows.length;
 	agingMean /= rows.length;
+	const bandMean = band.map((b) => (b.n > 0 ? b.sum / b.n : zMean));
 	for (const row of rows) {
 		output.set(
 			row.pid,
 			traitDevelopment({
-				workEthicZ: row.workEthicZ - zMean,
+				workEthicZ: row.workEthicZ - bandMean[bandOf(row.age)]!,
 				age: row.age,
 				agingDelta: row.agingDelta - agingMean,
 			}),

@@ -315,8 +315,8 @@ export const youngMinutesDelta = (
 
 /**
  * The yearly development shift of every player developing this preseason. Wear and tear and style are centered over the players 27 and
- * older, rating by rating, so they move who declines, not how much the league declines. Reinvention is on top (its gains are small and
- * only for faded veterans).
+ * older, rating by rating, so they move who declines, not how much the league declines. Reinvention, past 39 and injury losses and
+ * recovery are balanced to zero over the league too (below).
  */
 export const getCareerAgingDevelopment = (
 	players: CareerAgingPlayer[],
@@ -380,21 +380,34 @@ export const getCareerAgingDevelopment = (
 	const byPid = new Map(rows.map((row) => [row.pid, row.centered]));
 	const minutes = youngMinutesDelta(players, newSeason);
 
+	// One-signed parts (progression audit item 3): reinvention (gains), past 39 (losses), the partial recovery from last seasons' injuries
+	// and the injury losses themselves. Each still moves who develops, but is balanced to zero over the league: reinvention and past 39
+	// over the players 27 and older (where they act), injuries over everyone developing (anyone can get hurt)
+	const extra = new Map<number, Record<string, number>>();
+	const tilts = new Map<number, CareerAgingDev["tilt"]>();
+	const oldSum: Record<string, number> = {};
+	let numOld = 0;
+	const injurySum: Record<string, number> = {};
+	let numAll = 0;
 	for (const p of players) {
+		const r = p.ratings.at(-1);
+		if (!r || r.locked) {
+			continue;
+		}
+		numAll += 1;
 		const age = newSeason - p.born.year;
-		const delta = { ...byPid.get(p.pid) };
-		let tilt: CareerAgingDev["tilt"];
+		const delta: Record<string, number> = {};
 		const s = reinventionStrength(p, age);
 		if (s > 0) {
-			const spec = SPECIALTY[specialtyOf(p.ratings.at(-1))];
+			const spec = SPECIALTY[specialtyOf(r)];
 			for (const key of spec.bases) {
 				delta[key] = (delta[key] ?? 0) + C.reinventSpecialty * s;
 			}
 			delta.oiq = (delta.oiq ?? 0) + C.reinventIq * s;
 			delta.diq = (delta.diq ?? 0) + 0.5 * C.reinventIq * s;
-			tilt = { keys: spec.subs, amount: C.reinventTilt * s };
+			tilts.set(p.pid, { keys: spec.subs, amount: C.reinventTilt * s });
 		}
-		// Past 39: faster athletic decline (not centered, it's meant to move the league's oldest down)
+		// Past 39: faster athletic decline
 		const old = oldAgeAthleticDelta(p, age);
 		if (old < 0) {
 			for (const key of ["spd", "jmp", "dnk"]) {
@@ -402,12 +415,101 @@ export const getCareerAgingDevelopment = (
 			}
 			delta.endu = (delta.endu ?? 0) + old * OLD_AGE.enduranceMult;
 		}
+		if (age >= 27) {
+			numOld += 1;
+			for (const [key, x] of Object.entries(delta)) {
+				oldSum[key] = (oldSum[key] ?? 0) + x;
+			}
+		}
+		// Injuries: last season's losses count against the league, and part of the last two seasons' comes back
+		const recovery = injuryRecoveryDelta(p, newSeason);
+		for (const [key, x] of Object.entries(recovery)) {
+			delta[key] = (delta[key] ?? 0) + x;
+			injurySum[key] = (injurySum[key] ?? 0) + x;
+		}
+		for (const [key, x] of Object.entries(lastSeasonInjuryLoss(p, newSeason))) {
+			injurySum[key] = (injurySum[key] ?? 0) - x;
+		}
+		extra.set(p.pid, delta);
+	}
+
+	for (const p of players) {
+		const r = p.ratings.at(-1);
+		const age = newSeason - p.born.year;
+		const delta = { ...byPid.get(p.pid) };
+		const own = extra.get(p.pid);
+		if (own && r && !r.locked) {
+			for (const [key, x] of Object.entries(own)) {
+				delta[key] = (delta[key] ?? 0) + x;
+			}
+			if (age >= 27 && numOld > 0) {
+				for (const [key, x] of Object.entries(oldSum)) {
+					delta[key] = (delta[key] ?? 0) - x / numOld;
+				}
+			}
+			if (numAll > 0) {
+				for (const [key, x] of Object.entries(injurySum)) {
+					delta[key] = (delta[key] ?? 0) - x / numAll;
+				}
+			}
+		}
+		for (const key of Object.keys(delta)) {
+			if (delta[key] === 0) {
+				delete delta[key];
+			}
+		}
+		const tilt = tilts.get(p.pid);
 		const minutesDelta = minutes.get(p.pid);
 		if (Object.keys(delta).length > 0 || tilt || minutesDelta) {
 			output.set(p.pid, { ratingDelta: delta, tilt, minutesDelta });
 		}
 	}
 	return output;
+};
+
+// --- Recovery from injuries ---
+
+// Share of a Career Aging injury loss that comes back in the first and second preseason after it (not for "never the same" injuries): NBA
+// players often regain much of their athleticism in their second season back
+export const INJURY_RECOVERY = [0.25, 0.15] as const;
+
+type InjuryRecordLike = {
+	season: number;
+	ratingsLoss?: Record<string, number>;
+	neverSame?: boolean;
+};
+const injuryRecords = (p: CareerAgingPlayer) =>
+	(p.injuries ?? []) as InjuryRecordLike[];
+
+/** Rating points coming back this preseason from the last two seasons' Career Aging injury losses. */
+export const injuryRecoveryDelta = (
+	p: CareerAgingPlayer,
+	newSeason: number,
+): Record<string, number> => {
+	const out: Record<string, number> = {};
+	for (const rec of injuryRecords(p)) {
+		const k = newSeason - 1 - rec.season;
+		if (!rec.ratingsLoss || rec.neverSame || k < 0 || k > 1) {
+			continue;
+		}
+		for (const [key, loss] of Object.entries(rec.ratingsLoss)) {
+			out[key] = (out[key] ?? 0) + INJURY_RECOVERY[k]! * loss;
+		}
+	}
+	return out;
+};
+
+// Rating points last season's Career Aging injuries took
+const lastSeasonInjuryLoss = (p: CareerAgingPlayer, newSeason: number) => {
+	const out: Record<string, number> = {};
+	for (const rec of injuryRecords(p)) {
+		if (rec.season === newSeason - 1 && rec.ratingsLoss) {
+			for (const [key, loss] of Object.entries(rec.ratingsLoss)) {
+				out[key] = (out[key] ?? 0) + loss;
+			}
+		}
+	}
+	return out;
 };
 
 // Merge into this season's trait development (Player Traits, Coaching Staff Depth), adding to its rating deltas
@@ -528,13 +630,18 @@ export const injuryAthleticLoss = ({
 }): InjuryLoss | undefined => {
 	const major = majorInjurySeverity(type, games);
 	let sev = major;
+	const rng = new Rng(`careerAging|injury|${seed}|${pid}|${season}|${n}`);
 	if (sev === undefined) {
 		if (games <= 25) {
 			return;
 		}
+		// Like the stock rule: a long non-major injury takes something with chance games/82 (progression audit item 3; it used to be
+		// every one, which doubled the ratings-loss events). Major injuries (knees, Achilles, ...) always do
+		if (rng.random() >= games / 82) {
+			return;
+		}
 		sev = clamp((games - 25) / 100, 0.1, 0.6);
 	}
-	const rng = new Rng(`careerAging|injury|${seed}|${pid}|${season}|${n}`);
 	const ageF = 1 + 0.08 * clamp(age - 27, 0, 8);
 	const loss: Record<string, number> = {
 		spd: sev * ageF * rng.uniform(2, 9),
