@@ -8,9 +8,12 @@ import player from "../player/index.ts";
 import {
 	boostRatingsTo,
 	isUnretireEligible,
+	clearRetirementOnComeback,
+	pickWeighted,
 	rollUnretirement,
 	unretireAtPhase,
 } from "./unretire.ts";
+import { helpers } from "../../util/index.ts";
 
 const makeRetired = (age: number, ovr = 50) => {
 	const p = player.generate(
@@ -43,6 +46,32 @@ describe("Unretirements", () => {
 		const p = makeRetired(36);
 		assert(isUnretireEligible(p, 35));
 		assert(!isUnretireEligible(p, 37));
+		// Retirements audit: a recent retirement (1-3 seasons away), 40 or younger now, not in the Hall of Fame
+		const season = g.get("season");
+		assert(isUnretireEligible({ ...p, retiredYear: season - 3 }, 30));
+		assert(!isUnretireEligible({ ...p, retiredYear: season - 4 }, 30));
+		assert(!isUnretireEligible({ ...p, retiredYear: season }, 30));
+		assert(
+			!isUnretireEligible(
+				{
+					...p,
+					born: { ...p.born, year: season - 41 },
+					retiredYear: season - 1,
+				},
+				35,
+			),
+		);
+		assert(
+			isUnretireEligible(
+				{
+					...p,
+					born: { ...p.born, year: season - 40 },
+					retiredYear: season - 1,
+				},
+				35,
+			),
+		);
+		assert(!isUnretireEligible({ ...p, hof: 1 }, 35));
 		assert(!isUnretireEligible({ ...p, diedYear: 2010 }, 35));
 		assert(!isUnretireEligible({ ...p, tid: PLAYER.FREE_AGENT }, 35));
 		assert(!isUnretireEligible({ ...p, unretired: 2014 }, 35));
@@ -96,14 +125,69 @@ describe("Unretirements", () => {
 		assert.strictEqual(p.retiredYear, Infinity);
 		assert.strictEqual((p as any).unretired, g.get("season"));
 		assert.strictEqual(p.ratings.at(-1)!.season, g.get("season"));
-		assert(p.ratings.at(-1)!.ovr >= oldOvrBefore + 3 - 1);
+		// He aged a season while away (one developed row), then got the boost
+		assert.strictEqual(p.ratings.at(-2)!.season, g.get("season") - 1);
+		assert.strictEqual(result.yearsAway, 1);
+		assert.strictEqual(result.oldOvr, oldOvrBefore);
 
 		// Nobody else is eligible now
 		assert.strictEqual(await rollUnretirement({ force: true }), undefined);
 	});
 
+	test("a comeback takes back a retired jersey and a pending ceremony", async () => {
+		const p = makeRetired(37, 55) as any;
+		p.pendingJerseys = [{ tid: 1, number: "9", score: 2, season: 2020 }];
+		p.retireReason = "age";
+		const teams = helpers.getTeamsDefault().map((t, tid) => ({
+			...t,
+			tid,
+			retiredJerseyNumbers:
+				tid === 0
+					? [
+							{
+								number: "23",
+								seasonRetired: 2010,
+								seasonTeamInfo: 2010,
+								pid: p.pid,
+								text: "",
+							},
+							{
+								number: "1",
+								seasonRetired: 2010,
+								seasonTeamInfo: 2010,
+								pid: -5,
+								text: "",
+							},
+						]
+					: [],
+		}));
+		await resetCache({ players: [p], teams });
+		p.pid = (await idb.cache.players.getAll())[0]!.pid;
+		teams[0]!.retiredJerseyNumbers[0]!.pid = p.pid;
+		await idb.cache.teams.put(teams[0] as any);
+		const numbers = await clearRetirementOnComeback(p);
+		assert.deepEqual(numbers, [`#23 (${teams[0]!.abbrev})`]);
+		assert.strictEqual(p.pendingJerseys, undefined);
+		assert.strictEqual(p.retireReason, undefined);
+		assert.strictEqual(p.retiredYear, Infinity);
+		const t0 = (await idb.cache.teams.get(0))!;
+		assert.deepEqual(
+			t0.retiredJerseyNumbers!.map((row) => row.number),
+			["1"],
+		);
+	});
+
+	test("better players are likelier to be picked", () => {
+		const pool = [
+			{ ratings: [{ ovr: 31 }] },
+			{ ratings: [{ ovr: 70 }] },
+		] as any[];
+		assert.strictEqual(pickWeighted(pool, 0.01), pool[0]);
+		assert.strictEqual(pickWeighted(pool, 0.5), pool[1]);
+	});
+
 	test("the phase hook does nothing while the feature is off or the chance is 0", async () => {
-		const p = makeRetired(40);
+		const p = makeRetired(39);
 		await resetCache({ players: [p] });
 		Object.assign(g, { featureUnretire: false, unretireChance: 100 });
 		await unretireAtPhase(PHASE.FREE_AGENCY);

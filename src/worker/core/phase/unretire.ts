@@ -1,7 +1,7 @@
-// League extras: built-in unretirements (the "Unretirements" feature, settings in common/nativeFeatures.ts). Same logic as
-// the old console script tools/console-scripts/unretire.js: once a season, at the start of free agency, with the chosen
-// chance, ONE random retired player whose (latest) retirement came at the minimum age or older comes back as a free
-// agent, with his last ratings boosted by a random number of ovr points.
+// League extras: built-in unretirements (the "Unretirements" feature, settings in common/nativeFeatures.ts). Once a season, at the start
+// of free agency, with the chosen chance, ONE retired player comes back as a free agent: someone who retired at the minimum age or older,
+// one to UNRETIRE_MAX_YEARS_AWAY seasons ago, is no older than UNRETIRE_MAX_AGE now and isn't in the Hall of Fame. Better players are
+// likelier to be the one. His ratings age through the seasons he was away (like a real player's comeback), then get a random boost.
 import { PHASE, PLAYER } from "../../../common/constants.ts";
 import type { Player } from "../../../common/types.ts";
 import { idb } from "../../db/index.ts";
@@ -47,16 +47,29 @@ export const getUnretireConfig = (): UnretireConfig => {
 	};
 };
 
+// A comeback is from a recent retirement (one to three seasons away) by someone not too old to play
+export const UNRETIRE_MAX_YEARS_AWAY = 3;
+export const UNRETIRE_MAX_AGE = 40;
+
 type MinimalPlayer = Pick<
 	Player,
 	"tid" | "diedYear" | "born" | "retiredYear" | "ratings"
 > & {
+	hof?: 1;
 	unretired?: number;
 	unretiredByScript?: boolean;
 };
 
-export const isUnretireEligible = (p: MinimalPlayer, minRetireAge: number) => {
+export const isUnretireEligible = (
+	p: MinimalPlayer,
+	minRetireAge: number,
+	season: number = g.get("season"),
+) => {
 	if (p.tid !== PLAYER.RETIRED) {
+		return false;
+	}
+	// A Hall of Famer stays retired (with the ballot off he's inducted when he retires)
+	if (p.hof) {
 		return false;
 	}
 	if (p.diedYear !== undefined && p.diedYear !== null) {
@@ -74,6 +87,13 @@ export const isUnretireEligible = (p: MinimalPlayer, minRetireAge: number) => {
 		return false;
 	}
 	if (!p.ratings || p.ratings.length === 0) {
+		return false;
+	}
+	const yearsAway = season - p.retiredYear;
+	if (yearsAway < 1 || yearsAway > UNRETIRE_MAX_YEARS_AWAY) {
+		return false;
+	}
+	if (season - p.born.year > UNRETIRE_MAX_AGE) {
 		return false;
 	}
 	return p.retiredYear - p.born.year >= minRetireAge;
@@ -108,20 +128,63 @@ export const boostRatingsTo = (
 	return ratings;
 };
 
+/**
+ * Any comeback (this feature, God Mode, a real player's scheduled comeback): he's no longer retired (retiredYear Infinity), off the Hall
+ * of Fame ballot, his retirement reason, post-career job and farewell season are gone, a jersey ceremony still to come is off, and a
+ * number a team already retired for him goes back into circulation. Returns those numbers, as "#23 (BOS)".
+ */
+export const clearRetirementOnComeback = async (p: Player) => {
+	p.retiredYear = Infinity;
+	clearHofBallotOnUnretire(p);
+	delete p.retireReason;
+	delete p.postCareer;
+	delete p.lastSeason;
+	delete p.pendingJerseys;
+	const unretiredNumbers: string[] = [];
+	for (const t of await idb.cache.teams.getAll()) {
+		const rows = t.retiredJerseyNumbers?.filter((row) => row.pid === p.pid);
+		if (rows && rows.length > 0) {
+			t.retiredJerseyNumbers = t.retiredJerseyNumbers!.filter(
+				(row) => row.pid !== p.pid,
+			);
+			await idb.cache.teams.put(t);
+			unretiredNumbers.push(
+				...rows.map((row) => `#${row.number} (${t.abbrev})`),
+			);
+		}
+	}
+	return unretiredNumbers;
+};
+
 export type UnretireResult = {
 	pid: number;
 	name: string;
 	age: number;
 	oldOvr: number;
 	newOvr: number;
+	yearsAway: number;
+};
+
+// Why he's back, for the news
+const comebackMotive = (p: Player) => {
+	const he = helpers.pronoun(g.get("gender"), "he");
+	const his = helpers.pronoun(g.get("gender"), "his");
+	if (p.retireReason === "injury" || p.retireReason === "medical") {
+		return `${he} says ${his} body has finally healed`;
+	}
+	if (!p.awards.some((a) => a.type === "Won Championship")) {
+		return `${he} wants one more shot at the ring that eluded ${helpers.pronoun(g.get("gender"), "him")}`;
+	}
+	return `${he} says ${he} still has something left`;
 };
 
 const unretirePlayer = async (
 	p: Player,
 	config: UnretireConfig,
 ): Promise<UnretireResult> => {
-	const last = p.ratings.at(-1)!;
-	const oldOvr = last.ovr;
+	const oldOvr = p.ratings.at(-1)!.ovr;
+	const season = g.get("season");
+	const yearsAway = Math.max(0, season - p.retiredYear);
 	const boost = helpers.bound(
 		Math.floor(
 			config.boostMin + Math.random() * (config.boostMax - config.boostMin + 1),
@@ -130,16 +193,20 @@ const unretirePlayer = async (
 		config.boostMax,
 	);
 
-	// Fresh ratings row for this season, copied from his last one, so his history stays intact
-	const season = g.get("season");
-	if (last.season !== season) {
+	// He aged while he was away: one developed ratings row per season up to this one (as for a real player's scheduled comeback), so
+	// his history stays intact
+	const diff = season - p.ratings.at(-1)!.season;
+	for (let i = 0; i < diff; i++) {
 		player.addRatingsRow(p);
+		// addRatingsRow always adds the current season
+		p.ratings.at(-1)!.season -= diff - i - 1;
+		await player.develop(p, 1);
 	}
-	const row = p.ratings.at(-1)! as { locked?: boolean };
+	const row = p.ratings.at(-1)! as { locked?: boolean; ovr: number };
 	row.locked = false;
 	boostRatingsTo(
 		row as unknown as Record<string, number>,
-		Math.min(100, oldOvr + boost),
+		Math.min(100, row.ovr + boost),
 		player.ovr as (ratings: any) => number,
 	);
 
@@ -147,17 +214,18 @@ const unretirePlayer = async (
 	await player.develop(p, 0);
 	await player.updateValues(p);
 
-	p.retiredYear = Infinity;
-	clearHofBallotOnUnretire(p);
-	(p as Player & { unretired?: number }).unretired = season;
+	const motive = comebackMotive(p);
+	p.unretired = season;
+	const unretiredNumbers = await clearRetirementOnComeback(p);
 	player.addToFreeAgents(p, {});
 	await idb.cache.players.put(p);
 
 	const name = `${p.firstName} ${p.lastName}`;
 	const newOvr = p.ratings.at(-1)!.ovr;
+	const age = season - p.born.year;
 	await logEvent({
 		type: "freeAgent",
-		text: `<a href="${helpers.leagueUrl(["player", p.pid])}">${name}</a> has come out of retirement and is now a free agent.`,
+		text: `<a href="${helpers.leagueUrl(["player", p.pid])}">${name}</a> (${age}) has come out of retirement after ${yearsAway} ${yearsAway === 1 ? "season" : "seasons"} away and is now a free agent: ${motive}.${unretiredNumbers.length > 0 ? ` ${helpers.pronoun(g.get("gender"), "His")} retired ${unretiredNumbers.join(", ")} is back in circulation.` : ""}`,
 		showNotification: true,
 		pids: [p.pid],
 		tids: [PLAYER.FREE_AGENT],
@@ -167,20 +235,43 @@ const unretirePlayer = async (
 	return {
 		pid: p.pid,
 		name,
-		age: season - p.born.year,
+		age,
 		oldOvr,
 		newOvr,
+		yearsAway,
 	};
 };
 
-export const getUnretireEligible = async (minRetireAge: number) => {
+// The pool: only the last UNRETIRE_MAX_YEARS_AWAY seasons of retirements (one indexed read per season), not every player who ever
+// retired. The order is by retirement year, then the index order.
+export const getUnretireEligible = async (
+	minRetireAge: number,
+	season: number = g.get("season"),
+) => {
 	const pool: Player[] = [];
-	await idb.merged.players.forEach({ activeAndRetired: true }, (p) => {
-		if (isUnretireEligible(p, minRetireAge)) {
-			pool.push(p);
+	for (let y = season - UNRETIRE_MAX_YEARS_AWAY; y <= season - 1; y++) {
+		for (const p of await idb.merged.players.getAll({ retiredYear: y })) {
+			if (isUnretireEligible(p, minRetireAge, season)) {
+				pool.push(p);
+			}
 		}
-	});
+	}
 	return pool;
+};
+
+// Better players are likelier to come back (weight by last ovr above 30)
+export const pickWeighted = (pool: Player[], u: number) => {
+	const weights = pool.map((p) =>
+		Math.max(1, (p.ratings.at(-1)?.ovr ?? 40) - 30),
+	);
+	let x = u * weights.reduce((a, b) => a + b, 0);
+	for (let i = 0; i < pool.length; i++) {
+		x -= weights[i]!;
+		if (x < 0) {
+			return pool[i]!;
+		}
+	}
+	return pool.at(-1)!;
 };
 
 // One roll. force skips the dice (for tests and the console).
@@ -195,7 +286,7 @@ export const rollUnretirement = async ({
 	if (pool.length === 0) {
 		return undefined;
 	}
-	const p = pool[Math.floor(Math.random() * pool.length)]!;
+	const p = pickWeighted(pool, Math.random());
 	return unretirePlayer(p, config);
 };
 

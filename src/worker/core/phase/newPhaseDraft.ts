@@ -5,15 +5,34 @@ import { g, helpers } from "../../util/index.ts";
 import type { Conditions, PhaseReturn } from "../../../common/types.ts";
 import { NotEnoughTeamsError } from "../draft/genOrder.ts";
 import * as college from "../college/index.ts";
+import { getLivingRetired, setLivingRetired } from "../player/livingRetired.ts";
 
 // The retired players the old scan of the "draft.year, retiredYear" index (drafted in the last 110 years) would reach, in
 // that index's order (so the random draws for deaths are the same). perf2: one getAll of the retired players instead of a
-// cursor over every player ever drafted, active ones included, which got slow as the history grew.
+// cursor over every player ever drafted, active ones included, which got slow as the history grew. Retirements audit: after the
+// first call in a session, only the living retired players are read (player/livingRetired.ts), by key, since dead ones are never
+// removed and that getAll kept growing. Dead players were skipped before any random draw, so leaving them out doesn't change the draws.
 export const getKillCandidates = async (currentSeason: number) => {
-	const retired = await idb.league
-		.transaction("players")
-		.store.index("tid")
-		.getAll(PLAYER.RETIRED);
+	let retired;
+	const living = getLivingRetired();
+	if (living) {
+		const store = idb.league.transaction("players").store;
+		const pids = [...living].sort((a, b) => a - b);
+		retired = [];
+		for (const p of await Promise.all(pids.map((pid) => store.get(pid)))) {
+			if (p && p.tid === PLAYER.RETIRED) {
+				retired.push(p);
+			}
+		}
+	} else {
+		retired = await idb.league
+			.transaction("players")
+			.store.index("tid")
+			.getAll(PLAYER.RETIRED);
+		setLivingRetired(
+			retired.filter((p) => typeof p.diedYear !== "number").map((p) => p.pid),
+		);
+	}
 	const lower = [currentSeason - 110];
 	const upper = [""];
 	const keyed: { p: (typeof retired)[number]; key: unknown[] }[] = [];
@@ -26,7 +45,7 @@ export const getKillCandidates = async (currentSeason: number) => {
 			}
 		} catch {}
 	}
-	// Index order: the key, then the primary key (getAll already returned them by pid, and the sort is stable)
+	// Index order: the key, then the primary key (both reads return them by pid, and the sort is stable)
 	keyed.sort((a, b) => indexedDB.cmp(a.key, b.key));
 	return keyed.map((row) => row.p);
 };
@@ -50,6 +69,7 @@ const newPhaseDraft = async (conditions: Conditions): Promise<PhaseReturn> => {
 	for (const p of await getKillCandidates(currentSeason)) {
 		// Skip dead players
 		if (typeof p.diedYear === "number") {
+			getLivingRetired()?.delete(p.pid);
 			continue;
 		}
 
@@ -64,6 +84,7 @@ const newPhaseDraft = async (conditions: Conditions): Promise<PhaseReturn> => {
 
 		if (Math.random() < probDeath) {
 			p.diedYear = currentSeason;
+			getLivingRetired()?.delete(p.pid);
 			promises.push(idb.cache.players.put(p));
 		}
 	}
