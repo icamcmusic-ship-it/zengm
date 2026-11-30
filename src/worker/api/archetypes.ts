@@ -28,6 +28,7 @@ import {
 	classifyPlayer,
 	getLeagueNorms,
 	ratingsForArchetype,
+	evidenceFor,
 	readOptionsFor,
 	tunedModelFor,
 } from "../core/player/archetype.ts";
@@ -445,6 +446,11 @@ export const feedbackSubmit = async ({
 		pos: r.pos,
 		shown,
 		picked: a ? a.id : null,
+		...(() => {
+			const name = archetypeById(shown)?.name;
+			const ev = name ? evidenceFor(r.p, name) : undefined;
+			return ev ? { evidence: ev } : {};
+		})(),
 		...(better ? { better: true } : {}),
 		expanded,
 		v: ARCHETYPE_READING_VERSION,

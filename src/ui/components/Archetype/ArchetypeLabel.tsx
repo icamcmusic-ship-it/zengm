@@ -25,6 +25,9 @@ export type ArchetypeLabelInfo = {
 	gameLabel?: string;
 	// archv4: the runner-up, only when it is close (a small "Also:" line in the popover, nowhere else)
 	also?: string;
+	// audit L1 2061: the ratings behind each word ("Pull-Up: OTD 3 96 (99th pct)"), and a tentative (low-confidence) label
+	evidence?: string[];
+	lowConf?: boolean;
 };
 
 export const GroupDot = ({ group }: { group: ArchetypeGroup }) => (
@@ -66,6 +69,8 @@ export const ArchetypeWhy = ({
 		| "live"
 		| "gameLabel"
 		| "also"
+		| "evidence"
+		| "lowConf"
 	>;
 }) => (
 	<div className="archetype-popover">
@@ -77,6 +82,24 @@ export const ArchetypeWhy = ({
 		<p className="mb-2">{info.desc}</p>
 		{info.also ? (
 			<p className="mb-2 small text-body-secondary">Also: {info.also}</p>
+		) : null}
+		{info.evidence && info.evidence.length > 0 ? (
+			<>
+				<div className="fw-bold">Evidence</div>
+				<ul
+					className="mb-2 ps-3 archetype-evidence"
+					data-testid="archetype-evidence"
+				>
+					{info.evidence.map((w) => (
+						<li key={w}>{w}</li>
+					))}
+				</ul>
+			</>
+		) : null}
+		{info.lowConf ? (
+			<p className="mb-2 small text-body-secondary">
+				Tentative: low confidence in this name.
+			</p>
 		) : null}
 		{info.whyBullets && info.whyBullets.length > 0 ? (
 			<>
@@ -203,6 +226,8 @@ export const ArchetypeLabel = ({
 					type="button"
 					className="archetype-label btn btn-link p-0 align-baseline"
 					aria-expanded={open}
+					// audit L1 2061: a low-confidence label is greyed (tentative)
+					style={info.lowConf ? { opacity: 0.55 } : undefined}
 					onMouseEnter={hoverOpen}
 					onMouseLeave={hoverClose}
 					onClick={() => {

@@ -11,6 +11,7 @@ import {
 	composeName,
 	DESC_BY_KEY,
 	DESCRIPTORS,
+	displayName,
 	familyOfName,
 	parseComposedId,
 	parseName,
@@ -208,7 +209,8 @@ describe("archv2 grammar", () => {
 					assert.strictEqual(new Set(words).size, words.length, nm);
 					const id = composedId(r, c, group);
 					assert.notInclude(id, "::");
-					assert.strictEqual(archetypeById(id)?.name, nm);
+					// (archnaming: the label shown is the deduped, compacted display name of the full wording)
+					assert.strictEqual(archetypeById(id)?.name, displayName(r, c, group));
 				}
 			}
 		}
@@ -453,14 +455,19 @@ describe("archv2 grammar", () => {
 			}
 		});
 
-		test("tiers: elite words only from ovr 58", () => {
+		// audit L1 2061: elite words come from the skill's own tier (rating 85+ at the 95th percentile), not from ovr
+		test("tiers: elite words from an elite skill, whatever the ovr", () => {
 			assert.strictEqual(tierOf(58), "elite");
 			assert.strictEqual(tierOf(57), "mid");
 			assert.strictEqual(tierOf(49), "low");
-			// a great shooter below the top tier is never a Sniper
-			const shooter = { tp: 85, fg: 70, ft: 85, oiq: 60 };
-			for (const ovr of [40, 48, 52, 58]) {
-				assert.notMatch(read(shooter, { ovr }).name, ELITE_RE, `ovr ${ovr}`);
+			// (the Great tier's plain "Sharpshooter" is no elite word)
+			const ELITE_ONLY = new RegExp(
+				`^(?!(Spot-Up )?Sharpshooter$).*(?:${ELITE_RE.source})`,
+			);
+			// a good shooter (tp 78) is never a Sniper, at any ovr
+			const shooter = { tp: 78, fg: 70, ft: 85, oiq: 60 };
+			for (const ovr of [40, 48, 52, 58, 65]) {
+				assert.notMatch(read(shooter, { ovr }).name, ELITE_ONLY, `ovr ${ovr}`);
 			}
 		});
 

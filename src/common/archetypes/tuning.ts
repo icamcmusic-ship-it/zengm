@@ -77,6 +77,8 @@ export type PickInput = {
 
 export type FeedbackPick = {
 	uid: string;
+	// audit L1 2061: the evidence shown for the label he disagreed with (v2/evidence.ts), as the user saw it
+	evidence?: string[];
 	at: number;
 	pid: number;
 	name?: string;

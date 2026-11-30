@@ -65,6 +65,7 @@ export const RatingsStatsPopover = ({
 	const [player, setPlayer] = useState<{
 		abbrev?: string;
 		archetype?: string;
+		archetypeEvidence?: string[];
 		tid?: number;
 		age?: number;
 		jerseyNumber?: string;
@@ -135,6 +136,7 @@ export const RatingsStatsPopover = ({
 		setPlayer({
 			abbrev: p.abbrev,
 			archetype: p.archetype,
+			archetypeEvidence: p.archetypeEvidence,
 			tid: p.tid,
 			age: p.age,
 			jerseyNumber: p.jerseyNumber,
@@ -158,6 +160,7 @@ export const RatingsStatsPopover = ({
 	const {
 		abbrev,
 		archetype,
+		archetypeEvidence,
 		tid,
 		age,
 		jerseyNumber,
@@ -225,7 +228,18 @@ export const RatingsStatsPopover = ({
 		<>
 			{archetype ? (
 				<div className="mb-2">
-					<span className="fw-bold">Archetype:</span> {archetype}
+					<span className="fw-bold">Archetype:</span>{" "}
+					<span
+						className="archetype-evidence-hover"
+						title={archetypeEvidence?.join("\n")}
+						style={
+							archetypeEvidence
+								? { textDecoration: "underline dotted" }
+								: undefined
+						}
+					>
+						{archetype}
+					</span>
 				</div>
 			) : null}
 			<RatingsStats ratings={ratings} stats={stats} type={type} />
@@ -243,7 +257,18 @@ export const RatingsStatsPopover = ({
 			<div className="mb-2">{nameBlock}</div>
 			{archetype ? (
 				<div className="mb-2 text-wrap">
-					<span className="fw-bold">Archetype:</span> {archetype}
+					<span className="fw-bold">Archetype:</span>{" "}
+					<span
+						className="archetype-evidence-hover"
+						title={archetypeEvidence?.join("\n")}
+						style={
+							archetypeEvidence
+								? { textDecoration: "underline dotted" }
+								: undefined
+						}
+					>
+						{archetype}
+					</span>
 				</div>
 			) : null}
 			<RatingsStats ratings={ratings} stats={stats} type={type} />

@@ -39,6 +39,8 @@ import {
 	V2_PARAMS,
 } from "../../../common/archetypes/v2/engine.ts";
 import { VISIBLE_TRAITS } from "../../../common/archetypes/classify.ts";
+import { labelEvidence } from "../../../common/archetypes/v2/evidence.ts";
+import { labelContradictions } from "../../../common/archetypes/v2/lint.ts";
 import { RATING_KEYS } from "../../../common/ratingsBuilds/solver.ts";
 import type { Player } from "../../../common/types.ts";
 import { last } from "../../../common/utils.ts";
@@ -99,7 +101,10 @@ import {
 	refitArchetypeTuning,
 } from "./archetypeFeedback.ts";
 import { pickKey } from "../../../common/archetypes/v2/picks.ts";
-import { ratingQuantiles } from "../../../common/archetypes/v2/gateScale.ts";
+import {
+	ratingQuantiles,
+	rotationOnly,
+} from "../../../common/archetypes/v2/gateScale.ts";
 import { nounGroupQuantiles } from "../../../common/archetypes/v2/nouns.ts";
 import { yieldToForeground } from "../../util/foreground.ts";
 
@@ -295,6 +300,7 @@ export const getLeagueNorms = async (force = false): Promise<Norms> => {
 		ovr: number;
 		pos?: string;
 		age?: number;
+		tid?: number;
 	}[] = [];
 	const statRows: { stats: ArchetypeStats; pos: Pos }[] = [];
 	const ptRows: { pt: PlayTypes; bucket: (typeof POS_BUCKET)[Pos] }[] = [];
@@ -319,6 +325,7 @@ export const getLeagueNorms = async (force = false): Promise<Norms> => {
 				ovr: (last(p.ratings) as any).ovr ?? ovr(last(p.ratings) as any),
 				pos,
 				age: season - p.born.year,
+				tid: p.tid,
 			});
 			const st = lastSeasonStats(p, season);
 			if (st && isPos(pos)) {
@@ -380,10 +387,12 @@ export const getLeagueNorms = async (force = false): Promise<Norms> => {
 		);
 	}
 	if (rows.length >= MIN_LEAGUE_FOR_NORMS) {
-		const q = ratingQuantiles(rows);
+		// (audit L1 2061: the noun standings are read against rotation players only, gateScale.ts rotationOnly)
+		const rot = rotationOnly(rows, MIN_LEAGUE_FOR_NORMS);
+		const q = ratingQuantiles(rot);
 		// (archnouns: the nouns' standings, in every league; archcov: and among his position group)
 		norms.nq = q;
-		norms.ng = nounGroupQuantiles(rows);
+		norms.ng = nounGroupQuantiles(rot);
 		if (
 			players.filter((p) => p.srID !== undefined).length >=
 			players.length / 2
@@ -633,16 +642,52 @@ export const updateArchetypesForPreseason = async (players: Player[]) => {
 	// archfb: the user's tuning from all picks so far
 	await refitArchetypeTuning();
 	let n = 0;
+	const lint: string[] = [];
 	for (const p of players) {
 		if (p.tid === PLAYER.RETIRED || p.tid === PLAYER.UNDRAFTED) {
 			continue;
 		}
 		storeArchetype(p, norms);
+		lintStored(p, norms, lint);
 		await idb.cache.players.put(p);
 		// (a reading costs several ms, a league holds hundreds of players: yield now and then so the UI stays responsive)
 		if (++n % STORE_CHUNK === 0) {
 			await yieldToEventLoop();
 		}
+	}
+	// audit L1 2061: the contradiction lint, every preseason: logged, never thrown (v2/lint.ts)
+	if (lint.length > 0) {
+		console.warn(
+			`Archetype lint: ${lint.length} label(s) contradict their ratings`,
+			lint.slice(0, 20),
+		);
+	}
+};
+// The contradiction lint on his current label (v2/lint.ts), as the user sees it: true ratings for the finishing and 2-Way
+// tests the engine reads, his visible or revealed traits for trait words
+const lintStored = (p: Player, norms: Norms, out: string[]) => {
+	try {
+		const id = currentEntry(p.archetypes)?.id;
+		const ratings = ratingsForArchetype(p);
+		const row = last(p.ratings) as any;
+		const name = id ? archetypeById(id)?.name : undefined;
+		if (!name || !ratings || !isPos(row.pos)) {
+			return;
+		}
+		const problems = labelContradictions({
+			name,
+			r: ratings,
+			pos: row.pos,
+			rq: norms.nq,
+			shownTraits: archetypeTraits(p, row.season),
+		});
+		if (problems.length > 0) {
+			out.push(
+				`${p.firstName} ${p.lastName} (${row.pos}) "${name}": ${problems.join("; ")}`,
+			);
+		}
+	} catch (error) {
+		console.error(error);
 	}
 };
 const STORE_CHUNK = 25;
@@ -918,6 +963,38 @@ export type PlayerArchetypeInfo = {
 	// the game's label (the shown label is 2K's)
 	twoK?: string;
 	gameLabel?: string;
+	// audit L1 2061: the ratings behind each word of the label, as the user sees them (v2/evidence.ts)
+	evidence?: string[];
+	// audit L1 2061: confidence below LOW_CONF: shown greyed, marked tentative
+	lowConf?: boolean;
+};
+// audit L1 2061: a label below this confidence (0-100) is shown greyed out as tentative
+export const LOW_CONF = 35;
+// The evidence lines for his label: from the ratings the user sees (scouting fuzz) and his visible traits; none under the
+// No Visible Ratings challenge
+export const evidenceFor = (p: Player, label: string): string[] | undefined => {
+	if (g.get("challengeNoRatings")) {
+		return undefined;
+	}
+	const shown = ratingsForArchetype(p, true);
+	if (!shown) {
+		return undefined;
+	}
+	const row = last(p.ratings) as any;
+	const season =
+		typeof row.season === "number" ? (row.season as number) : g.get("season");
+	const traits = archetypeTraits(p, season);
+	const ev = labelEvidence(label, shown, {
+		rq: normsCache?.norms.nq,
+		...(traits
+			? {
+					traits: Object.fromEntries(
+						Object.entries(traits).filter(([k]) => VISIBLE_TRAITS.has(k)),
+					),
+				}
+			: {}),
+	});
+	return ev.length > 0 ? ev : undefined;
 };
 
 // archcov: the stored reason in words (no numbers: the no-visible-ratings challenge hides them)
@@ -1070,6 +1147,11 @@ export const archetypeInfoForPlayer = async (
 		...(whyList && whyList.length > 0 ? { whyBullets: whyList } : {}),
 		pid: p.pid,
 		...(found.user ? { user: true } : {}),
+		...(() => {
+			const ev = evidenceFor(p, tk && mode === "twoK" ? v.label : v.label);
+			return ev ? { evidence: ev } : {};
+		})(),
+		...(v.conf !== undefined && v.conf < LOW_CONF ? { lowConf: true } : {}),
 	};
 };
 

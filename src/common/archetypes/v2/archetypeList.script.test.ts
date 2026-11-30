@@ -90,7 +90,7 @@ test.skipIf(!process.env.RUN_ARCH_LIST)(
 		out.push(`# Archetypes (reading ${ARCHETYPE_READING_VERSION})`);
 		out.push("");
 		out.push(
-			`Generated from the code (\`RUN_ARCH_LIST=1 npx vitest --run --project basketball src/common/archetypes/v2/archetypeList.script.test.ts\`). ★ marks an elite name: OVR in the league's top 10% (never below 55). A label is one name: there is no defensive tag. A two-way player's name takes the prefix 2-Way when his best defensive skill and his best offensive skill are both at the ${pctTop(TWO_WAY_BAR)}; 2-Way covers all his defensive skills.`,
+			`Generated from the code (\`RUN_ARCH_LIST=1 npx vitest --run --project basketball src/common/archetypes/v2/archetypeList.script.test.ts\`). ★ marks an elite name: it needs an elite skill (audit L1 2061: rating 85+ at the 95th percentile against the league and his position; ovr plays no part). Standings are read against rotation players (the 10 best by ovr on each roster). A label is one name: there is no defensive tag. A two-way player's name takes the prefix 2-Way when his best defensive skill and his best offensive skill are both at the ${pctTop(TWO_WAY_BAR)} and, by position, a guard or wing has on-ball D (perimeter D, its sub-rating and lateral quickness) at the 75th percentile, a big rim protection or switchability there; 2-Way covers all his defensive skills.`,
 		);
 		out.push("");
 		out.push("## How a main name is built");
@@ -108,7 +108,7 @@ test.skipIf(!process.env.RUN_ARCH_LIST)(
 		);
 		out.push("");
 		out.push(
-			`Last season's label is re-checked every season: it stays only while every rule still holds (with a slack of ${STICK_BOOST} on each standing, so a point of noise doesn't take it away), it still covers his top two skills (families), and this season's best name doesn't cover more by ${STICK_COVER} or more. The label is stored with why it was chosen: the skills it names, their standing and weight, the rule that let it name him, its score, the share of his three biggest strengths it covers, and the closest other name.`,
+			`Last season's label is re-checked every season: it stays only while every rule still holds (with a slack of ${STICK_BOOST} on each standing, so a point of noise doesn't take it away), it still covers his top two skills (families), and this season's best name doesn't cover more by ${STICK_COVER} or more; a lower tier than this season's pick (no elite word where the fresh pick has one) is never kept. The label is stored with why it was chosen: the skills it names, their standing and weight, the rule that let it name him, its score, the share of his three biggest strengths it covers, and the closest other name.`,
 		);
 		out.push("");
 		out.push("## Every word keeps its promise");
