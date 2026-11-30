@@ -356,6 +356,21 @@ export const minutesDebtFactor = (
 };
 // Players with no planned minutes only come in when needed (fouls, injuries, blowouts)
 export const UNPLANNED_FACTOR = 0.2;
+// ... in the playoffs (coaching audit L2: the 9th/10th men played 7 and 4 minutes a game, NBA ~3 and ~1)
+export const UNPLANNED_FACTOR_PLAYOFFS = 0.08;
+// Coaching audit L4: regular season regulation minutes cap (48-minute game; scaled with its length): the top starRanks by value at star,
+// others at other, unless the game is within closeMargin in the last closeSeconds of the final period. 92/78 games of 45+ minutes a
+// season before (NBA ~40-60, mostly overtime)
+export const MINUTES_CAP = {
+	starRanks: 2,
+	star: 42,
+	other: 40,
+	factor: 0.05,
+	closeSeconds: 360,
+	closeMargin: 5,
+};
+export const rankOf = <T>(ranks: Map<T, number>, p: T) =>
+	ranks.get(p) ?? Infinity;
 // A player sitting because of foul trouble
 export const FOUL_TROUBLE_SIT_FACTOR = 0.05;
 
@@ -481,9 +496,60 @@ const validLineup = (players: PosPlayer[], cutoff: number) => {
 // The best numPlayersOnCourt players that make a valid lineup: the valid lineup with the highest total value among the best 9
 // (by value, candidates sorted best first). With no valid lineup among them, just the best ones
 const CLOSER_POOL = 9;
-export const pickClosers = <T extends PosPlayer & { valueNoPot: number }>(
+// Coaching audit L1: lineup fit on top of the sum of values. Each candidate's fit attributes (composites, 0-1 scale): three point shooting,
+// rim protection and ball handling. The bonus is in value points
+export type LineupFit = { three: number; rim: number; handle: number };
+export const LINEUP_FIT = {
+	// spacing: per composite point of three point shooting the five are short of spacingRef (summed)
+	spacing: 10,
+	spacingRef: 2.4,
+	// a rim protector (the best rim composite of the five against rimRef, per point, up to rimMax points)
+	rim: 12,
+	rimRef: 0.45,
+	rimMax: 2.5,
+	// a ball handler (the best handle composite of the five, short of handleRef, per point)
+	handle: 12,
+	handleRef: 0.55,
+	// against a small lineup (no center on the other team) rim protection counts this much
+	rimVsSmall: 0.5,
+};
+export const lineupFitBonus = (
+	fits: (LineupFit | undefined)[],
+	oppSmall: boolean,
+) => {
+	let three = 0;
+	let rim = 0;
+	let handle = 0;
+	for (const f of fits) {
+		if (f === undefined) {
+			return 0;
+		}
+		three += f.three;
+		if (f.rim > rim) {
+			rim = f.rim;
+		}
+		if (f.handle > handle) {
+			handle = f.handle;
+		}
+	}
+	const n = fits.length;
+	const L = LINEUP_FIT;
+	return (
+		L.spacing * Math.min(0, three - (L.spacingRef * n) / 5) +
+		L.rim *
+			(oppSmall ? L.rimVsSmall : 1) *
+			Math.min(L.rimMax / L.rim, Math.max(-L.rimMax / L.rim, rim - L.rimRef)) +
+		L.handle * Math.min(0, handle - L.handleRef)
+	);
+};
+
+export const pickClosers = <
+	T extends PosPlayer & { valueNoPot: number; fit?: LineupFit },
+>(
 	candidates: T[],
 	numPlayersOnCourt: number,
+	// Coaching audit L1: score lineups by fit too (undefined: the sum of values only, as before)
+	fitContext?: { oppSmall: boolean },
 ): Set<T> => {
 	const cutoff = numPlayersOnCourt >= 5 ? 2 : numPlayersOnCourt >= 3 ? 1 : 0;
 	const pool = candidates.slice(0, Math.max(CLOSER_POOL, numPlayersOnCourt));
@@ -495,6 +561,12 @@ export const pickClosers = <T extends PosPlayer & { valueNoPot: number }>(
 	const current: T[] = [];
 	const visit = (start: number, value: number) => {
 		if (current.length === numPlayersOnCourt) {
+			if (fitContext) {
+				value += lineupFitBonus(
+					current.map((p) => p.fit),
+					fitContext.oppSmall,
+				);
+			}
 			if (value > bestValue && validLineup(current, cutoff)) {
 				bestValue = value;
 				best = [...current];

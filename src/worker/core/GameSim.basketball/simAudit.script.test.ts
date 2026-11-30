@@ -94,6 +94,7 @@ if (ENABLED) {
 			andOnes: 0,
 			ev: {} as Record<string, number>,
 			lateTimeouts: 0, // timeouts in the last 2 minutes of the 4th/OT
+			close60: false, // within 6 with 60 s or less left in the 4th/OT at some point (coaching audit E1: rates per close game)
 			fgByZone: {},
 		};
 		const out = origRun.apply(this, args);
@@ -147,6 +148,7 @@ if (ENABLED) {
 			endQ3,
 			lateFoulsTrailing: cur.lateFoulsTrailing,
 			lateTimeouts: cur.lateTimeouts,
+			close60: cur.close60,
 			andOnes: cur.andOnes,
 			ev: cur.ev,
 			players,
@@ -163,6 +165,14 @@ if (ENABLED) {
 	GameSim.prototype.recordStat = function (t, p, s, amt = 1) {
 		const r = origRecord.call(this, t, p, s, amt);
 		if (cur && cur.sim === this) {
+			if (
+				!cur.close60 &&
+				this.t <= 60 &&
+				this.team[0].stat.ptsQtrs.length >= g.get("numPeriods") &&
+				Math.abs(this.team[0].stat.pts - this.team[1].stat.pts) <= 6
+			) {
+				cur.close60 = true;
+			}
 			if (s === "pts") {
 				cur.margins.push(this.team[0].stat.pts - this.team[1].stat.pts);
 				cur.times.push(elapsed(this));
@@ -365,6 +375,18 @@ const summarizeGames = (games: any[]) => {
 			3,
 		),
 		lateTimeoutsPerGame: r(mean(games.map((gm) => gm.lateTimeouts)), 3),
+		closeGamePct: r(
+			(100 * games.filter((gm) => gm.close60).length) / games.length,
+			1,
+		),
+		lateFoulsPerCloseGame: r(
+			mean(games.filter((gm) => gm.close60).map((gm) => gm.lateFoulsTrailing)),
+			3,
+		),
+		lateTimeoutsPerCloseGame: r(
+			mean(games.filter((gm) => gm.close60).map((gm) => gm.lateTimeouts)),
+			3,
+		),
 		andOnesPerTeamGame: r(
 			games.reduce((a, gm) => a + gm.andOnes, 0) / teamGames,
 			2,

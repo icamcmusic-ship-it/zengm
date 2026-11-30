@@ -30,9 +30,11 @@ const BoxScoreRow = ({
 	const statCols = showDNP ? (
 		<td colSpan={15} className="text-center">
 			DNP -{" "}
-			{p.injury.gamesRemaining === 0 || p.injury.playingThrough
-				? "Coach's decision"
-				: p.injury.type}
+			{p.ctx?.rest && !(p.injury.gamesRemaining > 0)
+				? "Rest"
+				: p.injury.gamesRemaining === 0 || p.injury.playingThrough
+					? "Coach's decision"
+					: p.injury.type}
 		</td>
 	) : (
 		<>

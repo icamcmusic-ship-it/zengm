@@ -23,6 +23,8 @@ export const ENDGAME = {
 	odMargin: 6,
 	// How much a specialist's value moves, per unit of role score (composite scale) above the average of the closing pool
 	odTilt: 0.8,
+	// Coaching audit L3: on defense, a player with one foul to give before fouling out counts this much of his value
+	fiveFoulDefense: 0.8,
 
 	// Intentional fouls: the weight of each player on the floor is (ball weight) * (1 - his free throw probability) ^ power
 	foulTargetPower: 4,

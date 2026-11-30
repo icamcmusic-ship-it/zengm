@@ -357,7 +357,8 @@ export const SIM_FIX_FATIGUE = {
 	off: 0.7,
 	x0: 0.058,
 	x0Shot: 0.05,
-	b2bEnergy: 0.04,
+	// (coaching audit L4: 0.04 before, when b2b teams won 45.8-46.2% (NBA ~43-44))
+	b2bEnergy: 0.08,
 	travelEnergy: 0.02,
 	starRanks: 3,
 	close: 0.08,
@@ -382,6 +383,9 @@ export const SIM_FIX_GARBAGE = {
 	rotation: 0.35,
 	bench: 1.6,
 	effort: 0.97,
+	// Playoffs (coaching audit L2): the line is this many points higher and garbage time only starts inside the last playoffWindow minutes
+	playoffExtra: 4,
+	playoffWindow: 8,
 };
 
 // Fouls (sim audit rec 3: foul-outs were about three times the NBA's, ~290 a season vs ~100, because every foul went to a draw on the
@@ -390,7 +394,8 @@ export const SIM_FIX_GARBAGE = {
 //   else the usual draw. Times careful below when the defender is in foul trouble
 // - at4/at5: a player with foulsNeededToFoulOut - 2 (4 of 6) or - 1 (5) fouls plays careful: × these on any foul he could be charged with
 //   (on top of the period's foul-trouble factor)
-export const SIM_FIX_FOULS = { defender: 0.6, at4: 0.4, at5: 0.2 };
+// (coaching audit L3: at4 0.4 before, 0.45-0.48 five-foul players per team game, NBA ~0.35)
+export const SIM_FIX_FOULS = { defender: 0.6, at4: 0.3, at5: 0.2 };
 
 // Score effects (sim audit rec 2): a team leading by more than from points eases up and the trailing team presses: the leader's make
 // probability - make × min(1, (lead - from) / span), the trailer's + the same (in the second half and overtime). And the minutes-by-score

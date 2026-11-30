@@ -50,6 +50,10 @@ import {
 	pickClosers,
 	planMinutes,
 	UNPLANNED_FACTOR,
+	UNPLANNED_FACTOR_PLAYOFFS,
+	MINUTES_CAP,
+	rankOf,
+	type LineupFit,
 } from "./rotationPlanner.ts";
 import {
 	POSITIONAL_SCALE,
@@ -524,6 +528,9 @@ type PossessionOutcome =
 	| "outOfBoundsOffense";
 
 type ClockFactor = ReturnType<GameSim["getClockFactor"]>;
+
+// Coaching audit R1: the substitution value of a fouled-out player who has to play (too few others), below any player who can
+const FOULED_OUT_OVR = -1e9;
 
 const teamNums: [TeamNum, TeamNum] = [0, 1];
 
@@ -1018,6 +1025,10 @@ class GameSim extends GameSimBase {
 	flowGarbage = false;
 	garbage = false;
 	hadGarbage = false;
+	// Realistic Rotations in the playoffs (coaching audit L2): a tighter rotation, unplanned players and garbage time rarer
+	playoffRotation = false;
+	// Coaching audit L1: each player's lineup fit attributes (lineupFitOf)
+	lineupFitCache = new Map<PlayerGameSim, LineupFit>();
 	skillsCountCache = new Map<
 		PlayerGameSim,
 		Record<"3" | "A" | "B" | "Di" | "Dp" | "Po" | "Ps" | "R", number>
@@ -2375,6 +2386,7 @@ class GameSim extends GameSimBase {
 	// Realistic Rotations: minutes targets for the game (rotationPlanner.ts) and each player's rank by value
 	planRotations() {
 		const playoffs = g.get("phase") === PHASE.PLAYOFFS;
+		this.playoffRotation = playoffs && !this.allStarGame;
 		this.rotationQuarterSeconds = this.ga.quarterLength * 60;
 		this.rotationFoulsToFoulOut = this.ga.foulsNeededToFoulOut;
 		for (const t of this.team) {
@@ -2497,8 +2509,8 @@ class GameSim extends GameSimBase {
 				)
 				.sort(
 					(a, b) =>
-						b.valueNoPot * (this.allStarGame ? 1 : b.ptModifier) -
-						a.valueNoPot * (this.allStarGame ? 1 : a.ptModifier),
+						b.valueNoPot * (this.allStarGame ? 1 : this.closerPt(b)) -
+						a.valueNoPot * (this.allStarGame ? 1 : this.closerPt(a)),
 				);
 			if (od) {
 				return this.pickEndgameClosers(t, candidates);
@@ -2507,10 +2519,82 @@ class GameSim extends GameSimBase {
 			if (this.cd[t] && this.cd[t]!.closerForm > 0) {
 				return this.pickFormClosers(t, candidates);
 			}
+			const fitContext = this.closerFitContext(t);
+			if (fitContext) {
+				return this.pickFitClosers(t, candidates, fitContext);
+			}
 			return this.breakout
 				? this.pickHotClosers(candidates)
 				: pickClosers(candidates, this.numPlayersOnCourt);
 		}) as [Set<PlayerGameSim>, Set<PlayerGameSim>];
+	}
+
+	// Coaching audit L1: closing lineups scored by fit (spacing, rim protection, a ball handler, the other team's size) on top of value.
+	// Off by default: on the same rosters it did not win more than the value-only rule (lineupAB.script.test.ts, docs/audit-coaching.md
+	// Applied), so only a team object with lineupFit === true (the A/B script) uses it. No random numbers
+	closerFitContext(t: TeamNum) {
+		if (
+			!this.realisticRotations ||
+			this.allStarGame ||
+			(this.team[t] as any).lineupFit !== true
+		) {
+			return undefined;
+		}
+		const other = t === 0 ? 1 : 0;
+		return {
+			oppSmall: !this.playersOnCourt[other].some((p) => p.pos === "C"),
+		};
+	}
+
+	// A player's fit attributes for lineup scoring (composites, fixed for the game: computed once)
+	lineupFitOf(p: PlayerGameSim): LineupFit {
+		let fit = this.lineupFitCache.get(p);
+		if (fit === undefined) {
+			const c = p.compositeRating;
+			fit = {
+				three: c.shootingThreePointer ?? 0,
+				rim:
+					0.5 * (c.blocking ?? 0) + 0.5 * (c.defenseInterior ?? c.defense ?? 0),
+				handle: 0.5 * (c.dribbling ?? 0) + 0.5 * (c.passing ?? 0),
+			};
+			this.lineupFitCache.set(p, fit);
+		}
+		return fit;
+	}
+
+	pickFitClosers(
+		t: TeamNum,
+		candidates: PlayerGameSim[],
+		fitContext: { oppSmall: boolean },
+	) {
+		const hot = (p: PlayerGameSim) =>
+			this.breakout && p.ss !== undefined && p.ss.rf > 0 && hotCloser(p.stat);
+		const picked = pickClosers(
+			candidates
+				.map((p) => ({
+					pos: p.pos,
+					valueNoPot:
+						p.valueNoPot *
+						(this.allStarGame ? 1 : this.closerPt(p)) *
+						(hot(p) ? 1 + BREAKOUT.closerHot : 1),
+					fit: this.lineupFitOf(p),
+					p,
+				}))
+				.sort((a, b) => b.valueNoPot - a.valueNoPot),
+			this.numPlayersOnCourt,
+			fitContext,
+		);
+		const closers = new Set<PlayerGameSim>();
+		for (const { p } of picked) {
+			closers.add(p);
+		}
+		return closers;
+	}
+
+	// Coaching audit A2: the playing time setting in the closing lineup. "-" (and an Injury Depth restriction) no longer keeps a player
+	// out of the closing lineup; "0" still does (the candidates already exclude ptModifier 0), "+" and "++" still count
+	closerPt(p: PlayerGameSim) {
+		return this.realisticRotations ? Math.max(1, p.ptModifier) : p.ptModifier;
 	}
 
 	// Coach Decisions: late-game free throws (pickFormClosers): ahead by 1-CD_FT_LEAD with CD_FT_SECONDS or less left, a closer's value
@@ -2562,7 +2646,7 @@ class GameSim extends GameSimBase {
 					pos: p.pos,
 					valueNoPot:
 						p.valueNoPot *
-						(this.allStarGame ? 1 : p.ptModifier) *
+						(this.allStarGame ? 1 : this.closerPt(p)) *
 						(1 + w * form) *
 						ft *
 						(hot(p) ? 1 + BREAKOUT.closerHot : 1),
@@ -2671,8 +2755,19 @@ class GameSim extends GameSimBase {
 			this.team[t].stat.pts - this.team[t === 0 ? 1 : 0].stat.pts,
 		);
 		const pool = candidates.slice(0, Math.max(9, this.numPlayersOnCourt));
+		// (coaching audit L3: on a defense-only possession a player one foul from fouling out is worth less, so the coach can sub him
+		// out for a defender and bring him back on offense)
+		const limit = this.ga.foulsNeededToFoulOut;
+		const defense = role === "stop" || role === "stopThree";
 		const values = endgameValues(
-			pool.map((p) => p.valueNoPot * (this.allStarGame ? 1 : p.ptModifier)),
+			pool.map(
+				(p) =>
+					p.valueNoPot *
+					(this.allStarGame ? 1 : this.closerPt(p)) *
+					(defense && limit > 0 && p.stat.pf >= limit - 1
+						? ENDGAME.fiveFoulDefense
+						: 1),
+			),
 			pool.map((p) => endgameRoleScore(role, p.compositeRating)),
 			this.endgameMgmt(t),
 		);
@@ -2772,8 +2867,12 @@ class GameSim extends GameSimBase {
 			60 /
 			this.gameLengthScale();
 		const lead = Math.abs(this.team[0].stat.pts - this.team[1].stat.pts);
-		const line = G.base + G.perMin * remaining;
-		if (remaining > G.window) {
+		// (coaching audit L2: in the playoffs garbage time comes later and needs a bigger lead)
+		const line =
+			G.base +
+			G.perMin * remaining +
+			(this.playoffRotation ? G.playoffExtra : 0);
+		if (remaining > (this.playoffRotation ? G.playoffWindow : G.window)) {
 			this.garbage = false;
 		} else if (this.garbage) {
 			if (lead < line - G.exit) {
@@ -3904,10 +4003,38 @@ class GameSim extends GameSimBase {
 					regulationSeconds > 0 ? elapsed / regulationSeconds : 1,
 				);
 			} else {
-				factor *= UNPLANNED_FACTOR;
+				factor *= this.playoffRotation
+					? UNPLANNED_FACTOR_PLAYOFFS
+					: UNPLANNED_FACTOR;
+			}
+			// Coaching audit L4: regular season, regulation only, a heavy-minutes cap (MINUTES_CAP) unless the game is close late
+			if (
+				!this.playoffRotation &&
+				!this.allStarGame &&
+				this.overtimes === 0 &&
+				!this.elamActive &&
+				p.stat.min >=
+					(rankOf(this.valueRanks, p) < MINUTES_CAP.starRanks
+						? MINUTES_CAP.star
+						: MINUTES_CAP.other) *
+						this.gameLengthScale() &&
+				!this.closeLate()
+			) {
+				factor *= MINUTES_CAP.factor;
 			}
 		}
 		return factor;
+	}
+
+	// The final period, the last MINUTES_CAP.closeSeconds, within MINUTES_CAP.closeMargin
+	closeLate() {
+		return (
+			this.team[0].stat.ptsQtrs.length >= this.numPeriods &&
+			this.t !== undefined &&
+			this.t <= MINUTES_CAP.closeSeconds * this.gameLengthScale() &&
+			Math.abs(this.team[0].stat.pts - this.team[1].stat.pts) <=
+				MINUTES_CAP.closeMargin
+		);
 	}
 
 	// Regulation length / 48 minutes, for clock thresholds written for a 48-minute game (1 with default settings)
@@ -4079,6 +4206,17 @@ class GameSim extends GameSimBase {
 							}
 						}
 
+						// (coaching audit R1: with too many fouled out, the fouled-out ones rank below everyone else, so the players who can
+						// still play are used first. Realistic Rotations only; before, a fouled-out player could stay on with an eligible one on
+						// the bench)
+						if (
+							includeFouledOut &&
+							this.realisticRotations &&
+							foulsNeededToFoulOut > 0 &&
+							p.stat.pf >= foulsNeededToFoulOut
+						) {
+							ovr = FOULED_OUT_OVR + Math.max(0, Math.min(1000, ovr));
+						}
 						p.subOvr = ovr;
 						if (ovr > -Infinity) {
 							numEligiblePlayers += 1;
@@ -4110,7 +4248,8 @@ class GameSim extends GameSimBase {
 			for (const pp of getSortedIndexes(ovrsOnCourt)) {
 				const p = this.playersOnCourt[t][pp]!;
 				const onCourtOvr = p.subOvr!;
-				const onCourtIsIneligible = onCourtOvr === -Infinity;
+				const onCourtIsIneligible =
+					onCourtOvr === -Infinity || onCourtOvr < FOULED_OUT_OVR + 1001;
 				this.playersOnCourt[t][pp] = p; // Don't sub out guy shooting FTs!
 
 				if (t === this.o && p === shooter) {
@@ -4134,7 +4273,9 @@ class GameSim extends GameSimBase {
 					const benchIsValidAndBetter =
 						(odSubs || (p.stat.courtTime > 2 && b.stat.benchTime > 2)) &&
 						b.subOvr! > onCourtOvr;
-					const benchIsEligible = b.subOvr! !== -Infinity;
+					const benchIsEligible =
+						b.subOvr! !== -Infinity &&
+						(onCourtOvr === -Infinity || b.subOvr! >= FOULED_OUT_OVR + 1001);
 
 					if (
 						benchIsValidAndBetter ||
