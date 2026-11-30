@@ -14,6 +14,7 @@ import {
 import { getMetaAttribute, putMetaAttribute } from "../../db/metaAttributes.ts";
 import { onRegularSeason as gmOnRegularSeason } from "../gm/index.ts";
 import markUserControl from "../team/markUserControl.ts";
+import { faRealismOn } from "../freeAgents/faRealism.ts";
 import { recordsCheckBeforeBoxScoresDeleted } from "../../util/recordsBookData.ts";
 import { updateTalentCenter } from "../game/talentCenter.ts";
 import { pruneRivalryLog } from "../../util/rivalryStories.ts";
@@ -205,6 +206,10 @@ const newPhaseRegularSeason = async (
 		// College mode: non-conference games, then conference play, and the season's polls start
 		await college.startRegularSeason();
 	} else {
+		// Realistic Free Agency: AI rosters at the maximum on opening day (preseason signings can push them over)
+		if (faRealismOn()) {
+			await team.checkRosterSizes("other");
+		}
 		// Marquee Games: the teams' draw, last season's champion and the rivalries
 		const marqueeInput = season.marqueeGamesOn()
 			? await season.getMarqueeInput(teams.map((t) => t.tid))

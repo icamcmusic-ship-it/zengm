@@ -10,6 +10,7 @@ import getBest from "./getBest.ts";
 import { makeAiCapExceptionPicker } from "../contract/capExceptions.ts";
 import { getAllGmWeights, gmFaPayroll } from "../gm/index.ts";
 import { userRunsTeam } from "../../util/userRunsTeam.ts";
+import { faRealismOn } from "./faRealism.ts";
 
 // How interested an AI team is in a free agent, from autoSign: every day each team (unless it skips that day) signs the best free agent it can fit, so his chances depend on where he is on each team's list
 export type MarketTier = "topTarget" | "backup" | "fallback";
@@ -87,6 +88,24 @@ export const getFreeAgentMarket = async (
 	}
 
 	const byPid = new Map<number, FreeAgentMarketTeam[]>();
+	// Realistic Free Agency: the market is the offers AI teams actually made him (freeAgents/offers.ts). Each is about a coin flip to
+	// be the one he takes next day
+	if (signingAllowed && faRealismOn()) {
+		for (const p of freeAgents) {
+			const offers = p.faOffers ?? [];
+			output[p.pid] = combineMarket(
+				offers.map((offer, i) => ({
+					tid: offer.tid,
+					tier: i === 0 ? "topTarget" : "backup",
+					probPerDay: Math.min(0.9, 0.6 / offers.length),
+				})),
+				offers.length > 0
+					? Math.max(...offers.map((offer) => offer.amount))
+					: (p.contractDemand?.amount ?? g.get("minContract")),
+			);
+		}
+		return output;
+	}
 	if (signingAllowed) {
 		const sorted = orderBy(freeAgents, "value", "desc");
 		const teams = await idb.cache.teams.getAll();

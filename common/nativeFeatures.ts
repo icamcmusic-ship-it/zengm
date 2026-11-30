@@ -1023,6 +1023,102 @@ export const NATIVE_FEATURES = [
 		],
 	},
 	{
+		id: "faRealism",
+		college: false,
+		key: "featureFaRealism",
+		name: "Realistic Free Agency",
+		description:
+			"Free agency works like the NBA's: over-the-cap teams bid with Bird rights and exceptions so stars get paid (25-35 near-max deals a season instead of 0-2), every day each AI team that wants a free agent makes him an offer and he picks the best one by money and mood (contender, market, facilities), AI teams pay the same mood price you do and pay for the options and guarantees they ask for, contracts get shorter with age (no 5-year deals at 37), AI teams keep most of their own stars, nobody waits out free agency for a bargain (willingness stops rising after about 12 days, good players hold their price), and AI rosters are cut to the maximum before the preseason. The options below add NBA contract rules on top. Off: stock free agency.",
+		default: false,
+		defaultNewLeague: true,
+		sports: BBGM,
+		options: [
+			{
+				key: "faCapHolds",
+				name: "Cap Holds & Bird Rights",
+				description:
+					"Your unsigned players keep a cap hold in your payroll through re-signing and free agency until you re-sign or renounce them, and re-signing over the cap depends on his Bird rights: Full Bird (3+ seasons with you) up to the max, Early Bird (2) up to 175% of his old salary, Non-Bird (0-1) up to 120%.",
+				type: "bool",
+				default: true,
+			},
+			{
+				key: "faRfa",
+				name: "Restricted Free Agency",
+				description:
+					"A player coming off his rookie contract can get a qualifying offer: he becomes a restricted free agent, and his team can match any offer sheet he signs (2 days to decide). Unsigned at the end of free agency, he takes the qualifying offer.",
+				type: "bool",
+				default: true,
+			},
+			{
+				key: "faTieredMax",
+				name: "Tiered Max & Supermax",
+				description:
+					"The max contract depends on years in the league: 75% of the league max with 0-6 seasons, 90% with 7-9, the full max with 10+. A player re-signing or extending with his team after an All-League, MVP or DPOY season (supermax) or a rookie-deal player with one (Rose rule) can get the next tier up.",
+				type: "bool",
+				default: true,
+			},
+			{
+				key: "faTwoWay",
+				name: "Two-Way Contracts",
+				description:
+					"Each team has extra roster spots for two-way players: young players on a minimum one or two season deal that doesn't count against the cap or the roster maximum, limited to a number of regular season games and no playoffs. They can be converted to a standard contract.",
+				type: "bool",
+				default: true,
+			},
+			{
+				key: "faTwoWaySlots",
+				name: "Two-Way Spots",
+				description: "Two-way contracts a team can have.",
+				type: "int",
+				default: 3,
+				min: 0,
+				max: 5,
+			},
+			{
+				key: "faTwoWayGames",
+				name: "Two-Way Game Limit",
+				description:
+					"Regular season games a two-way player can play in, for an 82-game season (scaled to the season length).",
+				type: "int",
+				default: 50,
+				min: 0,
+			},
+			{
+				key: "faBuyouts",
+				name: "Buyout Market",
+				description:
+					"After the trade deadline, AI rebuilding teams buy out declining veterans (the player gives back part of what he's owed), and contenders sign them for the minimum.",
+				type: "bool",
+				default: true,
+			},
+			{
+				key: "faAgents",
+				name: "Agent Personalities",
+				description:
+					"Every player's agent is a hard-liner (asks a bit more, comes down slowly, waits for more offers), balanced, or a quick closer (takes the first fair offer). Shown in negotiations.",
+				type: "bool",
+				default: true,
+			},
+			{
+				key: "faOffers",
+				name: "Competing Offers",
+				description:
+					"The offers AI teams make to free agents are shown (Free Agents, negotiation and the Free Agent Offers page), and a free agent with a better offer elsewhere wants you to beat it.",
+				type: "bool",
+				default: true,
+			},
+		],
+	},
+	{
+		id: "capSheet",
+		college: false,
+		key: "featureCapSheet",
+		name: "Cap Sheet",
+		description:
+			"A Cap Sheet page for every team: five seasons of contracts with options, guarantees and extensions, dead money from released players, cap holds, salary cap exceptions left, the cap, tax and apron lines, and what-ifs (decline an option, release or stretch a player).",
+		default: true,
+	},
+	{
 		id: "tradeExplain",
 		college: false,
 		key: "featureTradeExplain",

@@ -12,6 +12,22 @@ import { fillCumulativeWeights } from "./getCumulativeWeights.ts";
 import { getInSeasonContractExp } from "./decreaseDemands.ts";
 import { getContractSummaryOrThrow } from "../contract/index.ts";
 import { getAiTraitValueFactor, traitsEnabled } from "../player/traits.ts";
+import {
+	capExceptionsEnabled,
+	getAiCapExceptionCapacity,
+} from "../contract/capExceptions.ts";
+import { SECOND_APRON_FACTOR } from "../../../common/capExceptions.ts";
+import { getAllGmWeights } from "../gm/index.ts";
+import {
+	capYearsForAge,
+	faRealismOn,
+	getAgentInfo,
+	getBirdLimit,
+	getBirdTier,
+	getPlayerMaxContract,
+	getPriorSalary,
+	getValueFloorShare,
+} from "./faRealism.ts";
 
 const TEMP = 0.35;
 const LEARNING_RATE = 0.5;
@@ -39,6 +55,8 @@ const getExpiration = (
 		years = randInt(1, years);
 		years = helpers.bound(years, 1, g.get("maxContractLength"));
 	} else {
+		// Realistic Free Agency: shorter deals for older players (no 5-year deal at 37)
+		years = capYearsForAge(p, years);
 		years = helpers.bound(
 			years,
 			g.get("minContractLength"),
@@ -173,7 +191,14 @@ const normalizeContractDemands = async ({
 		.map((t) => ({
 			...t,
 			payroll: 0,
+			// Realistic Free Agency: an over the cap team can bid for one player with its biggest salary cap exception
+			exceptionCapacity: 0,
 		}));
+
+	// Realistic Free Agency (setting): over the cap teams bid too, like in decreaseDemands' market (their biggest exception), and a
+	// team re-signing one of its best players bids for him with his Bird rights. Without this half the league bid nothing, and star
+	// salaries deflated year after year (docs/audit-free-agency.md #1)
+	const realism = faRealismOn() && type !== "newLeague" && numRounds > 0;
 	for (const t of teams) {
 		const contracts = (await team.getContracts(t.tid)).filter((contract) => {
 			if (pidsSet?.has(contract.pid)) {
@@ -187,6 +212,54 @@ const normalizeContractDemands = async ({
 			return contract.exp > season;
 		});
 		t.payroll = await team.getPayroll(contracts);
+	}
+
+	// Bird bids: pid -> the incumbent's limit for him
+	const birdBids = new Map<number, { tid: number; limit: number }>();
+	if (realism) {
+		if (capExceptionsEnabled()) {
+			const gms = await getAllGmWeights();
+			for (const t of teams) {
+				t.exceptionCapacity = getAiCapExceptionCapacity(
+					t,
+					t.payroll,
+					gms.get(t.tid),
+				);
+			}
+		}
+		if (
+			type === "includeExpiringContracts" &&
+			g.get("salaryCapType") === "soft"
+		) {
+			const payrollByTid = new Map(teams.map((t) => [t.tid, t.payroll]));
+			const byTid = Map.groupBy(
+				playersAll.filter((p) => p.tid >= 0),
+				(p) => p.tid,
+			);
+			for (const [tid, roster] of byTid) {
+				const sorted = roster.toSorted((a, b) => b.value - a.value);
+				for (const [i, p] of sorted.entries()) {
+					// His team keeps bidding for its 5 best players with an expiring contract
+					if (i >= 5 || getContractSummaryOrThrow(p).exp !== season) {
+						continue;
+					}
+					const limit = Math.min(
+						getBirdLimit(
+							getBirdTier(p, tid),
+							getPriorSalary(p),
+							getPlayerMaxContract(p, true),
+						),
+						// Not past the second apron
+						Math.max(
+							0,
+							SECOND_APRON_FACTOR * g.get("luxuryPayroll") -
+								(payrollByTid.get(tid) ?? 0),
+						),
+					);
+					birdBids.set(p.pid, { tid, limit });
+				}
+			}
+		}
 	}
 
 	//console.time("foo");
@@ -214,11 +287,15 @@ const normalizeContractDemands = async ({
 				}
 			}
 
+			// Realistic Free Agency: one more bid up to the team's biggest exception, if that's more than its cap space
+			let exceptionLeft = realism ? t.exceptionCapacity : 0;
+			const budget = () => Math.max(capSpace, exceptionLeft);
+
 			const availablePlayers = playerInfosCurrent.filter(
 				(p) =>
-					p.contractAmount <= capSpace && p.numBids < NUM_BIDS_BEFORE_REMOVED,
+					p.contractAmount <= budget() && p.numBids < NUM_BIDS_BEFORE_REMOVED,
 			);
-			while (capSpace > minContract && availablePlayers.length > 0) {
+			while (budget() > minContract && availablePlayers.length > 0) {
 				const total = fillCumulativeWeights(
 					availablePlayers,
 					PARAM,
@@ -233,16 +310,33 @@ const normalizeContractDemands = async ({
 				const p = availablePlayers[index]!;
 
 				p.numBids += 1;
-				capSpace -= p.contractAmount;
-				if (capSpace > minContract) {
+				if (p.contractAmount <= capSpace || exceptionLeft <= 0) {
+					capSpace -= p.contractAmount;
+				} else {
+					// Used the exception: no cap space left either (the team is over the cap)
+					exceptionLeft = 0;
+					capSpace = Math.min(capSpace, 0);
+				}
+				if (budget() > minContract) {
 					// Preserve the order used by weighted choice while removing unavailable players.
+					const left = budget();
 					let count = 0;
 					for (const candidate of availablePlayers) {
-						if (candidate !== p && !(candidate.contractAmount > capSpace)) {
+						if (candidate !== p && !(candidate.contractAmount > left)) {
 							availablePlayers[count++] = candidate;
 						}
 					}
 					availablePlayers.length = count;
+				}
+			}
+		}
+
+		// Bird rights: his own team bids for him over the cap, up to what his Bird rights allow
+		if (birdBids.size > 0) {
+			for (const p of playerInfosCurrent) {
+				const bird = birdBids.get(p.pid);
+				if (bird && p.contractAmount <= bird.limit) {
+					p.numBids += 1;
 				}
 			}
 		}
@@ -292,6 +386,32 @@ const normalizeContractDemands = async ({
 			!info.dummy
 		);
 	});
+
+	// Realistic Free Agency: a demand floor by league-wide rank (the best players ask for their max, top 30 close to it), capped
+	// at his own max (tiered max), and his agent's style
+	const playerMaxByPid = new Map<number, number>();
+	if (realism) {
+		const rankByPid = new Map(
+			playersAll
+				.toSorted((a, b) => b.value - a.value)
+				.map((p, i) => [p.pid, i]),
+		);
+		for (const info of playerInfosToUpdate) {
+			const p = info.p;
+			if (rookieSalaries && p.draft.year === season) {
+				continue;
+			}
+			const ownTeam = type === "includeExpiringContracts" && p.tid >= 0;
+			const playerMax = getPlayerMaxContract(p, ownTeam);
+			playerMaxByPid.set(p.pid, playerMax);
+			const floor =
+				getValueFloorShare(rankByPid.get(p.pid) ?? Infinity) * playerMax;
+			info.contractAmount = Math.min(
+				playerMax,
+				Math.max(info.contractAmount, floor) * getAgentInfo(p).askMult,
+			);
+		}
+	}
 
 	// Set contract amounts to final values, especially for numRounds=0
 	for (const info of playerInfosToUpdate) {
@@ -408,7 +528,7 @@ const normalizeContractDemands = async ({
 		amount = helpers.bound(
 			helpers.roundContract(amount),
 			minContract,
-			maxContract,
+			playerMaxByPid.get(p.pid) ?? maxContract,
 		);
 
 		if (inSeasonShortContract) {

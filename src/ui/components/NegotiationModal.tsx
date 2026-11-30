@@ -90,6 +90,81 @@ const SignButton = ({
 
 const widthStyle = { maxWidth: 575 };
 
+// Realistic Free Agency (setting): his market, agent, rights and max
+const FaInfoBox = ({
+	faInfo,
+}: {
+	faInfo: NonNullable<NegotaitionModalProps["faInfo"]>;
+}) => {
+	const parts = [];
+	parts.push(
+		<span key="market">
+			Market value about {helpers.formatCurrency(faInfo.marketValue, "M")}
+		</span>,
+	);
+	if (faInfo.daysOnMarket !== undefined) {
+		parts.push(
+			<span key="days">{faInfo.daysOnMarket} days on the market</span>,
+		);
+	}
+	if (faInfo.agent) {
+		parts.push(
+			<span key="agent" title={faInfo.agent.description}>
+				Agent: {faInfo.agent.name}
+			</span>,
+		);
+	}
+	if (faInfo.max) {
+		parts.push(
+			<span key="max">
+				Max {helpers.formatCurrency(faInfo.max.amount, "M")} (
+				{faInfo.max.service} seasons
+				{faInfo.max.supermax ? ", supermax" : ""})
+			</span>,
+		);
+	}
+	if (faInfo.bird) {
+		parts.push(
+			<span key="bird">
+				{faInfo.bird.name} rights: up to{" "}
+				{helpers.formatCurrency(faInfo.bird.limit, "M")} over the cap
+				{faInfo.bird.hold !== undefined
+					? `, cap hold ${helpers.formatCurrency(faInfo.bird.hold, "M")}`
+					: ""}
+			</span>,
+		);
+	}
+	if (faInfo.rfa) {
+		parts.push(
+			<span key="rfa">
+				Restricted free agent (qualifying offer{" "}
+				{helpers.formatCurrency(faInfo.rfa.qo, "M")}
+				{faInfo.rfa.ownTeam
+					? ")"
+					: `; ${faInfo.rfa.abbrev} can match your offer)`}
+			</span>,
+		);
+	}
+	return (
+		<div className="mb-2 small" style={widthStyle}>
+			<div className="d-flex flex-wrap column-gap-3">{parts}</div>
+			{faInfo.offers && faInfo.offers.length > 0 ? (
+				<div className="mt-1">
+					Competing offers:{" "}
+					{faInfo.offers.map((offer, i) => (
+						<span key={offer.tid} className="text-nowrap">
+							{i > 0 ? ", " : ""}
+							{offer.abbrev} {helpers.formatCurrency(offer.amount, "M")} thru{" "}
+							{offer.exp}
+						</span>
+					))}
+					. To sign him, your offer has to beat the best one.
+				</div>
+			) : null}
+		</div>
+	);
+};
+
 const NegotiationHeader = ({
 	capExceptions,
 	capSpace,
@@ -437,6 +512,9 @@ export const NegotiationModal = ({
 				{negotiationProps ? (
 					<>
 						<NegotiationHeader {...negotiationProps} />
+						{negotiationProps.faInfo ? (
+							<FaInfoBox faInfo={negotiationProps.faInfo} />
+						) : null}
 						<Negotiation {...negotiationProps} close={close} reload={reload} />
 					</>
 				) : null}

@@ -27,6 +27,8 @@ const EXTRAS_OFF_BY_DEFAULT = [
 const EXTRAS_FORCED_OFF = [
 	"featureTradeGrader",
 	"featureContractValue",
+	"featureFaRealism",
+	"featureCapSheet",
 	"featureSeasonOdds",
 	"contractOptions",
 	"contractExtensions",

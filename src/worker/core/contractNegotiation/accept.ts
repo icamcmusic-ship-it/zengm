@@ -21,6 +21,15 @@ import {
 	getExtensionIneligibleReason,
 } from "../contract/extension.ts";
 import { featureOn } from "../../util/nativeFeatures.ts";
+import {
+	capHoldsOn,
+	getBirdLimit,
+	getBirdTier,
+	getPlayerMaxContract,
+	getPriorSalary,
+} from "../freeAgents/faRealism.ts";
+import { BIRD_TIERS } from "../../../common/faRealism.ts";
+import { aiMatches, rfaActive } from "../freeAgents/rfa.ts";
 
 const acceptExtension = async ({
 	negotiation,
@@ -139,10 +148,40 @@ const accept = async <
 	let capInfo: ReturnType<typeof getSigningCapInfo>;
 	let payrollBefore = 0;
 
+	const pBefore = await idb.cache.players.get(negotiation.pid);
+
 	if (salaryCapType !== "none") {
 		const payroll = await team.getPayroll(tid);
 		payrollBefore = payroll;
-		const birdException = negotiation.resigning && salaryCapType === "soft";
+		let birdException = negotiation.resigning && salaryCapType === "soft";
+
+		// Realistic Free Agency (Cap Holds): his old team keeps his Bird rights through free agency, until it renounces them, but over
+		// the cap it can only pay what his Bird rights allow
+		if (capHoldsOn() && pBefore) {
+			const hold =
+				pBefore.capHold?.tid === tid &&
+				pBefore.capHold.season === getContractStartSeason()
+					? pBefore.capHold
+					: undefined;
+			if (hold) {
+				birdException = true;
+			}
+			if (birdException) {
+				const bird = hold?.bird ?? getBirdTier(pBefore, tid);
+				const limit = getBirdLimit(
+					bird,
+					getPriorSalary(pBefore),
+					getPlayerMaxContract(pBefore, true),
+				);
+				const payrollWithoutHim = payroll - (hold?.amount ?? 0);
+				if (
+					payrollWithoutHim + amount - 1 > g.get("salaryCap") &&
+					amount - 1 > limit
+				) {
+					return `With ${BIRD_TIERS[bird].name} rights you can only go over the cap to pay him up to ${helpers.formatCurrency(limit / 1000, "M")}/year.`;
+				}
+			}
+		}
 
 		if (!birdException && amount - 1 > g.get("minContract")) {
 			const t = await idb.cache.teams.get(tid);
@@ -184,7 +223,7 @@ const accept = async <
 		}. Either switch teams or cancel this negotiation.`;
 	}
 
-	const p = await idb.cache.players.get(negotiation.pid);
+	const p = pBefore;
 	if (!p) {
 		return "Invalid pid";
 	}
@@ -193,6 +232,20 @@ const accept = async <
 	const mood = await player.moodInfo(p, tid);
 	if (!mood.willing) {
 		return "Player is no longer willing to negotiate.";
+	}
+
+	// Restricted Free Agency (setting): signing another team's restricted free agent is an offer sheet, which it can match
+	if (!dryRun && p.rfa && rfaActive(p) && p.rfa.tid !== tid) {
+		const rfaTid = p.rfa.tid;
+		if (await aiMatches(p, { amount, exp }, rfaTid)) {
+			await player.sign(p, rfaTid, { amount, exp }, actualPhase());
+			await idb.cache.players.put(p);
+			await cancel(negotiation.pid);
+			await team.rosterAutoSort(rfaTid);
+			void toUI("realtimeUpdate", [["playerMovement"]]);
+			return `The ${g.get("teamInfoCache")[rfaTid]?.region} ${g.get("teamInfoCache")[rfaTid]?.name} matched your offer sheet, so ${p.firstName} ${p.lastName} stays with them.`;
+		}
+		delete p.rfa;
 	}
 
 	const phase = actualPhase();

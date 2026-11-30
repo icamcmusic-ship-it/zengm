@@ -103,6 +103,9 @@ const TYPE_TO_CATEGORY: Record<LogEventType, NotificationCategoryOrSystem> = {
 	ownerSale: "owner",
 	revenueSharing: "owner",
 	ownerRequest: "owner",
+	offerSheet: "contracts",
+	buyout: "contracts",
+	twoWay: "contracts",
 };
 
 export const isMappedLogEventType = (type: string) =>

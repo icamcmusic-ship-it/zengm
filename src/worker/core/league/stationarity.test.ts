@@ -108,9 +108,10 @@ const check = async (ratios0: Record<string, number>) => {
 		finite(amount, `pid ${p.pid} contract`);
 		// Contracts on the cap's scale (rookie scale and minimums included). Slack below: a contract signed a few seasons ago is on that
 		// season's (lower) scale
+		// (a two-way contract, Realistic Free Agency, is half the minimum)
 		assert.isAtLeast(
 			amount,
-			0.7 * g.get("minContract"),
+			(contract!.twoWay ? 0.35 : 0.7) * g.get("minContract"),
 			`pid ${p.pid} contract below min`,
 		);
 		assert.isAtMost(

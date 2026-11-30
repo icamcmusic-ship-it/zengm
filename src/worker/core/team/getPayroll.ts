@@ -2,6 +2,7 @@ import { idb } from "../../db/index.ts";
 import type { ContractInfo } from "../../../common/types.ts";
 import { getCurrentContract } from "../../../common/contracts.ts";
 import { getOwedContracts, getPayrollAmount } from "../contract/index.ts";
+import { getCapHolds } from "../freeAgents/capHolds.ts";
 
 /**
  * Get the total current payroll for a team.
@@ -23,12 +24,19 @@ const getPayroll = async (
 		const tid = input;
 		for (const p of await idb.cache.players.indexGetAll("playersByTid", tid)) {
 			const contract = getCurrentContract(p);
-			if (contract) {
+			// Realistic Free Agency: two-way contracts don't count against the cap
+			if (contract && !contract.twoWay) {
 				payroll += getPayrollAmount(contract, season);
 			}
 		}
 		for (const { contract } of await getOwedContracts(tid)) {
 			payroll += getPayrollAmount(contract, season);
+		}
+		// Realistic Free Agency (Cap Holds): the user's unsigned free agents still count, until re-signed or renounced
+		if (season === undefined) {
+			for (const { amount } of await getCapHolds(tid)) {
+				payroll += amount;
+			}
 		}
 	} else {
 		if (season !== undefined) {

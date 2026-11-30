@@ -26,6 +26,9 @@ const addToFreeAgents = (
 	delete p.loadManagement;
 	// AI Roster Balance: a hardship deal is over
 	delete p.hardship;
+	// Realistic Free Agency: so is a two-way deal, and old offers
+	delete p.twoWay;
+	delete p.faOffers;
 
 	// Extra check is for console scripts from before numPlayersTradedAwayNormalized was a required parameter
 	// Spread is because addToFreeAgents is often called in a loop, with numPlayersTradedAwayNormalized calculated once up front

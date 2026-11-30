@@ -21,6 +21,8 @@ import {
 	team,
 } from "../index.ts";
 import { idb } from "../../db/index.ts";
+import { faRealismOn } from "../freeAgents/faRealism.ts";
+import { endOfFreeAgency } from "../freeAgents/rfa.ts";
 import { featureOn } from "../../util/nativeFeatures.ts";
 import { cashSpendingNudge } from "../finances/ownerDistribution.ts";
 import { MAX_LEVEL } from "../../../common/budgetLevels.ts";
@@ -172,6 +174,10 @@ const newPhasePreseason = async (
 
 	const repeatSeason = g.get("repeatSeason");
 	const forceHistoricalRosters = g.get("forceHistoricalRosters");
+	// Realistic Free Agency: offer sheets are settled, unsigned restricted free agents take their qualifying offers, cap holds end
+	if (faRealismOn() && !college.isCollege()) {
+		await endOfFreeAgency();
+	}
 	if (repeatSeason?.type !== "playersAndRosters" && !forceHistoricalRosters) {
 		await freeAgents.autoSign();
 		// Veterans still unsigned after free agency may retire now, in the season they last played, instead of sitting out a season
@@ -664,6 +670,12 @@ const newPhasePreseason = async (
 	}
 
 	local.minFractionDiffs = undefined;
+
+	// Realistic Free Agency: AI rosters are cut to the maximum now, not just before the first game (no 16-17 man rosters on the
+	// roster pages and in team ovr through the preseason)
+	if (faRealismOn() && !college.isCollege()) {
+		await team.checkRosterSizes("other");
+	}
 
 	// Handle jersey number conflicts
 	const playersByTeam = Map.groupBy(

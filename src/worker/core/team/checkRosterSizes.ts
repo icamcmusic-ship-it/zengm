@@ -17,6 +17,7 @@ import {
 } from "../freeAgents/rosterBalance.ts";
 import { hardshipMoves, isHardshipPlayer } from "../freeAgents/hardship.ts";
 import { userRunsTeam } from "../../util/userRunsTeam.ts";
+import { convertTwoWay, getTwoWayPlayers } from "../freeAgents/twoWay.ts";
 
 const dropPlayers = async (players: Player[], numToDrop: number) => {
 	// Automatically drop lowest value players until we reach g.get("maxRosterSize")
@@ -159,9 +160,10 @@ const checkRosterSizes = async (
 	const checkRosterSize = async (tid: number, userTeamAndActive: boolean) => {
 		// AI Roster Balance: an AI team's hardship signings don't count against the roster limits (hardship.ts)
 		const hardshipOn = !userTeamAndActive && rosterBalanceOn();
+		// Realistic Free Agency: two-way players don't count against the roster limits either (freeAgents/twoWay.ts)
 		const players = (
 			await idb.cache.players.indexGetAll("playersByTid", tid)
-		).filter((p) => !hardshipOn || !isHardshipPlayer(p, tid));
+		).filter((p) => (!hardshipOn || !isHardshipPlayer(p, tid)) && !p.twoWay);
 		let numPlayersOnRoster = players.length;
 
 		if (numPlayersOnRoster > g.get("maxRosterSize")) {
@@ -210,6 +212,16 @@ const checkRosterSizes = async (
 					2,
 				)}/yr contracts, even if you're over the cap!`;
 			} else {
+				// Realistic Free Agency: an AI team short of players converts its two-way players first
+				for (const p of await getTwoWayPlayers(tid)) {
+					if (numPlayersOnRoster >= g.get("minRosterSize")) {
+						break;
+					}
+					await convertTwoWay(p.pid, false);
+					players.push(p);
+					numPlayersOnRoster += 1;
+				}
+
 				// Auto-add players
 				while (numPlayersOnRoster < g.get("minRosterSize")) {
 					// See also core.phase

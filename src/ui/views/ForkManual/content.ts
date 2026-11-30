@@ -1539,6 +1539,55 @@ export const MANUAL_SECTIONS: ManualSection[] = [
 				],
 			},
 			{
+				title: "Realistic free agency",
+				where:
+					"Free agency; Free Agents; negotiation window; Players → Free Agent Offers",
+				toggle: sw(
+					"Realistic Free Agency",
+					"on",
+					"off",
+					"options Cap Holds & Bird Rights, Restricted Free Agency, Tiered Max & Supermax, Two-Way Contracts (3 spots, 50 games), Buyout Market, Agent Personalities, Competing Offers, all on",
+				),
+				body: [
+					"Free agency works like the NBA's: AI teams make offers every day and each free agent picks the best one by money and by how he feels about the team. Stars get paid (over-the-cap teams bid with Bird rights and exceptions), AI teams keep most of their own stars, contracts get shorter with age, and waiting out free agency no longer turns good players into minimum bargains.",
+				],
+				how: [
+					"Offers: an AI team offers his mood price for that team (the same price you'd pay), up to its cap space or its biggest exception. He takes the best offer once it's close enough to his ask; how close depends on his agent and his days on the market. AI teams can sign more than one player a day.",
+					"Asking prices: the league's 10 best players ask for their max, the next 20 close to it. A good player priced out of the market holds at least the mid-level (in free agency) or room exception (in the season). Willingness stops rising after 12 days unsigned.",
+					"Contract length: at most 4 years at 30-31, 3 at 32-33, 2 at 34-35, 1 at 36+.",
+					"Cap holds and Bird rights: your unsigned players count against your cap through re-signing and free agency (150% of his old salary with Full Bird rights, 130% Early Bird, 120% Non-Bird, 250% off a rookie deal) until you re-sign or renounce them. Over the cap you can pay a Full Bird player up to his max, Early Bird 175% of his old salary, Non-Bird 120%. Bird rights come from 3 (Full) or 2 (Early) seasons with your team; trades keep them.",
+					"Restricted free agency: a player coming off his rookie deal gets a qualifying offer. Another team's offer he accepts is an offer sheet: you have 2 days to match it on Free Agent Offers; AI teams match for their good players. Signing another team's restricted free agent can be matched too. Unsigned at the end of free agency, he takes the qualifying offer for a season.",
+					"Tiered max: 75% of the league max with 0-6 seasons, 90% with 7-9, 100% with 10+. All-League, MVP or DPOY honors move a player up a tier when re-signing or extending with his own team (supermax).",
+					"Two-way contracts: up to 3 young players (25 or younger, 3 seasons or fewer) at half the minimum, off the cap and the roster limit, 50 regular season games, no playoffs. Sign with the Two-way button on Free Agents, convert on the Cap Sheet.",
+					"Buyouts: after the trade deadline rebuilding AI teams buy out veterans (who give back 15% of what's left), and only contenders bid for them.",
+					"Agents: hard-liners ask more and wait for more offers, quick closers take the first fair offer.",
+				],
+				steps: [
+					"In the negotiation window, read his market value, agent, max, Bird rights and any competing offers: to sign him you must beat the best one.",
+					"On Players → Free Agent Offers, match or let go offer sheets for your restricted free agents, renounce players you won't re-sign (frees their cap hold), and watch the market's offers.",
+				],
+				tips: [
+					"Renounce players you won't keep before free agency: their cap holds eat your space.",
+					"A free agent who just got a big offer elsewhere won't take less from you; one who's been unsigned for weeks with no offers is your bargain.",
+				],
+			},
+			{
+				title: "Cap Sheet",
+				where: "Team → Cap Sheet",
+				toggle: sw("Cap Sheet", "on", "on"),
+				body: [
+					"Five seasons of a team's salary commitments in one table: every contract with options, guarantees, extensions and exceptions, dead money from released players, cap holds, and the totals against the cap, the luxury tax and the aprons.",
+				],
+				how: [
+					"Marks: R rookie deal, 2W two-way, QO qualifying offer, Ext extended, Exc signed with an exception, Str stretched; PO/TO on an option season, G on a partly guaranteed season (hover for the guaranteed amount).",
+					"Totals are green under the cap, yellow over the luxury tax and red over the second apron. Exceptions left and used this league year are listed below the table.",
+				],
+				steps: [
+					"Pick a what-if for a player (release, release and stretch, decline his team option) to see the payroll change; nothing happens until you do it on the roster page.",
+					"Renounce cap holds and convert two-way players from here.",
+				],
+			},
+			{
 				title: "Competitive balance, league parity and AI roster balance",
 				toggle: `Competitive Balance and AI Roster Balance always on; ${sw("League Parity", "on", "off")}`,
 				body: [

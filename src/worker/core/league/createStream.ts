@@ -102,6 +102,8 @@ import updateExpandedRatingsForLeague from "../player/updateExpandedRatingsForLe
 import updateSubRatingsForLeague from "../player/updateSubRatingsForLeague.ts";
 import { hasExpandedRatings } from "../../../common/expandedRatings.ts";
 import { ageAllFacesNewLeague } from "../../util/faceAging.ts";
+import { faRealismOn } from "../freeAgents/faRealism.ts";
+import { SECOND_APRON_FACTOR } from "../../../common/capExceptions.ts";
 
 export type TeamInfo = TeamBasic & {
 	disabled?: boolean;
@@ -1229,6 +1231,43 @@ export const fitHardCapContractDemands = async (players: Player[]) => {
 	}
 };
 
+// Realistic Free Agency (setting): a random league's contracts (genContract) left some teams far over the luxury tax ($217M with a
+// $168M tax line). Scale a team's non-minimum contract demands down so its payroll is at most the second apron
+// (docs/audit-free-agency.md, "Other items")
+export const fitInitialPayrollsToApron = async (players: Player[]) => {
+	if (g.get("salaryCapType") !== "soft" || !faRealismOn()) {
+		return;
+	}
+	const minContract = g.get("minContract");
+	const ceiling = SECOND_APRON_FACTOR * g.get("luxuryPayroll");
+	for (const t of await idb.cache.teams.getAll()) {
+		if (t.disabled) {
+			continue;
+		}
+		const demands = players
+			.filter((p) => p.tid === t.tid && !p.contractDemand?.rookie)
+			.map((p) => p.contractDemand)
+			.filter((demand) => demand !== undefined);
+		let payroll = await team.getPayroll(t.tid);
+		let above = 0;
+		for (const demand of demands) {
+			payroll += demand.amount;
+			above += Math.max(0, demand.amount - minContract);
+		}
+		if (payroll <= ceiling || above <= 0) {
+			continue;
+		}
+		const factor = Math.max(0, 1 - (payroll - ceiling) / above);
+		for (const demand of demands) {
+			if (demand.amount > minContract) {
+				demand.amount = helpers.roundContract(
+					minContract + (demand.amount - minContract) * factor,
+				);
+			}
+		}
+	}
+};
+
 const finalizeActivePlayers = async ({
 	fileHasPlayers,
 	legacyReleasedPlayers,
@@ -1301,6 +1340,7 @@ const finalizeActivePlayers = async ({
 	// Adjustment for hard cap - lower contracts for teams above cap
 	if (!fileHasPlayers) {
 		await fitHardCapContractDemands(players);
+		await fitInitialPayrollsToApron(players);
 	}
 
 	for (const p of players) {
