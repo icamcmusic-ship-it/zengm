@@ -33,6 +33,7 @@ import archetypes from "./archetypes.ts";
 import scoutingReports from "./scouting.ts";
 import {
 	archetypeLabelAt,
+	evidenceFor,
 	getLeagueNorms,
 	storeArchetype,
 	warmProspectArchetypes,
@@ -3780,6 +3781,7 @@ const ratingsStatsPopoverInfo = async ({
 	const blankObj = {
 		abbrev: undefined,
 		archetype: undefined,
+		archetypeEvidence: undefined,
 		age: undefined,
 		jerseyNumber: undefined,
 		name: undefined,
@@ -3990,6 +3992,8 @@ const ratingsStatsPopoverInfo = async ({
 	}
 	// The player's archetype, as on his player page (basketball, Archetypes on)
 	let archetype: string | undefined;
+	// audit L1 2061: the ratings behind each word, as the user sees them (shown on hover)
+	let archetypeEvidence: string[] | undefined;
 	if (
 		__SPORT === "basketball" &&
 		!local.exhibitionGamePlayers &&
@@ -4004,6 +4008,9 @@ const ratingsStatsPopoverInfo = async ({
 						norms,
 					)
 				: undefined;
+			if (archetype) {
+				archetypeEvidence = evidenceFor(p as Player, archetype);
+			}
 		} catch (error) {
 			console.error(error);
 		}
@@ -4012,6 +4019,7 @@ const ratingsStatsPopoverInfo = async ({
 		...rest,
 		abbrev,
 		archetype,
+		archetypeEvidence,
 		tid,
 		ratings: { ...ratingsBase, hasSub },
 		stats: statsOutput,

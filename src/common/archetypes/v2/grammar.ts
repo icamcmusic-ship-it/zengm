@@ -2425,8 +2425,101 @@ for (const k of SKILL_NOUN_ROLES) {
 		family: k.family,
 	});
 }
-// archskill (reading 29): catalog names of the new skills (nouns.ts SKILL_SPECIALS)
+// archskill (reading 29): catalog names of the new skills (nouns.ts SKILL_SPECIALS); audit L1 2061: the gap names
+// (nouns.ts AUDIT_L1_SPECIALS)
 for (const [key, name, desc, family] of [
+	[
+		"s5LimitlessSniper",
+		"Limitless Sniper",
+		"An elite shooter from anywhere: off the catch, off the dribble and from deep.",
+		"shooter",
+	],
+	[
+		"s5PullUpSniper",
+		"Pull-Up Sniper",
+		"An elite shooter off the dribble.",
+		"shooter",
+	],
+	[
+		"s5MovementSniper",
+		"Movement Sniper",
+		"An elite catch-and-shoot threat who moves without the ball to get open.",
+		"shooter",
+	],
+	[
+		"s5CatchShootSniper",
+		"Catch-and-Shoot Sniper",
+		"An elite shooter off the catch.",
+		"shooter",
+	],
+	[
+		"s5CompleteShooter",
+		"Complete Shooter",
+		"Knocks down threes and mid-range jumpers alike.",
+		"shooter",
+	],
+	[
+		"s5ThreeAndDSniper",
+		"3-and-D Sniper",
+		"An elite shooter who also guards the perimeter.",
+		"shooter",
+	],
+	[
+		"s5ShotMakingGuard",
+		"Shot-Making Guard",
+		"A guard who makes tough shots he creates himself.",
+		"scorer",
+	],
+	[
+		"s5ShotMakingWing",
+		"Shot-Making Wing",
+		"A wing who makes tough shots he creates himself.",
+		"scorer",
+	],
+	[
+		"s5StretchAnchor",
+		"Stretch Anchor",
+		"A big who shoots threes and protects the rim.",
+		"stretchBig",
+	],
+	[
+		"s5ShootingConnector",
+		"Shooting Connector",
+		"A shooter who also moves the ball on.",
+		"shooter",
+	],
+	[
+		"s5ThreeLevelScorer",
+		"Three-Level Scorer",
+		"Scores from three, from mid-range and at the rim.",
+		"scorer",
+	],
+	[
+		"s5IsoEngine",
+		"Iso Engine",
+		"An elite ball handler who creates his own shot.",
+		"scorer",
+	],
+	[
+		"s5FaceUpDriver",
+		"Face-Up Driver",
+		"A big who faces up and drives to the rim.",
+		"slasher",
+	],
+	["s5BoardEater", "Board Eater", "An elite rebounder.", "glass"],
+	[
+		"s5TwoWayPostAnchor",
+		"Two-Way Post Anchor",
+		"A big who scores in the post and protects the rim.",
+		"postBig",
+	],
+	[
+		"s5TableSetter",
+		"Table Setter",
+		"A safe, accurate passer who sets the table without turning it over.",
+		"playmaker",
+	],
+
 	[
 		"s4Pterodactyl",
 		"Pterodactyl",

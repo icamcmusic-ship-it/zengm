@@ -79,7 +79,9 @@ const POS_SIZE: Record<string, ArchetypeGroup> = {
 // ratings audit 2: 30 (2-Way from the perimeter-D and rim-protection families at the 80th percentile; rim-protection words need a
 // league standing in the blocking composite; finishing words read the at-rim make composite; low-ovr skill names kept by the same
 // stickiness; the runner-up written as shown)
-export const ARCHETYPE_READING_VERSION = 30;
+// audit L1 2061: 31 (elite tiers by the skill, every word's base-rating test, 2-Way by position, standings against rotation
+// players, tighter stickiness, honest lean names, the hardcoded gap names, production-checked skill formulas)
+export const ARCHETYPE_READING_VERSION = 31;
 
 export const toStored = (
 	season: number,

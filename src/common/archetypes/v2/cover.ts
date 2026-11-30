@@ -42,6 +42,7 @@ import {
 	type PosGroup,
 } from "./grammar.ts";
 import { archetypeById } from "../classify.ts";
+import { ELITE_RE } from "./honest.ts";
 
 const archetypeNameOf = (id: string) => archetypeById(id)?.name;
 import {
@@ -50,7 +51,6 @@ import {
 	ATH_WORD_BAR,
 	CUSTOM_SPECIALS,
 	DEF_NOUNS,
-	ELITE_PCT,
 	END_WORDS,
 	JACK_CLEARED,
 	JACK_NAME,
@@ -71,7 +71,11 @@ import {
 	coverScores,
 	coverBar,
 	coverSkills,
-	eliteOvrOf,
+	eliteSkillOk,
+	hasEliteSkill,
+	baseWordProblems,
+	STRONG_BAR,
+	TWO_WAY_POS_PCT,
 	familyMembers,
 	familyOf,
 	familyRep,
@@ -121,6 +125,9 @@ export const SECOND_COST = 0.3;
 // archaudit: a skill name (skillPick) needs his best skill at this standing or more (league and position group); below it
 // he is named by his position alone
 export const SKILL_NAME_MIN = 0.5;
+// audit L1 2061: the honest lean name ("3PT Wing") from this standing (rotation players: a bench player's best skill often
+// stands under their median); below it, his position word alone
+export const LEAN_MIN = 0.35;
 export const EXTRA_COST = 0.6;
 // archfam: the many-skills names are gated by how many elite skills he has (skills at ELITE_SKILL, offensive IQ apart),
 // not by his best skill's standing. A broad name (Jack-Of-All-Trades, Swiss-Army-Knife, the user's names with no
@@ -168,7 +175,8 @@ export const CRAFTY_COVER = 0.5;
 export const CRAFTY_NAMED = 0;
 // archcov: last season's label stays unless this season's pick covers clearly more (the user: "only switch if the new
 // name beats the current one by a clear margin")
-export const STICK_COVER = 0.1;
+// (audit L1 2061: stickiness only between near-equals)
+export const STICK_COVER = 0.05;
 // archcov (the user: smooth skill scoring, no cliff): a skill's weight ramps from nothing at the 60th percentile (the
 // lower of league and position) to full at the 80th
 export const RAMP_LO = 0.6;
@@ -263,6 +271,14 @@ const pickCoverTies = (x: NounInput): NounPick => {
 	if (x.tie === false || prevId === undefined) {
 		return a;
 	}
+	// (audit L1 2061: when the near tie moves him off the name his ratings alone give, and that name is last season's,
+	// it is simply this season's pick: keep it)
+	if (pickIdOf(a, x.pos) !== prevId) {
+		const plain = pickCoverOnce({ ...x, prev: undefined, tie: false });
+		if (pickIdOf(plain, x.pos) === prevId) {
+			return plain;
+		}
+	}
 	if (pickIdOf(a, x.pos) === prevId) {
 		// (the near tie kept last season's name: only while every word of the name as shown still keeps its promise)
 		if (keepsPromises(a, prevId, x)) {
@@ -277,6 +293,8 @@ const pickCoverTies = (x: NounInput): NounPick => {
 		if (
 			pickIdOf(k, x.pos) === prevId &&
 			k.coversTop2 !== false &&
+			// (audit L1 2061: never keep a lower tier than the fresh pick)
+			tierOfId(prevId) >= tierOfId(pickIdOf(a, x.pos)) &&
 			// (kept with the slack only while every word still keeps its promise without it)
 			keepsPromises(k, prevId, x)
 		) {
@@ -284,9 +302,16 @@ const pickCoverTies = (x: NounInput): NounPick => {
 		}
 	}
 	const b = pickCoverOnce({ ...x, tie: false });
-	return pickIdOf(b, x.pos) === prevId && b.coversTop2 !== false
+	return pickIdOf(b, x.pos) === prevId &&
+		b.coversTop2 !== false &&
+		tierOfId(prevId) >= tierOfId(pickIdOf(a, x.pos))
 		? { ...b, tie: false }
 		: a;
+};
+// audit L1 2061: a label's tier, read from its name: an elite word (Sniper, Lockdown, Shot-Erasing, ...) is the top tier
+const tierOfId = (id: string | undefined): number => {
+	const name = id === undefined ? undefined : archetypeNameOf(id);
+	return name !== undefined && ELITE_RE.test(name) ? 1 : 0;
 };
 const keepsPromises = (k: NounPick, id: string, x: NounInput): boolean => {
 	const name = archetypeNameOf(id);
@@ -346,14 +371,22 @@ const pickCoverOnce = (x: NounInput): NounPick => {
 	const athWord = ath.filter((a) => pct[a] >= ATH_WORD_BAR);
 	// (a modifier word is never kept on slack: his true standing, for last season's label re-checked with slack)
 	const athTrue = (n: NounKey) => pct[n] - (x.slack ?? 0);
-	const eliteOvr = eliteOvrOf(x.ovr, rq);
+	// (audit L1 2061: elite is the skill's own tier, rating ELITE_VALUE+ at the ELITE_PCT standing; ovr plays no part.
+	// `eliteOvr` now says he has at least one elite skill, for the names only elite players may have)
+	const eliteOvr = hasEliteSkill(pct, r, x.traits);
 	const isMobile = mobile(r, rq);
 	const isElite = (k: NounKey) =>
-		eliteOvr && pct[k] >= ELITE_PCT && (k !== "perimD" || isMobile);
+		eliteSkillOk(k, pct[k], r, x.traits) && (k !== "perimD" || isMobile);
 	// archfam: 2-Way: his best defensive and best offensive skill both at TWO_WAY_BAR
 	const bestD = Math.max(...TWO_WAY_DEF.map((n) => pct[n]));
 	const bestO = Math.max(...[...OFFENSE].map((n) => pct[n]));
+	// (audit L1 2061: 2-Way by position: guards and wings need on-ball D, bigs rim protection or switchability)
+	const twoWayPos =
+		group === "big"
+			? Math.max(pct.rimD, pct.switchD) >= TWO_WAY_POS_PCT
+			: pct.perimD >= TWO_WAY_POS_PCT;
 	const twoWay =
+		twoWayPos &&
 		bestD >= TWO_WAY_BAR &&
 		bestO >= TWO_WAY_BAR &&
 		Math.max(pct.perimD, pct.rimD) >= TWO_WAY_CORE;
@@ -1169,13 +1202,25 @@ const pickCoverOnce = (x: NounInput): NounPick => {
 		c.top2 = true;
 		return c.pick;
 	};
+	// audit L1 2061: the base rating test of a family's word (nouns.ts baseWordProblems), for the skill pick
+	const baseFamOk = (h: NounKey): boolean => {
+		const probe: Partial<Record<NounKey, string>> = {
+			finish: "Finisher",
+			rimD: "Rim Protector",
+		};
+		const n = probe[h];
+		return n === undefined || baseWordProblems(n, ctx).length === 0;
+	};
 	const skillPick = (): NounPick => {
 		// (archaudit: a skill his position rules out, rim protection on a guard, ..., never names him: nouns.ts nounFitsPos)
 		const heads = [
 			...new Set(
 				NOUNS.filter((n) => !ATH_KEYS.has(n) && n !== "crafty").map(familyOf),
 			),
-		].filter((h) => nounFitsPos(h, pos, pct.handle));
+		]
+			.filter((h) => nounFitsPos(h, pos, pct.handle))
+			// (audit L1 2061: a family whose word fails its base rating test never names him: no "Finisher" at dnk 39)
+			.filter((h) => baseFamOk(h));
 		const fams = heads
 			.map((h) => {
 				let rep = h;
@@ -1205,6 +1250,35 @@ const pickCoverOnce = (x: NounInput): NounPick => {
 			);
 		const w = (p: number) => skillWeight(p) + p / 100;
 		const [f1, f2] = fams;
+		// audit L1 2061: below the Good tier (STRONG_BAR), the honest low-end name: his lean and his position ("3PT Wing",
+		// "Rebounding Big"), not a weak family's head word
+		if (f1 && f1.p >= LEAN_MIN && f1.p < STRONG_BAR) {
+			const role = POS_WORD[pos];
+			const descs = [descWord(f1.rep)];
+			const name = nameOf(role, descs, {});
+			if (
+				!vetoed(name) &&
+				nameProblem(name) === undefined &&
+				wordsFit(name, pos, x.traits, pct.handle) &&
+				coverPromises(name, [f1.rep], ctx, true).length === 0
+			) {
+				skillPicked = true;
+				push(
+					{
+						kind: "composed",
+						descs,
+						role,
+						nouns: [f1.rep],
+						pick: {},
+						conf: confFor([f1.rep]),
+					},
+					[f1.rep],
+					idOf(role, descs, {}),
+					0,
+				);
+				return skillCand();
+			}
+		}
 		// archaudit: a skill name needs a skill: when even his best one is below SKILL_NAME_MIN (the league's and his
 		// position group's median), he is named by his position alone ("Guard", "Wing", "Forward", "Big"), the modest
 		// form, rather than by a skill he doesn't have
@@ -1295,8 +1369,25 @@ const pickCoverOnce = (x: NounInput): NounPick => {
 				}
 			}
 		}
-		// (his best skill's plain noun: always says him)
-		const head = f1?.rep ?? "reb";
+		// (his best skill's plain noun: always says him; audit L1 2061: else his position word)
+		if (!f1) {
+			const role = POS_WORD[pos];
+			push(
+				{
+					kind: "composed",
+					descs: [],
+					role,
+					nouns: [],
+					pick: {},
+					conf: confFor([]),
+				},
+				[],
+				idOf(role, [], {}),
+				0,
+			);
+			return skillCand();
+		}
+		const head = f1.rep;
 		const plainRole = SKILL_NOUNS[head]?.at(-1)?.key ?? "kRebounder";
 		const descs: string[] = [];
 		const main = [head];

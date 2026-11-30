@@ -1,5 +1,13 @@
 # Archetype judging rulebook
 
+> **Audit L1 2061 (reading 31).** The noun reading's words now also pass a test on the base rating each names
+> (`v2/nouns.ts baseWordProblems`): finishing words dnk 60+ at the 65th percentile; handle words drb or shot creation at the 70th;
+> scorer and creation words (Walking-Bucket, Bucket Getter, Iso, Triple-Threat, Shot Creator) both at the 70th; rim words interior
+> D or blocks at the 70th; 2-Way by position (guards and wings on-ball D at the 75th and pdef above the league's 60th percentile,
+> bigs rim protection or switchability at the 75th); athletic adjectives the rating at 80+ and the 92nd percentile; trait words
+> 75+ in a visible trait. Elite words need an elite skill (rating 85+, the 95th percentile), not an elite ovr. Standings are read
+> against rotation players. A contradiction lint (`v2/lint.ts`) checks the shipped labels every preseason.
+
 > **Status (2026-11-29, reading 29).** This rulebook judges the answer keys and is what the **classic** reading's build promises read
 > (`score.ts promisesOf`). Since reading 23 the label itself comes from the noun reading (`v2/nouns.ts`, `v2/cover.ts`), whose names
 > keep their promises through their own skill lists and `nouns.ts WORD_REQ` (bars: a skill from the 65th percentile of the lower of

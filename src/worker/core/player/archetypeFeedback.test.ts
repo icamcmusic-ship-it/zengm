@@ -182,7 +182,14 @@ describe("archetype feedback", () => {
 		const file = JSON.parse(JSON.stringify(await api.tuningExport()));
 		assert.strictEqual(file.picks.length, 1);
 		const info = await api.tuningInfo();
-		assert.strictEqual(info.usedPicks, 1);
+		// (a pick tunes the classic model only when both labels are catalog builds with a model row; since audit L1 2061 the
+		// small test league's labels can all be the noun reading's own composed names, which have none)
+		const tunable = file.picks[0].rows.some(
+			(r: { id: string }) => r.id === file.picks[0].shown,
+		);
+		assert.strictEqual(info.usedPicks, tunable ? 1 : 0);
+		// (the evidence of the label he disagreed with is recorded with the pick)
+		assert.isArray(file.picks[0].evidence);
 		await api.tuningReset();
 		assert.strictEqual(leagueFeedback().picks.length, 0);
 		assert.strictEqual((await getGlobalFeedback()).picks.length, 0);

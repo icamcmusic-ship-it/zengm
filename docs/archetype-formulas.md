@@ -11,6 +11,36 @@ from the code by `v2/archetypeList.script.test.ts`), `docs/archetype-rulebook.md
 classic reading's promises), `docs/ratings-guide.md` §8 (summary), `docs/ratings-audit-2.md` (labels against what players do in
 games).
 
+> **Reading 31 (audit L1 2061, 2026-11-30).** Changes on top of the sections below (which describe reading 30 unless noted):
+>
+> - **Norms against rotation players** (`gateScale.ts rotationOnly`): `nq` and `ng` are built from the 10 best players by ovr on each
+>   roster (free agents out); fewer than 120 such rows: every row. `gateScale.data.ts` / `nounGroups.data.ts` regenerated the same way.
+> - **Elite by the skill** (`nouns.ts eliteSkillOk`, `ELITE_PCT` 0.95, `ELITE_VALUE` 85): an elite word needs the skill's value 85+ at
+>   the 95th standing; `eliteOvr` now means "has an elite skill". Tiers for the gap names: Good 56+/0.70, Great 72+/0.85 (`GOOD_MIN`,
+>   `GREAT_MIN`, `GREAT_PCT`). `kSharpshooter` is the Great shooter; Floor Spacer only the Good tier.
+> - **Base-rating word tests** (`nouns.ts baseWordProblems`, run inside `coverPromises`, so for every candidate and for a kept label):
+>   finishing words (`FINISH_WORDS_RE`) dnk ≥ 60 at the 65th league percentile; scorer/creation words (`CREATE_WORDS_RE`) handle and
+>   shot creation ≥ 0.70; handle words (`HANDLE_WORDS_RE`) either ≥ 0.70; rim words max(idef, blocks) at the 70th; 2-Way (and a rim or
+>   help/post-D word on a guard or wing, which the pair names show as "Two-Way …") by position (`TWO_WAY_POS_PCT` 0.75: perimD for
+>   guards/wings plus pdef at the league's 60th, max(rimD, switchD) for bigs); athletic adjectives the rating ≥ 80 (`ATH_FLOOR`) and
+>   `ATH_WORD_BAR` 0.92; position and trait gates (`wordsFit`). Trait words need 75 (`TRAIT_WORD_MIN`, `TRAIT_WORDS`, `WORD_REQ`).
+>   `LONG_MIN` 10. The skill pick never names a family whose word fails its test (`cover.ts baseFamOk`).
+> - **2-Way** in `cover.ts` also needs `twoWayPos`. **perimD** = mean(pdef, Perimeter D sub, Lateral sub or spd) (on-ball D, no diq).
+> - **Production-checked values** (audit L1 production check): `pass` = mean(pss, pss, drb, oiq); `steal` = mean(Steals sub, spd);
+>   `creator` = mean(Shot Creation sub, drb, oiq); `foulDraw` = mean(Contact sub, dnk, drb, mean(ft, dnk, drb)); `rimDValue` =
+>   mean(Blocks sub, hgt, jmp) (idef only without the sub).
+> - **Stickiness**: `STICK_COVER` 0.05; never a lower tier than the fresh pick (`tierOfId`: an elite word); a near tie that moves him off
+>   the name his ratings alone give keeps that name when it is last season's.
+> - **Honest low end**: a best family between `LEAN_MIN` 0.35 and the real-skill bar is named by its word and his position ("3PT Wing");
+>   below, his position word. Labels under confidence 35 (`archetype.ts LOW_CONF`) show greyed as tentative.
+> - **New catalog names** (`nouns.ts AUDIT_L1_SPECIALS`, registered in `grammar.ts`): Limitless / Pull-Up / Movement / Catch-and-Shoot
+>   Sniper, Complete Shooter, 3-and-D Sniper, Shot-Making Guard / Wing, Stretch Anchor, Shooting Connector, Three-Level Scorer, Iso
+>   Engine, Face-Up Driver, Board Eater, Two-Way Post Anchor, Table Setter.
+> - **Evidence** (`v2/evidence.ts labelEvidence`, `archetype.ts evidenceFor`): the 2-3 ratings behind each word, from the fuzzed
+>   ratings the user sees and visible traits; in the label popover, the ratings popover (hover) and saved with "Doesn't fit" picks.
+> - **Contradiction lint** (`v2/lint.ts labelContradictions`): logged every preseason; `player/archetypeLint.script.test.ts` runs it on
+>   generated leagues over several seasons.
+
 Contents: [1. Pipeline](#1-the-pipeline-at-a-glance) · [2. Inputs](#2-inputs) · [3. Norms](#3-league-norms) ·
 [4. Skill values](#4-the-skills-nouns-and-their-values) · [5. Standings](#5-standings-league-and-position-group) ·
 [6. Families and bars](#6-families-bars-and-his-skill-list) · [7. Candidates and scores](#7-candidate-names-and-their-scores) ·

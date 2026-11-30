@@ -550,6 +550,19 @@ export const describeDynamic = (
 	// isn't cited, so the description doesn't say what the name doesn't (ratings audit 2 A3)
 	roleDropped = false,
 ): string => {
+	// (a role alone whose own description already has its head, "A shooter, and only a shooter: he spaces the floor ...",
+	// keeps it word for word: split at the colon it read "... who he spaces the floor")
+	if (
+		descs.length === 0 &&
+		!headOverride &&
+		!roleDropped &&
+		!ROLE_PARTS[role.key] &&
+		!ROLE_HEAD[role.key] &&
+		role.desc &&
+		(role.honest || /^(An?|The) [^:]+: /.test(role.desc))
+	) {
+		return role.desc;
+	}
 	let [head, own] = roleParts(role, group, fallback);
 	if (roleDropped && ROLE_PARTS[role.key]?.[1] !== undefined) {
 		head = `A ${GROUP_NOUN[group]}`;

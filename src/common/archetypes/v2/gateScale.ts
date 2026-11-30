@@ -78,7 +78,9 @@ export const rimDValue = (r: ArchetypeRatings): number => {
 	if (!hasBlk && r.idef !== undefined) {
 		return r.idef;
 	}
-	const xs = [...(hasBlk ? [blk] : []), r.idef ?? r.diq, r.hgt, r.jmp];
+	// (audit L1 2061, production check: blocks per 36 follow the blocks sub, height and leaping, r .64 for bigs, against
+	// .52 with interior D in the mean; interior D stands in only without the blocks sub)
+	const xs = hasBlk ? [blk, r.hgt, r.jmp] : [r.idef ?? r.diq, r.hgt, r.jmp];
 	return xs.reduce((x, y) => x + y, 0) / xs.length;
 };
 
@@ -174,4 +176,29 @@ export const scaleCutoff = (
 		return cutoff;
 	}
 	return valueAt(own, percentileIn(ref, cutoff));
+};
+
+// audit L1 2061 (the user): percentiles are read against rotation players, not everyone on a roster or in free agency
+// (free agents, about a quarter of the pool, flattered every standing). A rotation player is one of the ROTATION_SIZE
+// best players by ovr on a team's roster (tid >= 0): the minutes a team will give, known in every phase (minutes played
+// are not, at a preseason). Fewer than `min` such rows (a tiny league): every row.
+export const ROTATION_SIZE = 10;
+export const rotationOnly = <T extends { tid?: number; ovr?: number }>(
+	rows: readonly T[],
+	min = 120,
+): T[] => {
+	const byTeam = new Map<number, T[]>();
+	for (const r of rows) {
+		if (r.tid !== undefined && r.tid >= 0) {
+			const t = byTeam.get(r.tid) ?? [];
+			t.push(r);
+			byTeam.set(r.tid, t);
+		}
+	}
+	const out: T[] = [];
+	for (const t of byTeam.values()) {
+		t.sort((a, b) => (b.ovr ?? 0) - (a.ovr ?? 0));
+		out.push(...t.slice(0, ROTATION_SIZE));
+	}
+	return out.length >= min ? out : [...rows];
 };
