@@ -1099,7 +1099,7 @@ export const MANUAL_SECTIONS: ManualSection[] = [
 				where:
 					"All-Star → Weekend (snubs, storylines, the vote), All-Star Ballot (command palette), All-Star History; Settings → All-Star",
 				toggle:
-					"Always with the All-Star Vote: ballot returns, snubs, the starter floor, healthy-by-game-day. New settings: All-Star Vote Format (fans), Coaches Reward Winning (0.2), All-Star Career Effects, Legends Game, 3pt Money-Ball Rack and Dunk Contest Judges (on for new leagues, off for existing ones), Rising Stars Format and Skills Challenge Format (classic), Commissioner's Honorary Pick (off), Team Assignment: USA vs World",
+					"Always with the All-Star Vote: ballot returns, snubs, the starter floor, healthy-by-game-day. New settings: All-Star Vote Format (fans), Coaches Reward Winning (0.1), All-Star Career Effects, Legends Game, 3pt Money-Ball Rack and Dunk Contest Judges (on for new leagues, off for existing ones), Rising Stars Format and Skills Challenge Format (classic), Commissioner's Honorary Pick (off), Team Assignment: USA vs World",
 				body: [
 					"The vote is announced three times before the break (ballot returns with news), and the All-Star page lists the snubs, first-time All-Stars, the oldest and youngest, teams with three All-Stars and how many teams have none.",
 					"A player out a game or two when the teams are picked keeps his spot and plays; longer injuries are replaced, and the replacement says whom he replaces.",

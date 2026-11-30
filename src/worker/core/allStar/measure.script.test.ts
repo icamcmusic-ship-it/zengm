@@ -178,6 +178,7 @@ const runLeague = async (seed: number) => {
 		top24PlayingShare:
 			top24Able.filter((r) => playingPids.has(r.pid)).length / 24,
 		numNamed: namedPids.size,
+		ballotReturnsGp: (final.ballotReturns ?? []).map((r) => r.gp),
 		injuredFinal: outGames,
 		top24Share: top24.filter((r) => namedPids.has(r.pid)).length / 24,
 		ranksOutsideTop24: named

@@ -636,7 +636,7 @@ export const defaultGameAttributes: GameAttributesLeagueWithHistory = {
 	allStarRisingStars: true,
 	allStarSkills: true,
 	allStarVoteFormat: "fans",
-	allStarTeamSuccess: 0.2,
+	allStarTeamSuccess: 0.1,
 	// Off for existing leagues (and tests), new leagues turn them on (see views/newLeague.ts)
 	allStarCareerEffects: false,
 	allStarLegends: false,

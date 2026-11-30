@@ -13,6 +13,7 @@ import { orderBy } from "../../../common/utils.ts";
 import { idb } from "../../db/index.ts";
 import { g, helpers, logEvent } from "../../util/index.ts";
 import { updatePlayerAwards } from "../awards/awardsByPlayer.ts";
+import { league } from "../index.ts";
 import { healthyByGameDay, weekendRandom } from "./weekend.ts";
 
 const playerLink = (p: { pid: number; name: string }) =>
@@ -377,9 +378,7 @@ export const finishSelection = async (
 	const returns = g.get("allStarBallotReturns");
 	if (returns && returns.length > 0) {
 		allStars.ballotReturns = returns.filter((r) => r.season === season);
-		const { default: setGameAttributes } =
-			await import("../league/setGameAttributes.ts");
-		await setGameAttributes({ allStarBallotReturns: undefined });
+		await league.setGameAttributes({ allStarBallotReturns: undefined });
 	}
 
 	// News: snubs, replacements, storylines

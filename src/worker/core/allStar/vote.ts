@@ -56,7 +56,7 @@ export const VOTE_WEIGHTS = {
 	player: { value: 0.8, ppg: 0.2, noise: 0.25 },
 	media: { value: 0.75, winp: 0.25, noise: 0.25 },
 	// The coaches (reserves): the players' and media's view, plus the team's record (allStarTeamSuccess) and a little noise
-	coach: { noise: 0.15 },
+	coach: { noise: 0.1 },
 	// Shares of the starters' weighted rank
 	share: { fan: 0.5, player: 0.25, media: 0.25 },
 	// allStarVoteFormat "merit": no fans

@@ -12,7 +12,7 @@ import type {
 import { orderBy } from "../../../common/utils.ts";
 import { idb } from "../../db/index.ts";
 import { g, helpers, logEvent } from "../../util/index.ts";
-import { season as seasonCore } from "../index.ts";
+import { league, season as seasonCore } from "../index.ts";
 import { buildBallots, getAllStarCandidates } from "./create.ts";
 import { castVotes } from "./vote.ts";
 import { weekendRandom } from "./weekend.ts";
@@ -31,7 +31,8 @@ export const updateBallotReturns = async (
 	if (
 		__SPORT !== "basketball" ||
 		!g.get("allStarVote") ||
-		g.get("phase") !== PHASE.REGULAR_SEASON
+		(g.get("phase") !== PHASE.REGULAR_SEASON &&
+			g.get("phase") !== PHASE.AFTER_TRADE_DEADLINE)
 	) {
 		return;
 	}
@@ -107,9 +108,7 @@ export const updateBallotReturns = async (
 		}
 	}
 	const ret: AllStarBallotReturn = { season, num, gp, rows };
-	const { default: setGameAttributes } =
-		await import("../league/setGameAttributes.ts");
-	await setGameAttributes({ allStarBallotReturns: [...existing, ret] });
+	await league.setGameAttributes({ allStarBallotReturns: [...existing, ret] });
 
 	const confName = (cid: number) =>
 		confs.find((c) => c.cid === cid)?.name ?? "the league";
