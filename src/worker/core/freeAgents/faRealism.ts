@@ -77,14 +77,27 @@ export const capYearsForAge = (
 };
 
 // Seasons in the league: regular seasons he played for a team
-export const getYearsOfService = (p: Pick<Player, "stats" | "draft">) => {
+export const getYearsOfService = (
+	p: Pick<Player, "stats" | "draft"> & Partial<Pick<Player, "born">>,
+) => {
 	const seasons = new Set<number>();
 	for (const row of getProStats(p as any) as any[]) {
 		if (!row.playoffs && row.tid >= 0 && (row as any).gp > 0) {
 			seasons.add(row.season);
 		}
 	}
-	return seasons.size;
+	// A player who was already in the league when it started (a random or real players league) has no stats for those seasons:
+	// count the seasons since he was drafted (or turned 20) before the league's first season
+	const startingSeason = g.get("startingSeason");
+	const firstSeason = Math.max(
+		p.draft.year + 1,
+		p.born ? p.born.year + 20 : -Infinity,
+	);
+	const before =
+		Number.isFinite(firstSeason) && firstSeason < startingSeason
+			? startingSeason - firstSeason
+			: 0;
+	return seasons.size + before;
 };
 
 const awardKind = (a: PlayerAward) => {
@@ -140,7 +153,7 @@ export const hasSupermaxHonors = (p: Pick<Player, "awards">) => {
 // The most a player can be paid. With tiered max, by seasons in the league; re-signing or extending with his own team after
 // honors (supermax, or the Rose rule for a player on his rookie deal) moves him up a tier.
 export const getPlayerMaxContract = (
-	p: Pick<Player, "stats" | "draft" | "awards" | "tid">,
+	p: Pick<Player, "stats" | "draft" | "awards" | "tid" | "born">,
 	ownTeam: boolean = false,
 ) => {
 	const maxContract = g.get("maxContract");
@@ -152,7 +165,7 @@ export const getPlayerMaxContract = (
 };
 
 export const getMaxTierInfo = (
-	p: Pick<Player, "stats" | "draft" | "awards">,
+	p: Pick<Player, "stats" | "draft" | "awards" | "born">,
 	ownTeam: boolean,
 ) => {
 	const service = getYearsOfService(p);

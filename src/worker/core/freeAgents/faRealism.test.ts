@@ -178,6 +178,9 @@ describe("league rules", () => {
 		const maxContract = g.get("maxContract");
 		p.stats = [];
 		p.awards = [];
+		p.draft.year = g.get("season") - 8;
+		p.born.year = g.get("season") - 28;
+		g.setWithoutSavingToDB("startingSeason", g.get("season") - 10);
 		assert.strictEqual(
 			getPlayerMaxContract(p),
 			helpers.roundContract(0.75 * maxContract),
