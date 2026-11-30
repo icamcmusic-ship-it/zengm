@@ -1,183 +1,299 @@
-export { default as Account } from "./Account/index.tsx";
-export { default as AccountUpdateCard } from "./AccountUpdateCard.tsx";
-export { default as Achievements } from "./Achievements.tsx";
+import { lazyView } from "../util/lazyView.ts";
+
+export const Account = lazyView(() => import("./Account/index.tsx"));
+export const AccountUpdateCard = lazyView(
+	() => import("./AccountUpdateCard.tsx"),
+);
+export const Achievements = lazyView(() => import("./Achievements.tsx"));
+// (statically imported elsewhere too, so it stays in the main bundle)
 export { default as AdvancedPlayerSearch } from "./AdvancedPlayerSearch.tsx";
-export { default as AllStar } from "./AllStar.tsx";
+export const AllStar = lazyView(() => import("./AllStar.tsx"));
+// (statically imported elsewhere too, so it stays in the main bundle)
 export { default as AllStarDunk } from "./AllStarDunk.tsx";
-export { default as AllStarHistory } from "./AllStarHistory.tsx";
-export { default as AllStarTeams } from "./AllStarTeams/index.tsx";
-export { default as AllStarThree } from "./AllStarThree.tsx";
-export { default as AllStarWeekend } from "./AllStarWeekend.tsx";
-export { default as AutoExpand } from "./AutoExpand.tsx";
+export const AllStarHistory = lazyView(() => import("./AllStarHistory.tsx"));
+export const AllStarTeams = lazyView(() => import("./AllStarTeams/index.tsx"));
+export const AllStarThree = lazyView(() => import("./AllStarThree.tsx"));
+export const AllStarWeekend = lazyView(() => import("./AllStarWeekend.tsx"));
+export const AutoExpand = lazyView(() => import("./AutoExpand.tsx"));
+// (statically imported elsewhere too, so it stays in the main bundle)
 export { default as AutoRelocate } from "./AutoRelocate.tsx";
+// (statically imported elsewhere too, so it stays in the main bundle)
 export { default as AwardRaces } from "./AwardRaces.tsx";
-export { default as AwardSettings } from "./AwardSettings/index.tsx";
-export { default as AwardsRecords } from "./AwardsRecords.tsx";
+export const AwardSettings = lazyView(
+	() => import("./AwardSettings/index.tsx"),
+);
+export const AwardsRecords = lazyView(() => import("./AwardsRecords.tsx"));
+// (statically imported elsewhere too, so it stays in the main bundle)
 export { default as Colleges } from "./Colleges.tsx";
-export { default as CollegeConfTournaments } from "./CollegeConfTournaments.tsx";
-export { default as CollegeDepartures } from "./CollegeDepartures.tsx";
-export { default as CollegePolls } from "./CollegePolls.tsx";
-export { default as CollegeRecruiting } from "./CollegeRecruiting.tsx";
-export { default as CollegeNit } from "./CollegeNit.tsx";
-export { default as CollegeCarousel } from "./CollegeCarousel.tsx";
-export { default as CollegePortal } from "./CollegePortal.tsx";
-export { default as ComparePlayers } from "./ComparePlayers/index.tsx";
-export { default as Countries } from "./Countries.tsx";
-export { default as CustomizePlayer } from "./CustomizePlayer/index.tsx";
-export { default as DailySchedule } from "./DailySchedule.tsx";
-export { default as DangerZone } from "./DangerZone/index.tsx";
-export { default as Dashboard } from "./Dashboard.tsx";
-export { default as DefaultNewLeagueSettings } from "./DefaultNewLeagueSettings/index.tsx";
-export { default as DeleteOldData } from "./DeleteOldData.tsx";
-export { default as Depth } from "./Depth.tsx";
-export { default as Draft } from "./Draft/index.tsx";
-export { default as DraftHistory } from "./DraftHistory.tsx";
+export const CollegeConfTournaments = lazyView(
+	() => import("./CollegeConfTournaments.tsx"),
+);
+export const CollegeDepartures = lazyView(
+	() => import("./CollegeDepartures.tsx"),
+);
+export const CollegePolls = lazyView(() => import("./CollegePolls.tsx"));
+export const CollegeRecruiting = lazyView(
+	() => import("./CollegeRecruiting.tsx"),
+);
+export const CollegeNit = lazyView(() => import("./CollegeNit.tsx"));
+export const CollegeCarousel = lazyView(() => import("./CollegeCarousel.tsx"));
+export const CollegePortal = lazyView(() => import("./CollegePortal.tsx"));
+export const ComparePlayers = lazyView(
+	() => import("./ComparePlayers/index.tsx"),
+);
+export const Countries = lazyView(() => import("./Countries.tsx"));
+export const CustomizePlayer = lazyView(
+	() => import("./CustomizePlayer/index.tsx"),
+);
+export const DailySchedule = lazyView(() => import("./DailySchedule.tsx"));
+export const DangerZone = lazyView(() => import("./DangerZone/index.tsx"));
+export const Dashboard = lazyView(() => import("./Dashboard.tsx"));
+export const DefaultNewLeagueSettings = lazyView(
+	() => import("./DefaultNewLeagueSettings/index.tsx"),
+);
+export const DeleteOldData = lazyView(() => import("./DeleteOldData.tsx"));
+export const Depth = lazyView(() => import("./Depth.tsx"));
+export const Draft = lazyView(() => import("./Draft/index.tsx"));
+export const DraftHistory = lazyView(() => import("./DraftHistory.tsx"));
+// (statically imported elsewhere too, so it stays in the main bundle)
 export { default as DraftLottery } from "./DraftLottery.tsx";
+// (statically imported elsewhere too, so it stays in the main bundle)
 export { default as DraftPicks } from "./DraftPicks.tsx";
-export { default as DraftScouting } from "./DraftScouting/index.tsx";
-export { default as DraftBoard } from "./DraftBoard.tsx";
-export { default as MockDraft } from "./MockDraft.tsx";
-export { default as DraftCombine } from "./DraftCombine.tsx";
-export { default as BigBoards } from "./BigBoards.tsx";
-export { default as CollegeOverseas } from "./CollegeOverseas/index.tsx";
-export { default as DraftTeamHistory } from "./DraftTeamHistory.tsx";
-export { default as Dropbox } from "./Dropbox.tsx";
-export { default as EditAwardWinners } from "./EditAwardWinners.tsx";
-export { default as EightyTwoZeroDraft } from "./EightyTwoZeroDraft.tsx";
+export const DraftScouting = lazyView(
+	() => import("./DraftScouting/index.tsx"),
+);
+export const DraftBoard = lazyView(() => import("./DraftBoard.tsx"));
+export const MockDraft = lazyView(() => import("./MockDraft.tsx"));
+export const DraftCombine = lazyView(() => import("./DraftCombine.tsx"));
+export const BigBoards = lazyView(() => import("./BigBoards.tsx"));
+export const CollegeOverseas = lazyView(
+	() => import("./CollegeOverseas/index.tsx"),
+);
+export const DraftTeamHistory = lazyView(
+	() => import("./DraftTeamHistory.tsx"),
+);
+export const Dropbox = lazyView(() => import("./Dropbox.tsx"));
+export const EditAwardWinners = lazyView(
+	() => import("./EditAwardWinners.tsx"),
+);
+export const EightyTwoZeroDraft = lazyView(
+	() => import("./EightyTwoZeroDraft.tsx"),
+);
+// (statically imported elsewhere too, so it stays in the main bundle)
 export { default as Exhibition } from "./Exhibition.tsx";
-export { default as ExhibitionGame } from "./ExhibitionGame.tsx";
-export { default as ExpansionDraft } from "./ExpansionDraft.tsx";
-export { default as ExportLeague } from "./ExportLeague.tsx";
+export const ExhibitionGame = lazyView(() => import("./ExhibitionGame.tsx"));
+export const ExpansionDraft = lazyView(() => import("./ExpansionDraft.tsx"));
+export const ExportLeague = lazyView(() => import("./ExportLeague.tsx"));
+// (statically imported elsewhere too, so it stays in the main bundle)
 export { default as ExportPlayers } from "./ExportPlayers.tsx";
-export { default as ExportStats } from "./ExportStats.tsx";
-export { default as FantasyDraft } from "./FantasyDraft.tsx";
-export { default as FreeAgents } from "./FreeAgents.tsx";
+export const ExportStats = lazyView(() => import("./ExportStats.tsx"));
+export const FantasyDraft = lazyView(() => import("./FantasyDraft.tsx"));
+export const FreeAgents = lazyView(() => import("./FreeAgents.tsx"));
+// (statically imported elsewhere too, so it stays in the main bundle)
 export { default as Frivolities } from "./Frivolities.tsx";
-export { default as FrivolitiesDraftClasses } from "./FrivolitiesDraftClasses.tsx";
-export { default as FrivolitiesDraftPosition } from "./FrivolitiesDraftPosition.tsx";
-export { default as FrivolitiesJerseyNumbers } from "./FrivolitiesJerseyNumbers.tsx";
-export { default as FrivolitiesTeamSeasons } from "./FrivolitiesTeamSeasons.tsx";
-export { default as FrivolitiesTrades } from "./FrivolitiesTrades.tsx";
-export { default as GlobalSettings } from "./GlobalSettings/index.tsx";
-export { default as GmHistory } from "./GmHistory.tsx";
+export const FrivolitiesDraftClasses = lazyView(
+	() => import("./FrivolitiesDraftClasses.tsx"),
+);
+export const FrivolitiesDraftPosition = lazyView(
+	() => import("./FrivolitiesDraftPosition.tsx"),
+);
+export const FrivolitiesJerseyNumbers = lazyView(
+	() => import("./FrivolitiesJerseyNumbers.tsx"),
+);
+export const FrivolitiesTeamSeasons = lazyView(
+	() => import("./FrivolitiesTeamSeasons.tsx"),
+);
+export const FrivolitiesTrades = lazyView(
+	() => import("./FrivolitiesTrades.tsx"),
+);
+export const GlobalSettings = lazyView(
+	() => import("./GlobalSettings/index.tsx"),
+);
+export const GmHistory = lazyView(() => import("./GmHistory.tsx"));
+// (statically imported elsewhere too, so it stays in the main bundle)
 export { default as GameLog } from "./GameLog.tsx";
-export { default as GodMode } from "./GodMode.tsx";
-export { default as HallOfFame } from "./HallOfFame.tsx";
-export { default as HallOfFameBallot } from "./HallOfFameBallot.tsx";
-export { default as HallOfFameWatch } from "./HallOfFameWatch.tsx";
-export { default as HeadToHead } from "./HeadToHead.tsx";
-export { default as HeadToHeadAll } from "./HeadToHeadAll.tsx";
-export { default as History } from "./History.tsx";
-export { default as HistoryAll } from "./HistoryAll.tsx";
+export const GodMode = lazyView(() => import("./GodMode.tsx"));
+export const HallOfFame = lazyView(() => import("./HallOfFame.tsx"));
+export const HallOfFameBallot = lazyView(
+	() => import("./HallOfFameBallot.tsx"),
+);
+export const HallOfFameWatch = lazyView(() => import("./HallOfFameWatch.tsx"));
+export const HeadToHead = lazyView(() => import("./HeadToHead.tsx"));
+export const HeadToHeadAll = lazyView(() => import("./HeadToHeadAll.tsx"));
+export const History = lazyView(() => import("./History.tsx"));
+export const HistoryAll = lazyView(() => import("./HistoryAll.tsx"));
+// (statically imported elsewhere too, so it stays in the main bundle)
 export { default as ImportPlayers } from "./ImportPlayers.tsx";
-export { default as ImportPlayersReal } from "./ImportPlayersReal.tsx";
-export { default as Inbox } from "./Inbox.tsx";
-export { default as Injuries } from "./Injuries.tsx";
-export { default as KeyboardShortcuts } from "./KeyboardShortcuts.tsx";
+export const ImportPlayersReal = lazyView(
+	() => import("./ImportPlayersReal.tsx"),
+);
+export const Inbox = lazyView(() => import("./Inbox.tsx"));
+export const Injuries = lazyView(() => import("./Injuries.tsx"));
+export const KeyboardShortcuts = lazyView(
+	() => import("./KeyboardShortcuts.tsx"),
+);
+// (statically imported elsewhere too, so it stays in the main bundle)
 export { default as Leaders } from "./Leaders.tsx";
-export { default as LeadersProgressive } from "./LeadersProgressive.tsx";
+export const LeadersProgressive = lazyView(
+	() => import("./LeadersProgressive.tsx"),
+);
+// (statically imported elsewhere too, so it stays in the main bundle)
 export { default as LeadersYears } from "./LeadersYears.tsx";
-export { default as LeagueDashboard } from "./LeagueDashboard/index.tsx";
-export { default as LeagueFinances } from "./LeagueFinances.tsx";
+export const LeagueDashboard = lazyView(
+	() => import("./LeagueDashboard/index.tsx"),
+);
+export const LeagueFinances = lazyView(() => import("./LeagueFinances.tsx"));
+// (statically imported elsewhere too, so it stays in the main bundle)
 export { default as LeagueStats } from "./LeagueStats.tsx";
+// (statically imported elsewhere too, so it stays in the main bundle)
 export { default as LiveGame } from "./LiveGame/index.tsx";
+// (statically imported elsewhere too, so it stays in the main bundle)
 export { default as LoginOrRegister } from "./LoginOrRegister/index.tsx";
-export { default as LostPassword } from "./LostPassword.tsx";
-export { default as ManageConfs } from "./ManageConfs.tsx";
+export const LostPassword = lazyView(() => import("./LostPassword.tsx"));
+export const ManageConfs = lazyView(() => import("./ManageConfs.tsx"));
+// (statically imported elsewhere too, so it stays in the main bundle)
 export { default as ManageTeams } from "./ManageTeams/index.tsx";
-export { default as Message } from "./Message/index.tsx";
+export const Message = lazyView(() => import("./Message/index.tsx"));
+// (statically imported elsewhere too, so it stays in the main bundle)
 export { default as Most } from "./Most/index.tsx";
-export { default as MultiTeamMode } from "./MultiTeamMode.tsx";
-export { default as NegotiationList } from "./NegotiationList.tsx";
+export const MultiTeamMode = lazyView(() => import("./MultiTeamMode.tsx"));
+export const NegotiationList = lazyView(() => import("./NegotiationList.tsx"));
+// (statically imported elsewhere too, so it stays in the main bundle)
 export { default as NewLeague } from "./NewLeague/index.tsx";
-export { default as NewTeam } from "./NewTeam.tsx";
-export { default as News } from "./News.tsx";
-export { default as Newspaper } from "./Newspaper/index.tsx";
-export { default as Notes } from "./Notes.tsx";
-export { default as Player } from "./Player/index.tsx";
-export { default as PlayerBios } from "./PlayerBios.tsx";
-export { default as PlayerFeats } from "./PlayerFeats.tsx";
+export const NewTeam = lazyView(() => import("./NewTeam.tsx"));
+export const News = lazyView(() => import("./News.tsx"));
+export const Newspaper = lazyView(() => import("./Newspaper/index.tsx"));
+export const Notes = lazyView(() => import("./Notes.tsx"));
+export const Player = lazyView(() => import("./Player/index.tsx"));
+export const PlayerBios = lazyView(() => import("./PlayerBios.tsx"));
+export const PlayerFeats = lazyView(() => import("./PlayerFeats.tsx"));
+// (statically imported elsewhere too, so it stays in the main bundle)
 export { default as PlayerGameLog } from "./PlayerGameLog.tsx";
-export { default as PlayerPreDraft } from "./PlayerPreDraft/index.tsx";
-export { default as PlayerTraits } from "./PlayerTraits.tsx";
-export { default as PlayerScouting } from "./PlayerScouting.tsx";
-export { default as ScoutingDepartment } from "./ScoutingDepartment.tsx";
-export { default as StaffReport } from "./StaffReport.tsx";
-export { default as OffEmphasis } from "./OffEmphasis.tsx";
-export { default as ProScouting } from "./ProScouting.tsx";
-export { default as PlayerRatingDists } from "./PlayerRatingDists.tsx";
-export { default as PlayerRatings } from "./PlayerRatings.tsx";
-export { default as PlayerStatDists } from "./PlayerStatDists.tsx";
+export const PlayerPreDraft = lazyView(
+	() => import("./PlayerPreDraft/index.tsx"),
+);
+export const PlayerTraits = lazyView(() => import("./PlayerTraits.tsx"));
+export const PlayerScouting = lazyView(() => import("./PlayerScouting.tsx"));
+export const ScoutingDepartment = lazyView(
+	() => import("./ScoutingDepartment.tsx"),
+);
+export const StaffReport = lazyView(() => import("./StaffReport.tsx"));
+export const OffEmphasis = lazyView(() => import("./OffEmphasis.tsx"));
+export const ProScouting = lazyView(() => import("./ProScouting.tsx"));
+export const PlayerRatingDists = lazyView(
+	() => import("./PlayerRatingDists.tsx"),
+);
+export const PlayerRatings = lazyView(() => import("./PlayerRatings.tsx"));
+export const PlayerStatDists = lazyView(() => import("./PlayerStatDists.tsx"));
+// (statically imported elsewhere too, so it stays in the main bundle)
 export { default as PlayerGraphs } from "./PlayerGraphs/index.tsx";
+// (statically imported elsewhere too, so it stays in the main bundle)
 export { default as PlayerStats } from "./PlayerStats.tsx";
-export { default as Playoffs } from "./Playoffs.tsx";
-export { default as PowerRankings } from "./PowerRankings.tsx";
-export { default as ProtectPlayers } from "./ProtectPlayers.tsx";
-export { default as Relatives } from "./Relatives.tsx";
-export { default as ResetPassword } from "./ResetPassword.tsx";
-export { default as Roster } from "./Roster/index.tsx";
-export { default as RosterContinuity } from "./RosterContinuity.tsx";
-export { default as SavedTrades } from "./SavedTrades.tsx";
-export { default as Schedule } from "./Schedule.tsx";
-export { default as ScheduleEditor } from "./ScheduleEditor/index.tsx";
-export { default as ScheduledEvents } from "./ScheduledEvents/index.tsx";
-export { default as SeasonPreview } from "./SeasonPreview.tsx";
-export { default as Settings } from "./Settings/index.tsx";
+export const Playoffs = lazyView(() => import("./Playoffs.tsx"));
+export const PowerRankings = lazyView(() => import("./PowerRankings.tsx"));
+export const ProtectPlayers = lazyView(() => import("./ProtectPlayers.tsx"));
+export const Relatives = lazyView(() => import("./Relatives.tsx"));
+export const ResetPassword = lazyView(() => import("./ResetPassword.tsx"));
+export const Roster = lazyView(() => import("./Roster/index.tsx"));
+export const RosterContinuity = lazyView(
+	() => import("./RosterContinuity.tsx"),
+);
+export const SavedTrades = lazyView(() => import("./SavedTrades.tsx"));
+export const Schedule = lazyView(() => import("./Schedule.tsx"));
+export const ScheduleEditor = lazyView(
+	() => import("./ScheduleEditor/index.tsx"),
+);
+export const ScheduledEvents = lazyView(
+	() => import("./ScheduledEvents/index.tsx"),
+);
+export const SeasonPreview = lazyView(() => import("./SeasonPreview.tsx"));
+export const Settings = lazyView(() => import("./Settings/index.tsx"));
+// (statically imported elsewhere too, so it stays in the main bundle)
 export { default as Standings } from "./Standings.tsx";
-export { default as TeamFinances } from "./TeamFinances/index.tsx";
-export { default as TeamGraphs } from "./TeamGraphs/index.tsx";
-export { default as TeamHistory } from "./TeamHistory/index.tsx";
-export { default as TeamRecords } from "./TeamRecords.tsx";
-export { default as TeamStatDists } from "./TeamStatDists.tsx";
-export { default as TeamStats } from "./TeamStats.tsx";
-export { default as Lineups } from "./Lineups.tsx";
-export { default as TragicDeaths } from "./TragicDeaths.tsx";
+export const TeamFinances = lazyView(() => import("./TeamFinances/index.tsx"));
+export const TeamGraphs = lazyView(() => import("./TeamGraphs/index.tsx"));
+export const TeamHistory = lazyView(() => import("./TeamHistory/index.tsx"));
+export const TeamRecords = lazyView(() => import("./TeamRecords.tsx"));
+export const TeamStatDists = lazyView(() => import("./TeamStatDists.tsx"));
+export const TeamStats = lazyView(() => import("./TeamStats.tsx"));
+export const Lineups = lazyView(() => import("./Lineups.tsx"));
+export const TragicDeaths = lazyView(() => import("./TragicDeaths.tsx"));
+// (statically imported elsewhere too, so it stays in the main bundle)
 export { default as Trade } from "./Trade/index.tsx";
-export { default as TradeOffers } from "./TradeOffers.tsx";
+export const TradeOffers = lazyView(() => import("./TradeOffers.tsx"));
+// (statically imported elsewhere too, so it stays in the main bundle)
 export { default as Rumors } from "./Rumors.tsx";
-export { default as TradeProposals } from "./TradeProposals.tsx";
-export { default as TradeMarket } from "./TradeMarket.tsx";
-export { default as TradeThree } from "./TradeThree/index.tsx";
+export const TradeProposals = lazyView(() => import("./TradeProposals.tsx"));
+export const TradeMarket = lazyView(() => import("./TradeMarket.tsx"));
+export const TradeThree = lazyView(() => import("./TradeThree/index.tsx"));
+// (statically imported elsewhere too, so it stays in the main bundle)
 export { default as TradeSummary } from "./TradeSummary/index.tsx";
+// (statically imported elsewhere too, so it stays in the main bundle)
 export { default as TradingBlock } from "./TradingBlock/index.tsx";
-export { default as Transactions } from "./Transactions.tsx";
-export { default as UpcomingFreeAgents } from "./UpcomingFreeAgents.tsx";
-export { default as Upgrade65 } from "./Upgrade65.tsx";
+export const Transactions = lazyView(() => import("./Transactions.tsx"));
+export const UpcomingFreeAgents = lazyView(
+	() => import("./UpcomingFreeAgents.tsx"),
+);
+export const Upgrade65 = lazyView(() => import("./Upgrade65.tsx"));
+// (statically imported elsewhere too, so it stays in the main bundle)
 export { default as WatchList } from "./WatchList.tsx";
-export { default as Wrapped } from "./Wrapped/index.tsx";
-export { default as WrappedCompare } from "./WrappedCompare.tsx";
-export { default as Storylines } from "./Storylines/index.tsx";
-export { default as Archetypes } from "./Archetypes.tsx";
-export { default as Hype } from "./Hype.tsx";
-export { default as BestGames } from "./BestGames.tsx";
-export { default as AwardVote } from "./AwardVote.tsx";
-export { default as AwardHistory } from "./AwardHistory.tsx";
-export { default as Timeline } from "./Timeline.tsx";
-export { default as LeagueExtras } from "./LeagueExtras.tsx";
-export { default as FaceStyleGallery } from "./FaceStyleGallery.tsx";
-export { default as ForkManual } from "./ForkManual/index.tsx";
-export { default as LeagueAchievements } from "./LeagueAchievements/index.tsx";
+export const Wrapped = lazyView(() => import("./Wrapped/index.tsx"));
+export const WrappedCompare = lazyView(() => import("./WrappedCompare.tsx"));
+export const Storylines = lazyView(() => import("./Storylines/index.tsx"));
+export const Archetypes = lazyView(() => import("./Archetypes.tsx"));
+export const Hype = lazyView(() => import("./Hype.tsx"));
+export const BestGames = lazyView(() => import("./BestGames.tsx"));
+export const AwardVote = lazyView(() => import("./AwardVote.tsx"));
+export const AwardHistory = lazyView(() => import("./AwardHistory.tsx"));
+export const Timeline = lazyView(() => import("./Timeline.tsx"));
+export const LeagueExtras = lazyView(() => import("./LeagueExtras.tsx"));
+export const FaceStyleGallery = lazyView(
+	() => import("./FaceStyleGallery.tsx"),
+);
+export const ForkManual = lazyView(() => import("./ForkManual/index.tsx"));
+export const LeagueAchievements = lazyView(
+	() => import("./LeagueAchievements/index.tsx"),
+);
+// (statically imported elsewhere too, so it stays in the main bundle)
 export { default as TradeGrader } from "./TradeGrader.tsx";
-export { default as ContractValue } from "./ContractValue.tsx";
-export { default as Redraft } from "./LeagueHistory/Redraft.tsx";
-export { default as PickValue } from "./LeagueHistory/PickValue.tsx";
-export { default as JerseyNumbersTeams } from "./LeagueHistory/JerseyNumbersTeams.tsx";
-export { default as FamilyTrees } from "./LeagueHistory/FamilyTrees.tsx";
-export { default as LeagueEconomics } from "./LeagueHistory/LeagueEconomics.tsx";
-export { default as HomeCourt } from "./LeagueHistory/HomeCourt.tsx";
-export { default as Staff } from "./Staff/index.tsx";
-export { default as Coach } from "./Coach.tsx";
-export { default as Gm } from "./Gm.tsx";
-export { default as BracketArchive } from "./BracketArchive.tsx";
-export { default as BracketChallenge } from "./BracketChallenge.tsx";
-export { default as Coaches } from "./Coaches.tsx";
-export { default as FrontOffices } from "./FrontOffices.tsx";
+export const ContractValue = lazyView(() => import("./ContractValue.tsx"));
+export const Redraft = lazyView(() => import("./LeagueHistory/Redraft.tsx"));
+export const PickValue = lazyView(
+	() => import("./LeagueHistory/PickValue.tsx"),
+);
+export const JerseyNumbersTeams = lazyView(
+	() => import("./LeagueHistory/JerseyNumbersTeams.tsx"),
+);
+export const FamilyTrees = lazyView(
+	() => import("./LeagueHistory/FamilyTrees.tsx"),
+);
+export const LeagueEconomics = lazyView(
+	() => import("./LeagueHistory/LeagueEconomics.tsx"),
+);
+export const HomeCourt = lazyView(
+	() => import("./LeagueHistory/HomeCourt.tsx"),
+);
+export const Staff = lazyView(() => import("./Staff/index.tsx"));
+export const Coach = lazyView(() => import("./Coach.tsx"));
+export const Gm = lazyView(() => import("./Gm.tsx"));
+export const BracketArchive = lazyView(() => import("./BracketArchive.tsx"));
+export const BracketChallenge = lazyView(
+	() => import("./BracketChallenge.tsx"),
+);
+export const Coaches = lazyView(() => import("./Coaches.tsx"));
+export const FrontOffices = lazyView(() => import("./FrontOffices.tsx"));
+// (statically imported elsewhere too, so it stays in the main bundle)
 export { default as CoachNotes } from "./CoachNotes.tsx";
-export { default as DevelopmentReport } from "./DevelopmentReport.tsx";
-export { default as Owner } from "./Owner.tsx";
-export { default as SkillBadges } from "./SkillBadges.tsx";
+export const DevelopmentReport = lazyView(
+	() => import("./DevelopmentReport.tsx"),
+);
+export const Owner = lazyView(() => import("./Owner.tsx"));
+export const SkillBadges = lazyView(() => import("./SkillBadges.tsx"));
+// (statically imported elsewhere too, so it stays in the main bundle)
 export { default as RecordsBook } from "./RecordsBook.tsx";
-export { default as LeagueEras } from "./LeagueEras.tsx";
+export const LeagueEras = lazyView(() => import("./LeagueEras.tsx"));
+// (statically imported elsewhere too, so it stays in the main bundle)
 export { default as Milestones } from "./Milestones.tsx";
+// (statically imported elsewhere too, so it stays in the main bundle)
 export { default as Rivalries } from "./Rivalries.tsx";
-export { default as SeriesRecaps } from "./SeriesRecaps.tsx";
+export const SeriesRecaps = lazyView(() => import("./SeriesRecaps.tsx"));
