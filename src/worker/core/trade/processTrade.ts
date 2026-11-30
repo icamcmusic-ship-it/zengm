@@ -15,6 +15,7 @@ import {
 } from "../../util/index.ts";
 import {
 	type DraftPick,
+	type EventBBGMWithoutKey,
 	type DraftPickProtection,
 	type Player,
 	type Team,
@@ -38,7 +39,13 @@ import getPayroll from "../team/getPayroll.ts";
 const processTrade = async (
 	rawTeams: TradeTeams,
 	initialHash: string | undefined,
-	options: { note?: string } = {},
+	options: {
+		note?: string;
+		draftNightMoves?: Extract<
+			EventBBGMWithoutKey,
+			{ type: "trade" }
+		>["draftNightMoves"];
+	} = {},
 ) => {
 	const tids: [number, number] = [rawTeams[0].tid, rawTeams[1].tid];
 	const pids: [number[], number[]] = [rawTeams[0].pids, rawTeams[1].pids];
@@ -357,6 +364,9 @@ const processTrade = async (
 		teams,
 		phase: g.get("phase"),
 		...(options.note ? { note: options.note } : {}),
+		...(options.draftNightMoves
+			? { draftNightMoves: options.draftNightMoves }
+			: {}),
 	});
 
 	// Can only do this now, after we know the eid
