@@ -8,13 +8,8 @@ import type { Player } from "../../../common/types.ts";
 import { idb } from "../../db/index.ts";
 import { g, helpers, logEvent } from "../../util/index.ts";
 import { userRunsTeam } from "../../util/userRunsTeam.ts";
-import sign from "../player/sign.ts";
 import release from "../player/release.ts";
-import moodInfo from "../player/moodInfo.ts";
-import getPayroll from "../team/getPayroll.ts";
-import rosterAutoSort from "../team/rosterAutoSort.ts";
-const player = { sign, release, moodInfo };
-const team = { getPayroll, rosterAutoSort };
+const player = { release };
 import { buyoutsOn } from "./faRealism.ts";
 
 // Share of what's left on his deal he gives up

@@ -253,7 +253,7 @@ const makeOffers = async (freeAgents: Player[]) => {
 					// Minimum contracts: to fill out the roster, or someone better than the team's worst player (cut later, before the
 					// preseason or the next game day). Stops rosters piling up minimum deals (docs/audit-free-agency.md #9)
 					const fill = rosterCount < maxRosterSize - 2;
-					const upgrade = rosterCount < maxRosterSize + 1 && value > worst + 3;
+					const upgrade = rosterCount < maxRosterSize && value > worst + 3;
 					if (!fill && !upgrade) {
 						continue;
 					}
@@ -291,7 +291,10 @@ const makeOffers = async (freeAgents: Player[]) => {
 				}
 				// Can the team get anywhere near his price?
 				const budget = getBudget(t, payroll, p, picker, exp);
-				if (budget.amount < ask * getAgentInfo(p).acceptFloor) {
+				if (
+					budget.amount <
+					ask * (lastDays ? 0.5 : getAgentInfo(p).acceptFloor)
+				) {
 					continue;
 				}
 				best = { p, utility, ask, exp };
@@ -406,7 +409,11 @@ const chooseOffer = (
 	) {
 		return "wait";
 	}
-	const share = getAcceptShare(style, days);
+	let share = getAcceptShare(style, days);
+	// The last 3 days of free agency: he takes what's there rather than go unsigned into the season
+	if (g.get("phase") === PHASE.FREE_AGENCY && g.get("daysLeft") <= 3) {
+		share = Math.min(share, 0.5);
+	}
 	for (const offer of sorted) {
 		if (
 			ask <= g.get("minContract") ||
@@ -551,7 +558,10 @@ export const offersAutoSign = async () => {
 				),
 			];
 			const ask = getContractDemand(p).amount;
-			const share = getAcceptShare(getAgentStyle(p), p.numDaysFreeAgent);
+			let share = getAcceptShare(getAgentStyle(p), p.numDaysFreeAgent);
+			if (phase === PHASE.FREE_AGENCY && g.get("daysLeft") <= 3) {
+				share = Math.min(share, 0.5);
+			}
 			for (const offer of order) {
 				if (
 					offer !== choice &&

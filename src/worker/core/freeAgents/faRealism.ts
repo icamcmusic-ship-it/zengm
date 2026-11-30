@@ -193,7 +193,9 @@ export const getSeasonsWithTeam = (
 			season - tr.season + (tr.phase <= PHASE.PLAYOFFS ? 1 : 0),
 		);
 	}
-	// No transactions (league files, old leagues): consecutive regular seasons with this team, most recent first
+	// No transactions (league files, random players in a new league, old leagues): consecutive regular seasons with this team, most
+	// recent first. With no history at all he's treated as a long-time member of the team (Bird rights), like a real league's
+	// players would be
 	let count = 0;
 	const rows = (getProStats(p as any) as any[]).filter((row) => !row.playoffs);
 	const seasonsHere = new Set(
@@ -202,6 +204,9 @@ export const getSeasonsWithTeam = (
 	const lastSeason = rows.at(-1)?.season ?? season;
 	for (let s = lastSeason; seasonsHere.has(s); s--) {
 		count += 1;
+	}
+	if (rows.every((row) => row.tid === tid)) {
+		return Math.max(count, BIRD_TIERS.full.minSeasons);
 	}
 	return count;
 };

@@ -77,6 +77,12 @@ const keepVeteranOnMinimum = async (p: Player, payroll: number | undefined) => {
 
 export const FREE_AGENCY_DAYS = 30;
 
+// Why AI teams let expiring players go, for the free agency audit script (src/test/freeAgency/faAudit.script.test.ts)
+export const resignDiag: Record<string, number> = {};
+const diag = (key: string) => {
+	resignDiag[key] = (resignDiag[key] ?? 0) + 1;
+};
+
 // With a soft cap or no cap, AI teams only re-sign their best AVOID_TAX_MIN_RANK players (by value) into the luxury tax
 const AVOID_TAX_MIN_RANK = 3;
 
@@ -262,13 +268,21 @@ export const aiResignPlayer = async (ctx: AiResignContext, p: Player) => {
 		}
 	}
 
+	// Realistic Free Agency: one more of a team's best players can be re-signed into the tax, and cheap ones (up to 1.5x the minimum)
+	// always can: the rank-only rule let a contender lose its rotation for nothing, which the free agent market can't replace at that
+	// price (docs/audit-free-agency.md, "AI re-sign tax rule is rank-based only")
+	const realismTaxRanks = faRealismOn() ? 1 : 0;
+	const cheap = faRealismOn() && contract.amount <= 1.5 * g.get("minContract");
 	if (
 		ctx.avoidTax &&
 		!draftPick &&
+		!cheap &&
 		payroll !== undefined &&
 		contract.amount + payroll > g.get("luxuryPayroll") &&
 		(ctx.teamValueRank.get(p.pid) ?? 0) >=
-			ctx.avoidTaxMinRank + (ctx.gms.get(p.tid)?.avoidTaxRankShift ?? 0)
+			ctx.avoidTaxMinRank +
+				realismTaxRanks +
+				(ctx.gms.get(p.tid)?.avoidTaxRankShift ?? 0)
 	) {
 		reSignPlayer = false;
 	}
@@ -280,13 +294,17 @@ export const aiResignPlayer = async (ctx: AiResignContext, p: Player) => {
 		!draftPick &&
 		payroll !== undefined &&
 		contract.amount + payroll > g.get("salaryCap") &&
+		!cheap &&
 		(ctx.teamValueRank.get(p.pid) ?? 0) >=
-			(ctx.gms.get(p.tid)?.overCapResignRank ?? Infinity)
+			(ctx.gms.get(p.tid)?.overCapResignRank ?? Infinity) + realismTaxRanks
 	) {
 		reSignPlayer = false;
 	}
 
 	const realism = faRealismOn();
+	if (!reSignPlayer) {
+		diag("taxOrCap");
+	}
 
 	// Realistic Free Agency: a two-way player's deal just runs out (he can sign a new one in free agency)
 	if (realism && p.twoWay && !draftPick) {
@@ -314,11 +332,15 @@ export const aiResignPlayer = async (ctx: AiResignContext, p: Player) => {
 					)
 			) {
 				reSignPlayer = false;
+				diag("birdLimit");
 			}
 		}
 
 		// Player must be willing to sign (includes draft picks and first year after expansion, from moodInfo)
 		if (!reSignPlayer || !mood.willing) {
+			if (reSignPlayer) {
+				diag("unwilling");
+			}
 			reSignPlayer = false;
 		} else {
 			// Skip re-signing some low value players, otherwise teams fill up their rosters too readily. A big spender (AI GM
@@ -332,10 +354,14 @@ export const aiResignPlayer = async (ctx: AiResignContext, p: Player) => {
 			const whatever =
 				g.get("salaryCapType") === "hard" ? Math.random() > 0.1 : true;
 
-			// Is team better off without him? perf: only asked when the answer matters (not for draft picks, nor when the random
-			// draws above already said no)
+			// Realistic Free Agency: a team keeps one of its 5 best players if he is willing, whatever the trade value calculator says
+			const keeper =
+				realism && (ctx.teamValueRank.get(p.pid) ?? (await rankOnTeam(p))) < 5;
+
+			// Is team better off without him? perf: only asked when the answer matters (not for draft picks or keepers, nor when the
+			// random draws above already said no)
 			const dv =
-				draftPick || skipBadPlayer || !whatever
+				draftPick || skipBadPlayer || !whatever || keeper
 					? 0
 					: await ctx.valueChangeCalculator.evaluate({
 							tid: p.tid,
@@ -346,7 +372,10 @@ export const aiResignPlayer = async (ctx: AiResignContext, p: Player) => {
 							tradingPartnerTid: undefined,
 						});
 
-			if (draftPick || (mood.willing && dv < 0 && !skipBadPlayer && whatever)) {
+			if (
+				draftPick ||
+				(mood.willing && (dv < 0 || keeper) && !skipBadPlayer && whatever)
+			) {
 				await player.sign(p, p.tid, contract, PHASE.RESIGN_PLAYERS);
 
 				if (positionInfo !== undefined && positionInfo[pos] !== undefined) {
@@ -365,10 +394,12 @@ export const aiResignPlayer = async (ctx: AiResignContext, p: Player) => {
 					teams: [p.tid],
 				});
 			} else {
+				diag(skipBadPlayer ? "skipBad" : "teamBetterWithout");
 				reSignPlayer = false;
 			}
 		}
 	}
+	diag(reSignPlayer ? "signed" : "notSigned");
 
 	// Career Aging: a useful veteran his team let go is kept on a one season minimum deal (if he is willing)
 	if (

@@ -30,6 +30,8 @@ import {
 	team,
 } from "../../worker/core/index.ts";
 import { idb } from "../../worker/db/index.ts";
+import { resignDiag } from "../../worker/core/phase/newPhaseResignPlayers.ts";
+import { getPlayerMaxContract } from "../../worker/core/freeAgents/faRealism.ts";
 import { getDefaultSettings } from "../../worker/views/newLeague.ts";
 import { g, helpers } from "../../worker/util/index.ts";
 
@@ -174,9 +176,38 @@ describe.skipIf(!env.FA_AUDIT)("free agency audit", () => {
 			minPayroll: g.get("minPayroll"),
 		});
 
+		// Expiring players from the last offseason, to check who is still with his team on opening day (restricted free agents
+		// matched or on their qualifying offer count as kept)
+		let lastExp: Map<number, { tid: number; rank: number }> | undefined;
 		for (let i = 0; i < SEASONS; i++) {
 			const s = g.get("season");
 			await phase.newPhase(PHASE.REGULAR_SEASON, {});
+			if (lastExp) {
+				const grp = (r: number) =>
+					r < 30 ? "top30" : r < 100 ? "31-100" : r < 250 ? "101-250" : "251+";
+				const out: Record<string, { n: number; kept: number }> = {};
+				for (const [pid, e] of lastExp) {
+					const p = await idb.cache.players.get(pid);
+					if (!p) {
+						continue;
+					}
+					const k = grp(e.rank);
+					out[k] ??= { n: 0, kept: 0 };
+					out[k].n += 1;
+					if (p.tid === e.tid) {
+						out[k].kept += 1;
+					}
+				}
+				log("RETAINED_AT_OPENING", {
+					season: s,
+					byRank: Object.fromEntries(
+						Object.entries(out).map(([k, v]) => [
+							k,
+							{ n: v.n, rate: +(v.kept / v.n).toFixed(2) },
+						]),
+					),
+				});
+			}
 			{
 				const all = await idb.cache.players.getAll();
 				const onTeams = all.filter((p) => p.tid >= 0);
@@ -237,9 +268,15 @@ describe.skipIf(!env.FA_AUDIT)("free agency audit", () => {
 					maxContracts: onTeams.filter(
 						(p) => S(p).amount >= 0.99 * g.get("maxContract"),
 					).length,
+					atOwnMax: onTeams.filter(
+						(p) =>
+							!S(p).rookie &&
+							S(p).amount >= 0.97 * getPlayerMaxContract(p as any, true),
+					).length,
 					over25pctCap: onTeams.filter((p) => S(p).amount >= 0.25 * cap).length,
 					minContracts: onTeams.filter(
-						(p) => S(p).amount <= 1.01 * g.get("minContract"),
+						(p) =>
+							!(p as any).twoWay && S(p).amount <= 1.01 * g.get("minContract"),
 					).length,
 					rookie: onTeams.filter((p) => S(p).rookie).length,
 					optionKeys: [
@@ -370,7 +407,7 @@ describe.skipIf(!env.FA_AUDIT)("free agency audit", () => {
 			const rank = new Map(ranked.map((p, j) => [p.pid, j]));
 			const expInfo = new Map(
 				allR
-					.filter((p) => p.tid >= 0 && S(p).exp <= s)
+					.filter((p) => p.tid >= 0 && S(p).exp <= s && !(p as any).twoWay)
 					.map((p) => [
 						p.pid,
 						{
@@ -380,6 +417,12 @@ describe.skipIf(!env.FA_AUDIT)("free agency audit", () => {
 							rookie: !!S(p).rookie,
 						},
 					]),
+			);
+			for (const key of Object.keys(resignDiag)) {
+				delete resignDiag[key];
+			}
+			lastExp = new Map(
+				[...expInfo].map(([pid, e]) => [pid, { tid: e.tid, rank: e.rank }]),
 			);
 			const tR = performance.now();
 			await phase.newPhase(PHASE.RESIGN_PLAYERS, {});
@@ -427,6 +470,7 @@ describe.skipIf(!env.FA_AUDIT)("free agency audit", () => {
 				log("FA_START", {
 					season: s,
 					resignPhaseStartMs: Math.round(tResignStart),
+					resignDiag: { ...resignDiag },
 					faPhaseStartMs: Math.round(tFaStart),
 					resign: Object.fromEntries(
 						Object.entries(rs).map(([k, v]) => [

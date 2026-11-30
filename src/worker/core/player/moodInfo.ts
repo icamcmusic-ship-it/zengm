@@ -179,7 +179,7 @@ const moodInfo = async (
 			// Realistic Free Agency: an AI team's best players are about as willing to stay as the user's are, the rest a bit less.
 			// The flat -3 moved a neutral player from ~41% willing to ~8%, so AI teams lost most of their stars
 			// (docs/audit-free-agency.md #3)
-			sumAndStuff -= (await isTopPlayerOnTeam(p, tid)) ? 0.5 : 1.5;
+			sumAndStuff -= (await isTopPlayerOnTeam(p, tid)) ? 0 : 1;
 		} else {
 			sumAndStuff -= 3;
 		}
