@@ -190,6 +190,15 @@ type Key =
 	| "allStarVote"
 	| "allStarRisingStars"
 	| "allStarSkills"
+	| "allStarVoteFormat"
+	| "allStarTeamSuccess"
+	| "allStarCareerEffects"
+	| "allStarLegends"
+	| "allStarSkillsFormat"
+	| "allStarRisingStarsFormat"
+	| "allStarHonorary"
+	| "allStarThreeMoneyRack"
+	| "allStarDunkJudges"
 	| "minRetireAge"
 	| "numWatchColors"
 	| "giveMeWorstRoster"
@@ -422,6 +431,15 @@ export const getInitialSettings = (): Settings => {
 		allStarVote: g.get("allStarVote"),
 		allStarRisingStars: g.get("allStarRisingStars"),
 		allStarSkills: g.get("allStarSkills"),
+		allStarVoteFormat: g.get("allStarVoteFormat"),
+		allStarTeamSuccess: g.get("allStarTeamSuccess"),
+		allStarCareerEffects: g.get("allStarCareerEffects"),
+		allStarLegends: g.get("allStarLegends"),
+		allStarSkillsFormat: g.get("allStarSkillsFormat"),
+		allStarRisingStarsFormat: g.get("allStarRisingStarsFormat"),
+		allStarHonorary: g.get("allStarHonorary"),
+		allStarThreeMoneyRack: g.get("allStarThreeMoneyRack"),
+		allStarDunkJudges: g.get("allStarDunkJudges"),
 		minRetireAge: g.get("minRetireAge"),
 		numWatchColors: g.get("numWatchColors"),
 		groupScheduleSeries: g.get("groupScheduleSeries"),

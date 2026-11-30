@@ -55,17 +55,42 @@ export const VOTE_WEIGHTS = {
 	},
 	player: { value: 0.8, ppg: 0.2, noise: 0.25 },
 	media: { value: 0.75, winp: 0.25, noise: 0.25 },
+	// The coaches (reserves): the players' and media's view, plus the team's record (allStarTeamSuccess) and a little noise
+	coach: { noise: 0.1 },
 	// Shares of the starters' weighted rank
 	share: { fan: 0.5, player: 0.25, media: 0.25 },
+	// allStarVoteFormat "merit": no fans
+	shareMerit: { fan: 0, player: 0.5, media: 0.5 },
 };
+
+// Fan ballots for a ballot's leader: about 4.5 million for a conference of 15 NBA-sized markets, more for bigger markets
+// and a hyped leader, with noise so two conferences' leaders don't tie
+const FAN_TOTAL_BASE = 4_500_000;
+const FAN_TOTAL_REF_POP = 15 * 3.5;
+
+export type VoteOptions = {
+	format?: "fans" | "merit";
+	// Weight of the team's record on the coaches' ballot (0 = none)
+	teamSuccess?: number;
+};
+
+// A starter must be in the top STARTER_FLOOR_FACTOR x (starters on the ballot) of the players' or the media's ranks, else he's
+// left to the coaches. The NBA's player and media halves keep fan-only starters out the same way
+export const STARTER_FLOOR_FACTOR = 2;
+
+// Coaches' rank gap at which a court minimum gives way to a clearly better player at the other court (wild card logic)
+export const WILDCARD_MARGIN = 10;
 
 // Ranks (1 = best) of each candidate in each electorate, plus fan vote totals. The candidates are one ballot (a conference, or
 // the whole league)
 export const castVotes = (
 	candidates: VoteCandidate[],
 	rand: () => number,
+	options: VoteOptions = {},
 ): AllStarVoteRow[] => {
 	const W = VOTE_WEIGHTS;
+	const share = options.format === "merit" ? W.shareMerit : W.share;
+	const teamSuccess = options.teamSuccess ?? 0;
 	const zValue = zs(candidates.map((c) => c.value));
 	const zPpg = zs(candidates.map((c) => c.ppg));
 	const zFame = zs(candidates.map((c) => Math.min(c.prevAllStars, 6)));
@@ -76,6 +101,7 @@ export const castVotes = (
 	const fan: number[] = [];
 	const player: number[] = [];
 	const media: number[] = [];
+	const coach: number[] = [];
 	for (let i = 0; i < candidates.length; i++) {
 		fan.push(
 			W.fan.ppg * zPpg[i]! +
@@ -96,6 +122,15 @@ export const castVotes = (
 				W.media.noise * gauss(rand),
 		);
 	}
+	// Drawn after everything above, so the fan, player and media ranks are what they were before the coaches' ballot existed
+	for (let i = 0; i < candidates.length; i++) {
+		coach.push(
+			0.5 * player[i]! +
+				0.5 * media[i]! +
+				teamSuccess * zWinp[i]! +
+				W.coach.noise * gauss(rand),
+		);
+	}
 
 	const rankOf = (scores: number[]) => {
 		const order = orderBy(
@@ -112,23 +147,52 @@ export const castVotes = (
 	const fanRanks = rankOf(fan);
 	const playerRanks = rankOf(player);
 	const mediaRanks = rankOf(media);
+	const coachRanks = rankOf(coach);
 
-	// Fan ballots: a few million for the leaders, falling off fast
+	// Fan ballots: a few million for the leader (by the ballot's markets, his team's buzz, and noise), falling off fast, each
+	// with a little noise of his own
 	const maxFan = Math.max(...fan);
+	const leaderI = fan.indexOf(maxFan);
+	const tidsSeen = new Set<number>();
+	let ballotPop = 0;
+	for (const c of candidates) {
+		if (!tidsSeen.has(c.tid)) {
+			tidsSeen.add(c.tid);
+			ballotPop += Math.max(0.1, c.teamPop);
+		}
+	}
+	const popScale = Math.min(
+		2,
+		Math.max(0.3, Math.sqrt(ballotPop / FAN_TOTAL_REF_POP)),
+	);
+	const leaderBuzz =
+		leaderI >= 0
+			? Math.min(
+					1.3,
+					Math.max(0.8, 1 + 0.08 * (zHype[leaderI]! + zMarket[leaderI]!)),
+				)
+			: 1;
+	const leaderTotal =
+		FAN_TOTAL_BASE * popScale * leaderBuzz * (0.85 + 0.3 * rand());
 	return candidates.map((c, i) => ({
 		pid: c.pid,
 		tid: c.tid,
 		name: c.name,
 		cid: c.cid,
 		court: c.court,
-		fanVotes: Math.round(4_000_000 * Math.exp(1.6 * (fan[i]! - maxFan))),
+		fanVotes: Math.round(
+			leaderTotal *
+				Math.exp(1.6 * (fan[i]! - maxFan)) *
+				(i === leaderI ? 1 : Math.min(0.995, 1 + 0.03 * gauss(rand))),
+		),
 		fanRank: fanRanks[i]!,
 		playerRank: playerRanks[i]!,
 		mediaRank: mediaRanks[i]!,
+		coachRank: coachRanks[i]!,
 		score:
-			W.share.fan * fanRanks[i]! +
-			W.share.player * playerRanks[i]! +
-			W.share.media * mediaRanks[i]!,
+			share.fan * fanRanks[i]! +
+			share.player * playerRanks[i]! +
+			share.media * mediaRanks[i]!,
 	}));
 };
 
@@ -149,8 +213,13 @@ export const slotsFor = (numPlayers: number, numStarters: number) => {
 	};
 };
 
-// Picks one team from one ballot: the starters by weighted rank in their court slots, then the reserves by the players' and
-// media's rank (the coaches' choice) with the slot minimums. Returns the rows in pick order with selected set
+// The coaches' order: their own rank when there is one (missing in old stored votes: the players' and media's ranks)
+export const coachKey = (r: AllStarVoteRow) =>
+	r.coachRank ?? (r.playerRank + r.mediaRank) / 2;
+
+// Picks one team from one ballot: the starters by weighted rank in their court slots (among players the players or the media
+// rank near the top, STARTER_FLOOR_FACTOR), then the reserves by the coaches' rank with the slot minimums, a minimum giving way
+// to a clearly better player at the other court, and wild cards. Returns the rows in pick order with selected set
 export const selectFromVotes = (
 	rows: AllStarVoteRow[],
 	numPlayers: number,
@@ -178,10 +247,16 @@ export const selectFromVotes = (
 		}
 	};
 
+	const floor = STARTER_FLOOR_FACTOR * Math.max(1, numStarters);
 	const byStarter = orderBy(
 		rows,
-		["score", "fanRank", "pid"],
-		["asc", "asc", "asc"],
+		[
+			(r) => (Math.min(r.playerRank, r.mediaRank) <= floor ? 0 : 1),
+			"score",
+			"fanRank",
+			"pid",
+		],
+		["asc", "asc", "asc", "asc"],
 	);
 	take(
 		byStarter.filter((r) => r.court === "backcourt"),
@@ -196,19 +271,48 @@ export const selectFromVotes = (
 
 	const byCoach = orderBy(
 		rows,
-		[(r) => r.playerRank + r.mediaRank, "fanRank", "pid"],
+		[coachKey, "fanRank", "pid"],
 		["asc", "asc", "asc"],
 	);
-	take(
-		byCoach.filter((r) => r.court === "backcourt"),
-		slots.reservesBack,
-		"reserve",
-	);
-	take(
-		byCoach.filter((r) => r.court === "frontcourt"),
-		slots.reservesFront,
-		"reserve",
-	);
+	const minimumPicks: AllStarVoteRow[] = [];
+	for (const [court, n] of [
+		["backcourt", slots.reservesBack],
+		["frontcourt", slots.reservesFront],
+	] as const) {
+		const before = picked.length;
+		take(
+			byCoach.filter((r) => r.court === court),
+			n,
+			"reserve",
+		);
+		minimumPicks.push(...picked.slice(before));
+	}
+
+	// Wild card logic: a court minimum gives way (one player a court at most) when the best player left at the other court is
+	// clearly better by the coaches' rank
+	const relaxed = new Set<string>();
+	for (const pick of orderBy(
+		minimumPicks,
+		[coachKey, "pid"],
+		["desc", "asc"],
+	)) {
+		if (relaxed.has(pick.court)) {
+			continue;
+		}
+		const other = byCoach.find(
+			(r) => !used.has(r.pid) && r.court !== pick.court,
+		);
+		if (other && coachKey(pick) - coachKey(other) > WILDCARD_MARGIN) {
+			relaxed.add(pick.court);
+			used.delete(pick.pid);
+			delete pick.selected;
+			picked.splice(picked.indexOf(pick), 1);
+			used.add(other.pid);
+			other.selected = "reserve";
+			picked.push(other);
+		}
+	}
+
 	// Wild cards, then anyone if a court ran short of candidates
 	take(byCoach, numPlayers - picked.length, "reserve");
 

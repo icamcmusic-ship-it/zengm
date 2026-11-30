@@ -14,6 +14,7 @@ export const AllStarHistory = lazyView(() => import("./AllStarHistory.tsx"));
 export const AllStarTeams = lazyView(() => import("./AllStarTeams/index.tsx"));
 export const AllStarThree = lazyView(() => import("./AllStarThree.tsx"));
 export const AllStarWeekend = lazyView(() => import("./AllStarWeekend.tsx"));
+export const AllStarBallot = lazyView(() => import("./AllStarBallot.tsx"));
 export const AutoExpand = lazyView(() => import("./AutoExpand.tsx"));
 // (statically imported elsewhere too, so it stays in the main bundle)
 export { default as AutoRelocate } from "./AutoRelocate.tsx";

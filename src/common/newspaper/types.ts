@@ -509,7 +509,7 @@ export type NPAllStarLine = NPAllStarPlayer & {
 };
 
 export type NPAllStar = {
-	format: "draft" | "byConf" | "top" | "tournament";
+	format: "draft" | "byConf" | "top" | "tournament" | "usaWorld";
 	teamNames: [string, string];
 	gid?: number;
 	score?: [number, number];
@@ -535,6 +535,14 @@ export type NPAllStar = {
 		mvp?: NPAllStarLine;
 	};
 	semis?: { teamNames: [string, string]; score: [number, number] }[];
+	// Selection storylines (missing for old seasons)
+	firstTimers?: NPAllStarPlayer[];
+	oldest?: NPAllStarPlayer & { age: number };
+	bigThree?: { tid: number; players: NPAllStarPlayer[] };
+	numTeamsWithNone?: number;
+	topSnub?: NPAllStarPlayer & { ppg: number };
+	firstReplacement?: NPAllStarPlayer & { replacing?: NPAllStarPlayer };
+	legends?: { teamNames: [string, string]; score: [number, number] };
 };
 
 export type NPRivalryStory = {

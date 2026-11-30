@@ -275,6 +275,8 @@ export const routeInfos = {
 	"/l/:lid/all_star/three": "allStarThree",
 	"/l/:lid/all_star/three/:season": "allStarThree",
 	"/l/:lid/all_star/history": "allStarHistory",
+	"/l/:lid/all_star/ballot": "allStarBallot",
+	"/l/:lid/all_star/ballot/:season": "allStarBallot",
 	"/l/:lid/all_star/weekend": "allStarWeekend",
 	"/l/:lid/all_star/weekend/:season": "allStarWeekend",
 	"/l/:lid/award_races": "awardRaces",

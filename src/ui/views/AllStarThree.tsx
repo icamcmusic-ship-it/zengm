@@ -13,9 +13,24 @@ import { range } from "../../common/utils.ts";
 import { useLocal } from "../util/local.ts";
 import LogoSpinner from "../components/LogoSpinner.tsx";
 
-const NUM_BALLS_PER_RACK = 5;
+import {
+	ballValue,
+	isMoneyBall,
+	maxThreeScore,
+	NUM_BALLS_PER_RACK,
+	NUM_STARRY,
+	STARRY_POINTS,
+} from "../../common/threeContestScore.ts";
+import type { ThreeResult } from "../../common/types.ts";
 
-const ShotTable = ({ racks }: { racks: boolean[][] }) => {
+const ShotTable = ({
+	result,
+	moneyBall,
+}: {
+	result: Pick<ThreeResult, "racks" | "moneyRack" | "starry">;
+	moneyBall: boolean;
+}) => {
+	const racks = result.racks;
 	const rackNames = ["Corner", "Wing", "Top Key", "Wing", "Corner"];
 
 	const highlight = (i: number) =>
@@ -25,11 +40,16 @@ const ShotTable = ({ racks }: { racks: boolean[][] }) => {
 		<div className="row" style={{ maxWidth: 800 }}>
 			{rackNames.map((name, i) => (
 				<div key={i} className={clsx("col-12 col-sm", highlight(i))}>
-					<div className="fw-bold text-center my-1">{name}</div>
+					<div className="fw-bold text-center my-1">
+						{name}
+						{result.moneyRack === i ? (
+							<span title="Money-ball rack: every ball is worth 2"> $</span>
+						) : null}
+					</div>
 					<div className="d-flex mb-2">
 						{range(NUM_BALLS_PER_RACK).map((j) => {
 							const shotResult: boolean | undefined = racks[i]?.[j];
-							const moneyball = j === NUM_BALLS_PER_RACK - 1;
+							const moneyball = isMoneyBall(result, i, j);
 
 							const spin =
 								(i === racks.length - 1 || racks[i + 1]?.length === 0) &&
@@ -70,6 +90,41 @@ const ShotTable = ({ racks }: { racks: boolean[][] }) => {
 					</div>
 				</div>
 			))}
+			{moneyBall ? (
+				<div className="col-12 col-sm-auto">
+					<div
+						className="fw-bold text-center my-1"
+						title={`Two deep balls, ${STARRY_POINTS} points each`}
+					>
+						Starry
+					</div>
+					<div className="d-flex mb-2">
+						{Array.from({ length: NUM_STARRY }, (_, j) => {
+							const made = result.starry?.[j];
+							return (
+								<div className="px-1" key={j}>
+									{made === undefined ? (
+										<div style={{ width: 18, height: 18 }} />
+									) : (
+										<LogoSpinner
+											alt={made ? "Make (starry)" : "Miss (starry)"}
+											title={made ? "Make (starry)" : "Miss (starry)"}
+											gold={made}
+											size={18}
+											spinning={false}
+											style={
+												!made
+													? { filter: "grayscale(100%)", opacity: 0.7 }
+													: undefined
+											}
+										/>
+									)}
+								</div>
+							);
+						})}
+					</div>
+				</div>
+			) : null}
 		</div>
 	);
 };
@@ -146,19 +201,26 @@ const AllStarThree = ({
 
 	let currentName = "???";
 	let currentScore = 0;
-	let maxScore = 30;
+	let maxScore = maxThreeScore(!!three.moneyBall);
 	const currentResult = three.rounds.at(-1)?.results.at(-1);
 	if (currentResult) {
 		currentName = three.players[currentResult.index]!.name;
 
-		for (const rack of currentResult.racks) {
+		for (const [r, rack] of currentResult.racks.entries()) {
 			for (let i = 0; i < rack.length; i++) {
-				const value = i === NUM_BALLS_PER_RACK - 1 ? 2 : 1;
+				const value = ballValue(currentResult, r, i);
 				if (rack[i]) {
 					currentScore += value;
 				} else {
 					maxScore -= value;
 				}
+			}
+		}
+		for (const made of currentResult.starry ?? []) {
+			if (made) {
+				currentScore += STARRY_POINTS;
+			} else {
+				maxScore -= STARRY_POINTS;
 			}
 		}
 	}
@@ -247,7 +309,10 @@ const AllStarThree = ({
 					<h2>
 						{currentName} - {currentScore}/{maxScore}
 					</h2>
-					<ShotTable racks={three.rounds.at(-1)?.results.at(-1)?.racks ?? []} />
+					<ShotTable
+						result={three.rounds.at(-1)?.results.at(-1) ?? { racks: [] }}
+						moneyBall={!!three.moneyBall}
+					/>
 				</>
 			)}
 		</>

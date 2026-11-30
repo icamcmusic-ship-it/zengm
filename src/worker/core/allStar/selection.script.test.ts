@@ -63,6 +63,20 @@ const CONFIGS: Record<string, Config> = {
 	perturbTournament: { perturb: true, settings: { allStarType: "tournament" } },
 	perturbDraft: { perturb: true, settings: { allStarType: "draft" } },
 	spectator: { settings: { spectator: true } },
+	// docs/allstar-ideas.md Applied
+	usaWorld: { settings: { allStarType: "usaWorld" } },
+	usaWorldNoVote: { settings: { allStarType: "usaWorld", allStarVote: false } },
+	perturbUsaWorld: { perturb: true, settings: { allStarType: "usaWorld" } },
+	extras: {
+		settings: {
+			allStarHonorary: true,
+			allStarRisingStarsFormat: "tournament",
+			allStarSkillsFormat: "teams",
+			allStarVoteFormat: "merit",
+			allStarTeamSuccess: 1,
+		},
+	},
+	extrasDraft: { settings: { allStarType: "draft", allStarHonorary: true } },
 };
 
 const makeTeams = (numTeams: number | undefined, numConfs: number) => {
@@ -146,6 +160,23 @@ const runLeague = async (name: string, config: Config, seed: number) => {
 
 	const season = g.get("season");
 	const problems: string[] = [];
+
+	// Honorary pick: make the league's oldest healthy player a decorated veteran
+	if (config.settings?.allStarHonorary) {
+		const vets = (
+			await idb.cache.players.indexGetAll("playersByTid", [0, Infinity])
+		)
+			.filter((p) => p.injury.gamesRemaining === 0)
+			.sort((a, b) => a.born.year - b.born.year);
+		const vet = vets[0];
+		if (vet) {
+			vet.born.year = Math.min(vet.born.year, season - 36);
+			for (let i = 1; i <= 6; i++) {
+				vet.awards.push({ season: season - i, type: "All-Star" });
+			}
+			await idb.cache.players.put(vet);
+		}
+	}
 
 	// The same league picks the same All-Stars for the same seed (whole leagues differ run to run: the league salt is from
 	// crypto). The awards of the trial picks are taken back

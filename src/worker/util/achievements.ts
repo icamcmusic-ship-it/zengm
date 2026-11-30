@@ -2554,4 +2554,56 @@ if (__SPORT === "football") {
 	);
 }
 
+// All-Star achievements (basketball; docs/allstar-ideas.md Applied)
+if (__SPORT === "basketball") {
+	achievements.push(
+		{
+			slug: "all_star_trio",
+			name: "All-Star Trio",
+			desc: "Have 3 All-Stars on your team in one season.",
+			category: "Awards",
+
+			async check() {
+				const allStars = await idb.cache.allStars.get(g.get("season"));
+				if (!allStars) {
+					return false;
+				}
+				const pids = new Set(
+					[
+						...allStars.teams.flat(),
+						...allStars.remaining,
+						...(allStars.tournament?.teams.flat() ?? []),
+					]
+						.filter((p) => p.tid === g.get("userTid"))
+						.map((p) => p.pid),
+				);
+				return pids.size >= 3;
+			},
+
+			when: "afterAwards",
+		},
+		{
+			slug: "homegrown_dunk_champ",
+			name: "Homegrown Highlight",
+			desc: "Win the dunk contest with a player you drafted.",
+			category: "Awards",
+
+			async check() {
+				const allStars = await idb.cache.allStars.get(g.get("season"));
+				const dunk = allStars?.dunk;
+				if (!dunk || dunk.winner === undefined) {
+					return false;
+				}
+				const winner = dunk.players[dunk.winner];
+				const p = winner ? await idb.cache.players.get(winner.pid) : undefined;
+				return (
+					!!p && p.tid === g.get("userTid") && p.draft.tid === g.get("userTid")
+				);
+			},
+
+			when: "afterAwards",
+		},
+	);
+}
+
 export default achievements;

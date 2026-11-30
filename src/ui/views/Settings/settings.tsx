@@ -1925,15 +1925,19 @@ export const settings: Setting[] = (
 				{ key: "byConf", value: "By Conference" },
 				{ key: "top", value: "Mixed" },
 				...(__SPORT === "basketball"
-					? [{ key: "tournament", value: "Tournament" }]
+					? [
+							{ key: "tournament", value: "Tournament" },
+							{ key: "usaWorld", value: "USA vs World" },
+						]
 					: []),
 			],
 			descriptionLong: (
 				<>
 					{__SPORT === "basketball" ? (
 						<p>
-							<b>Draft:</b> The top two players are captains and draft their
-							teams from the remaining players.
+							<b>Draft:</b> The top two players (with the All-Star Vote, the top
+							fan vote-getters) are captains and draft their teams from the
+							remaining players.
 						</p>
 					) : null}
 					<p>
@@ -1949,6 +1953,12 @@ export const settings: Setting[] = (
 							<b>Tournament:</b> The All-Stars are split into four teams. Two
 							semifinals are played to a target score, untimed, and the winners
 							meet in the All-Star Game, also to a target score.
+						</p>
+					) : null}
+					{__SPORT === "basketball" ? (
+						<p>
+							<b>USA vs World:</b> American-born players against everyone else,
+							each side picked like a conference.
 						</p>
 					) : null}
 				</>
@@ -3408,6 +3418,95 @@ export const settings: Setting[] = (
 						type: "bool",
 						description:
 							"A timed obstacle course: dribbling, passing, shooting and a sprint to the finish.",
+					},
+					{
+						category: "All-Star",
+						key: "allStarVoteFormat",
+						name: "All-Star Vote Format",
+						type: "string",
+						values: [
+							{ key: "fans", value: "Fans, players and media" },
+							{ key: "merit", value: "Players and media only" },
+						],
+						description:
+							"Fans 50%, players 25%, media 25% for the starters, or players and media only (merit picks).",
+					},
+					{
+						category: "All-Star",
+						key: "allStarTeamSuccess",
+						name: "Coaches Reward Winning",
+						type: "float",
+						description:
+							"How much the coaches' ballot (the reserves) weighs the team's record, 0 (not at all) to 1.",
+						validator: (value) => {
+							if (value < 0 || value > 1) {
+								throw new Error("Value must be between 0 and 1");
+							}
+						},
+					},
+					{
+						category: "All-Star",
+						key: "allStarCareerEffects",
+						name: "All-Star Career Effects",
+						type: "bool",
+						description:
+							"All-Star selections slightly raise contract asks and the AI's trade value, lift team hype, and make players happy (or unhappy when snubbed).",
+					},
+					{
+						category: "All-Star",
+						key: "allStarHonorary",
+						name: "Commissioner's Honorary Pick",
+						type: "bool",
+						description:
+							"An extra All-Star spot for a decorated veteran (35+, 5+ selections) who wasn't picked.",
+					},
+					{
+						category: "All-Star",
+						key: "allStarLegends",
+						name: "Enable Legends Game",
+						type: "bool",
+						description:
+							"Retired league greats play a short game the night before the All-Star Game.",
+					},
+					{
+						category: "All-Star",
+						key: "allStarRisingStarsFormat",
+						name: "Rising Stars Format",
+						type: "string",
+						values: [
+							{ key: "classes", value: "Rookies vs Sophomores" },
+							{ key: "tournament", value: "Four-team tournament" },
+						],
+						description:
+							"Tournament: four teams of first- to third-year players, semifinals to 40 and a final to 25.",
+					},
+					{
+						category: "All-Star",
+						key: "allStarSkillsFormat",
+						name: "Skills Challenge Format",
+						type: "string",
+						values: [
+							{ key: "individual", value: "Individual" },
+							{ key: "teams", value: "Teams of three" },
+						],
+						description:
+							"Teams: Team Guards, Team Bigs and Team Rookies; the sum of the three runs.",
+					},
+					{
+						category: "All-Star",
+						key: "allStarThreeMoneyRack",
+						name: "3pt Contest Money-Ball Rack",
+						type: "bool",
+						description:
+							"Each shooter picks a rack of all money balls and shoots two deep starry balls worth 3 (40 points max).",
+					},
+					{
+						category: "All-Star",
+						key: "allStarDunkJudges",
+						name: "Dunk Contest Judges",
+						type: "bool",
+						description:
+							"Five judges score each dunk 6-10, and a repeated dunk loses points.",
 					},
 				] as Setting[])
 			: []),

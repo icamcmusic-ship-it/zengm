@@ -1,3 +1,4 @@
+import { updateBallotReturns } from "./ballotReturns.ts";
 import create from "./create.ts";
 import draftAll from "./draftAll.ts";
 import draftOne from "./draftOne.ts";
@@ -27,4 +28,5 @@ export default {
 	simContests,
 	skipGame,
 	threeContest,
+	updateBallotReturns,
 };

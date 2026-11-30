@@ -444,6 +444,31 @@ export const getDefaultSettings = () => {
 			"allStarRisingStars",
 		),
 		allStarSkills: unwrapGameAttribute(defaultGameAttributes, "allStarSkills"),
+		allStarVoteFormat: unwrapGameAttribute(
+			defaultGameAttributes,
+			"allStarVoteFormat",
+		),
+		allStarTeamSuccess: unwrapGameAttribute(
+			defaultGameAttributes,
+			"allStarTeamSuccess",
+		),
+		allStarSkillsFormat: unwrapGameAttribute(
+			defaultGameAttributes,
+			"allStarSkillsFormat",
+		),
+		allStarRisingStarsFormat: unwrapGameAttribute(
+			defaultGameAttributes,
+			"allStarRisingStarsFormat",
+		),
+		allStarHonorary: unwrapGameAttribute(
+			defaultGameAttributes,
+			"allStarHonorary",
+		),
+		// Off by default for existing leagues, on for new ones (docs/allstar-ideas.md Applied)
+		allStarCareerEffects: true,
+		allStarLegends: true,
+		allStarThreeMoneyRack: true,
+		allStarDunkJudges: true,
 		minRetireAge: unwrapGameAttribute(defaultGameAttributes, "minRetireAge"),
 		numWatchColors: unwrapGameAttribute(
 			defaultGameAttributes,

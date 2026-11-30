@@ -10,6 +10,9 @@ import * as threeContest from "./threeContest.ts";
 import { simRisingStars } from "./risingStars.ts";
 import { simSkills } from "./skills.ts";
 import { playSemis } from "./tournament.ts";
+import { simLegends } from "./legends.ts";
+import { applyAllStarHype } from "./selectionExtras.ts";
+import { healthyByGameDay } from "./weekend.ts";
 
 // Before the game: anyone on an All-Star team who got hurt, was released or retired since being picked is out, and the
 // commissioner names the next best eligible player (same conference for East vs West style teams) in his place. Players
@@ -35,12 +38,14 @@ export const replaceUnavailable = async (conditions: Conditions) => {
 	);
 
 	const numOut = sides.map(() => 0);
+	// Who each side lost, in order, for "replacing X"
+	const outPids: number[][] = sides.map(() => []);
 	let changed = false;
 	for (const [i, side] of sides.entries()) {
 		const kept: AllStarPlayer[] = [];
 		for (const entry of side) {
 			const p = await idb.cache.players.get(entry.pid);
-			if (p && isEligible(p) && p.injury.gamesRemaining === 0) {
+			if (p && isEligible(p) && healthyByGameDay(p)) {
 				if (p.tid !== entry.tid) {
 					// Traded: same All-Star, new team label
 					entry.tid = p.tid;
@@ -49,6 +54,7 @@ export const replaceUnavailable = async (conditions: Conditions) => {
 				kept.push(entry);
 			} else {
 				numOut[i] = numOut[i]! + 1;
+				outPids[i]!.push(entry.pid);
 				changed = true;
 				if (p) {
 					// Still an All-Star, listed with the ones who can't play
@@ -66,6 +72,8 @@ export const replaceUnavailable = async (conditions: Conditions) => {
 	if (numOut.some((n) => n > 0)) {
 		let cidsByTid: Record<number, number> | undefined;
 		let teamCids: (number | undefined)[] = sides.map(() => undefined);
+		// USA vs World: a replacement from the same side's group
+		const usaWorld = allStars.type === "usaWorld" && !tourney;
 		if (allStars.type === "byConf") {
 			cidsByTid = {};
 			for (const t of await idb.cache.teams.getAll()) {
@@ -82,8 +90,10 @@ export const replaceUnavailable = async (conditions: Conditions) => {
 
 		for (const i of sides.keys()) {
 			for (let j = 0; j < numOut[i]!; j++) {
-				const ind = candidates.findIndex(
-					(p) => cidsByTid === undefined || cidsByTid[p.tid] === teamCids[i],
+				const ind = candidates.findIndex((p) =>
+					usaWorld
+						? (helpers.getCountry(p.born.loc) === "USA" ? 0 : 1) === i
+						: cidsByTid === undefined || cidsByTid[p.tid] === teamCids[i],
 				);
 				if (ind < 0) {
 					break;
@@ -96,6 +106,10 @@ export const replaceUnavailable = async (conditions: Conditions) => {
 					name: p.name,
 				};
 				obj.replacement = true;
+				const replacing = outPids[i]![j];
+				if (replacing !== undefined) {
+					obj.replacing = replacing;
+				}
 				sides[i]!.push(obj);
 				replacements.push(obj);
 			}
@@ -125,6 +139,8 @@ export const replaceUnavailable = async (conditions: Conditions) => {
 
 export const simContests = async (conditions: Conditions) => {
 	// The night before: Rising Stars, then the skills challenge
+	await applyAllStarHype();
+	await simLegends(conditions);
 	await simRisingStars(conditions);
 	await simSkills(conditions);
 

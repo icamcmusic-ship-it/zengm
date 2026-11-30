@@ -123,6 +123,16 @@ const augment = async (allStars: AllStars) => {
 		teams,
 		teamNames: allStars.teamNames,
 		tournamentTeams,
+		// Draft format: who went when, captains first (missing in old leagues)
+		draftOrder: allStars.draftOrder?.map((pid) => {
+			const entry = [...allStars.teams.flat(), ...allStars.remaining].find(
+				(p) => p.pid === pid,
+			);
+			return { pid, name: entry?.name ?? "" };
+		}),
+		honoraryPids: [...allStars.teams.flat(), ...allStars.remaining]
+			.filter((p) => p.honorary)
+			.map((p) => p.pid),
 	};
 };
 
@@ -152,8 +162,16 @@ export default defineView({
 				return returnValue;
 			}
 
-			const { finalized, gid, teams, teamNames, remaining, tournamentTeams } =
-				await augment(allStars);
+			const {
+				finalized,
+				gid,
+				teams,
+				teamNames,
+				remaining,
+				tournamentTeams,
+				draftOrder,
+				honoraryPids,
+			} = await augment(allStars);
 
 			const nextGameIsAllStar =
 				season === g.get("season") && (await allStar.nextGameIsAllStar());
@@ -193,6 +211,8 @@ export default defineView({
 				teams,
 				teamNames,
 				tournamentTeams,
+				draftOrder,
+				honoraryPids,
 				type: allStars.type,
 			};
 		}

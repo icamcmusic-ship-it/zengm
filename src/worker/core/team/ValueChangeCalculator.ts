@@ -1,3 +1,4 @@
+import { allStarTradeFactor } from "../allStar/careerEffects.ts";
 import { getCurrentContract } from "../../../common/contracts.ts";
 import {
 	hasActiveTradeRequest,
@@ -435,7 +436,11 @@ const getPlayers = async ({
 		// Only apply fudge factor to positive assets
 		let fudgedValue = value;
 		if (fudgedValue > 0) {
-			fudgedValue *= fudgeFactor * traitFactor(p) * gmFactor(p, true);
+			fudgedValue *=
+				fudgeFactor *
+				traitFactor(p) *
+				gmFactor(p, true) *
+				allStarTradeFactor(p);
 
 			// A team gets less for a player who publicly asked out
 			if (hasActiveTradeRequest(p)) {
@@ -469,7 +474,10 @@ const getPlayers = async ({
 		return {
 			type: "player",
 			pid: p.pid,
-			value: value > 0 ? value * traitFactor(p) * gmFactor(p, false) : value,
+			value:
+				value > 0
+					? value * traitFactor(p) * gmFactor(p, false) * allStarTradeFactor(p)
+					: value,
 			contractValue: contract ? getContractValue(contract, value) : 0,
 			injury: p.injury,
 			age: g.get("season") - p.born.year,
@@ -488,6 +496,7 @@ const playerStamp = (p: Player): unknown[] => {
 		p,
 		p.tid,
 		p.value,
+		p.awards.length,
 		p.injury,
 		p.injury.gamesRemaining,
 		p.contractDemand,

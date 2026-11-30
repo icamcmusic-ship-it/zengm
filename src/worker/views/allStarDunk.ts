@@ -126,6 +126,8 @@ export default defineView({
 						player: number;
 						made: boolean;
 						score: number;
+						// The five judges' cards (allStarDunkJudges)
+						judges?: number[];
 				  }
 			)[] = [];
 			for (const round of dunk.rounds) {
@@ -146,7 +148,7 @@ export default defineView({
 				}
 
 				const seenDunkers = new Set<number>();
-				for (const { attempts, index, made, score } of round.dunks) {
+				for (const { attempts, index, made, score, judges } of round.dunks) {
 					let num: number | undefined;
 					if (!round.tiebreaker) {
 						num = seenDunkers.has(index) ? 2 : 1;
@@ -170,6 +172,7 @@ export default defineView({
 							player: index,
 							made,
 							score,
+							...(judges ? { judges } : {}),
 						});
 					}
 				}

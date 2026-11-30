@@ -320,6 +320,12 @@ const Log = ({
 									The judges give {helpers.pronoun(gender, "him")} a{" "}
 									{event.score}
 									{event.score === 50 ? "!" : "."}
+									{event.judges ? (
+										<span className="text-body-secondary">
+											{" "}
+											({event.judges.join(", ")})
+										</span>
+									) : null}
 								</p>
 							) : (
 								<p>

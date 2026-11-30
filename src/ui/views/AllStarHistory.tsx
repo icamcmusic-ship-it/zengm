@@ -121,7 +121,34 @@ const ResultText = ({
 	);
 };
 
-const AllStarHistory = ({ allAllStars }: View<"allStarHistory">) => {
+const Leaderboard = ({
+	title,
+	rows,
+	value,
+}: {
+	title: string;
+	rows: View<"allStarHistory">["mostSelections"];
+	value: (row: View<"allStarHistory">["mostSelections"][number]) => string;
+}) =>
+	rows.length > 0 ? (
+		<div className="col-sm-6 col-lg-4 mb-3">
+			<h3>{title}</h3>
+			<ol className="mb-0">
+				{rows.map((row) => (
+					<li key={row.pid}>
+						<a href={helpers.leagueUrl(["player", row.pid])}>{row.name}</a>{" "}
+						<span className="text-body-secondary">{value(row)}</span>
+					</li>
+				))}
+			</ol>
+		</div>
+	) : null;
+
+const AllStarHistory = ({
+	allAllStars,
+	mostConsecutive,
+	mostSelections,
+}: View<"allStarHistory">) => {
 	useTitleBar({ title: "All-Star History" });
 
 	const { userTid } = useLocal(["userTid"]);
@@ -279,6 +306,21 @@ const AllStarHistory = ({ allAllStars }: View<"allStarHistory">) => {
 	return (
 		<>
 			<MoreLinks type="league" page="all_star_history" />
+
+			<div className="row">
+				<Leaderboard
+					title="Most selections"
+					rows={mostSelections}
+					value={(row) => `${row.count}x`}
+				/>
+				<Leaderboard
+					title="Most consecutive"
+					rows={mostConsecutive}
+					value={(row) =>
+						`${row.streak} (${row.streakEnd - row.streak + 1}-${row.streakEnd})`
+					}
+				/>
+			</div>
 
 			<DataTable
 				cols={cols}

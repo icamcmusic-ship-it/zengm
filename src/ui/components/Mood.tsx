@@ -45,6 +45,8 @@ const componentText = (
 				return "Close with the head coach";
 			case "rolePromise":
 				return "Counting on the role he was promised";
+			case "allStar":
+				return "Proud of his All-Star selection";
 			case "relatives":
 				return `Wants to play with ${helpers.pronoun(gender, "his")} ${helpers.plural("relative", value / 2)}`;
 		}
@@ -77,6 +79,8 @@ const componentText = (
 			return "Strained relationship with the head coach";
 		case "rolePromise":
 			return "The coach broke the role he was promised";
+		case "allStar":
+			return "Feels snubbed by the All-Star voters";
 	}
 };
 

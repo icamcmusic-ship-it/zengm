@@ -34,6 +34,7 @@ const TeamHistory = ({
 	userSeasons,
 	userTotals,
 	worstRecord,
+	allStarsBySeason,
 }: View<"teamHistory">) => {
 	useTitleBar({
 		title: "Team History",
@@ -114,6 +115,7 @@ const TeamHistory = ({
 
 					<HideableSection title="Seasons" className="mt-3">
 						<Seasons
+							allStarsBySeason={allStarsBySeason}
 							history={seasonsHistory}
 							// When filtered, every season would be marked, so no need to mark any
 							userSeasons={userOnly ? [] : userSeasons}

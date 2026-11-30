@@ -1,6 +1,6 @@
 # All-Star improvements: audit and ideas
 
-Ideas and audit only; no game code was changed. The measurements come from 4 new leagues (seeds 1-4; 30 teams, 82 games,
+Audit and ideas (the code changes that followed are under "Applied" at the end). The measurements come from 4 new leagues (seeds 1-4; 30 teams, 82 games,
 new-league defaults: the vote on, By Conference, Rising Stars and the skills challenge on). Each league was played to the
 All-Star break (59 team games), then the selection, contests and game were run. The temporary harness, a copy of
 `allStar/selection.script.test.ts` that also dumps every player's stats and ratings, was not committed.
@@ -182,3 +182,96 @@ calibration in `allStarGame.script.test.ts` holds.
   with none in years; a replacement's first selection; the vote leader. Facts come from `newspaperFacts.ts`.
 - **Hype** (S): a team's hype gets a small bump per All-Star (and the user's team gets a news item).
 - **Achievements** (S): "Have 3 All-Stars on your team" and "Win the dunk contest with a player you drafted".
+
+## Applied
+
+Everything below is in the code now (details and constants: `docs/native-features.md`, All-Star weekend, "Selection and
+extras"; player-facing: Fork Manual, "All-Star selection and extras"). New options are settings under Settings → All-Star;
+balance-sensitive ones (career effects) and contest-format changes are on for new leagues and off for existing ones, so old
+leagues keep behaving as before until switched on. All new stored fields are optional (old seasons render as before).
+
+### Measured before → after
+
+Harness: `ASG_MEASURE=1 ASG_MEASURE_SEEDS=1,...,8 allStar/measure.script.test.ts` (new-league defaults, 30 teams, 82
+games, played to the break, the pick, contests and game), run on the commit before these changes and after. Seeds 1-4 are
+the same leagues as the audit above (same dunk/three fields and injuries before the pick); seeds 5-8 were added because a
+single league moves a lot. Means over 8 leagues unless shown per league.
+
+| Metric                                                                  | Before                         | After                                                             |
+| ----------------------------------------------------------------------- | ------------------------------ | ----------------------------------------------------------------- |
+| Top 24 by value (able to play by game day) on the playing rosters       | .818                           | .823                                                              |
+| Top 24 by value named All-Star (incl. injured)                          | .901                           | .865                                                              |
+| Healthy top-24 players left off (per league)                            | 1.75                           | 2.6                                                               |
+| Worst starter's value rank (per league)                                 | 14, 21, 16, 14, 13, 27, 31, 25 | 14, 23, 16, 14, 13, 22, 21, 25                                    |
+| Injury replacements per year                                            | 4.5 (8, 6, 3, 2, 7, 4, 3, 3)   | 3.0 (4, 5, 2, 0, 5, 2, 3, 3)                                      |
+| Of the injured picks, out 2 games or fewer (would be back by game day)  | 12 of 36                       | 0 (they now play)                                                 |
+| Snubs stored / listed                                                   | none                           | 4-5 a year                                                        |
+| Fan leaders at exactly 4,000,000                                        | 16 of 16 (every year a tie)    | 0; 4.5-7.1M, no ties                                              |
+| Dunk invitees' mean dnk; share at or above the league's 8th-best dunker | 70.6; .47                      | 78.0; .75                                                         |
+| 3PT invitees' mean tp; share at or above the 8th-best shooter           | 82.1; .50                      | 82.6; .53                                                         |
+| Dunk scores (made dunks): mean; perfect 50s                             | 34.9; 10 of 83                 | 37.0; 4 of 85 (5 judges)                                          |
+| All-Stars' mean / min team win%                                         | .602 / .337                    | .613 / .339                                                       |
+| All-Star Game score (sim unchanged)                                     | 165-201 a side                 | 163-211 a side                                                    |
+| Ballot returns before the break                                         | none                           | 3 (36, 45 and 54 games of 59; the third only after a fix, see #3) |
+
+Honest reading: the selection fixes did what they were for (no tie, no fan-only starters past the floor, no replacements for
+players back by game day, ranks 27/31 starters gone), but the "named" share and the count of healthy top-24 players left off
+got slightly worse. Most of that is mechanical: the old code replaced players out 1-2 games, and those 1.5 extra replacements
+a year were extra slots that usually went to the next-best healthy players. The coaches' team-record weight also costs value
+rank by design; at 0.2 (the doc's suggestion) the playing share fell to .792, so the default is 0.1. The snub list shows
+exactly those players now. The three-point field moved only a little: the stats spots still let in one volume shooter rated
+57-62 in some leagues.
+
+### Status per idea
+
+Top 15:
+
+1. **Healthy by game day: done.** Out 2 games or fewer keeps the spot (vote, stats pick, pre-game replacements) and plays
+   (the All-Star teams play through 2 games). Measured: no such player replaced; replacements 4.5 → 3.0 a year.
+2. **Snub list and snub news: done.** Top 3 per conference stored, Weekend page section, news for top-15 snubs, the paper's
+   "snub of the year", and a mood hit with career effects on.
+3. **Ballot returns, leaderboard page, news: done.** Three returns (60/75/90% of the games before the break), page All-Star
+   Ballot (`/all_star/ballot`, command palette), a news item per conference leader. Fixed during measuring: the third
+   return was skipped after the trade deadline (phase check).
+4. **Quality floor for fan-elected starters: done.** Top 2 x starters (10) of the players' or media's rank. Worst starter
+   rank 31 → 25 at most, mean of the worst 20.1 → 18.5.
+5. **Realistic fan vote totals: done.** Market- and buzz-scaled with noise; the 4,000,000 tie is gone (0 of 8 leagues).
+6. **Mood, contract asks, AI trade value: done (bounded, `allStarCareerEffects`).** +3%/selection (max 8%) asks, +2% (max
+   5%) trade value, mood +1 / -1.5, team hype +0.01 per All-Star. Not measured over seasons (balance effect is small by
+   construction); off for existing leagues. The supermax-style rule was not added (partial).
+7. **Dunk invitations to the best dunkers, stars decline: done.** dnk of invitees 70.6 → 78.0; three-quarters are at or
+   above the league's 8th-best dunker (was under half).
+8. **3PT field by rating, money-ball rack: done.** 60% by shooting, stats spots need 36%; money-ball rack (picked by the AI,
+   corner 70%) and two starry balls, 40 max. The field improved only slightly (82.1 → 82.6 mean tp). The user can't choose
+   the rack for his own shooter (partial: AI choice only).
+9. **Career All-Star counts everywhere: mostly.** Already on the player header badges ("Nx All-Star") and All-Star Teams;
+   added to the Hall of Fame ballot (AS column) and team history (All-Stars per season). Not added: roster/trade/free-agent
+   cards and a sortable column in Player Stats/Ratings (partial).
+10. **Wild cards over court minimums: done.** A court minimum gives way, once a court, to a player more than 10 coaches'
+    ranks better at the other court. How often it fires was not counted; healthy top-24 omissions did not go down overall (see above).
+11. **Newspaper storylines: done.** First-timers, oldest/youngest, three from one team, teams with none (and the best of them
+    in the news), a first-time injury replacement, the snub; news items at the pick, a "The selections" block in the paper.
+    Not done: a "snub feud" story.
+12. **Replacement news with "replacing X": done.** In the news, on the vote table and stored (`replacing`).
+13. **Team-success weighting on the coaches' ballot: done** (setting, default 0.1 after measuring 0.2).
+14. **Celebrity/legends game: done (legends only, text-only box score).** Retired greats, 55 or younger; no user-named
+    celebrities and no game sim (partial). New leagues have no qualified retirees, so it starts after some seasons.
+15. **Dunk judging realism: done.** Five judges 6-10, repeat penalty, ties to the existing dunk-off rounds. Not done: a
+    home-crowd bias (there's no host team). Perfect 50s fell from 10 of 83 to 4 of 85 made dunks.
+
+The rest:
+
+- Elam ending for the regular game: **already existed** (`elamASG`, Settings → Game Simulation); the audit missed it.
+- USA vs World format: **done** (Team Assignment "USA vs World", by birth country, two ballots).
+- Captains draft: **done** (captains = top fan vote-getters, draft order listed); the pick-by-pick reveal UI already existed.
+- Media-only / merit vote: **done** (`allStarVoteFormat`).
+- Commissioner replacements prefer the same court and the ballot's coaches' order: **done**; legacy/honorary pick: **done**
+  (`allStarHonorary`, off by default; 35+, 5+ selections).
+- Rising Stars 4-team tournament: **done** (`allStarRisingStarsFormat`); skills challenge team format: **done**
+  (`allStarSkillsFormat`).
+- Vote page "show all": **done** (Weekend page and Ballot page; the final vote stores the top 25 per court, was 10).
+- All-Star History: most selections and most consecutive leaderboards **done**; team All-Star history **done**.
+- Hall of Fame story: consecutive selections and first-selection age **done** (new stories only).
+- Achievements: All-Star Trio and Homegrown Highlight **done** (basketball).
+- Two-way (DWS) term on the coaches' ballot, narrative/player-hype fan term, Shooting Stars/HORSE: **not done**.
+- Watching the skills challenge, Rising Stars and legends step by step: **not done** (they still run at once).
