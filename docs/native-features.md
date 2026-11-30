@@ -2840,7 +2840,7 @@ From [docs/audit-draft.md](audit-draft.md) (section _Applied_ has the before/aft
   re-signing phase.
 - **Class size** (`genPlayersWithoutSaving.ts`): 1.5 prospects per pick (90 for 60 picks); the talent is still drawn for 7/6 per pick
   and the extra 20 are nerfed halfway toward the worst of the class (from a shuffled copy, so the class keeps its order), so the top of
-  the class is unchanged and about 30 go undrafted. Linked college classes keep 7/6.
+  the class is unchanged and about 30 go undrafted. Linked college classes import 7/6 per pick and are topped up with generated prospects.
 - **Draft page:** a line above the tables (picks until yours, the best player left on your board or scouts' list, the consensus pick at
   your slot); _Trade up_ on prospect rows (a trade for the pick on the clock); _Stash_ on your stash-eligible draftees.
 - **Draft-night moves** survive a reload: stored on the trade events (`draftNightMoves`) and read back by `getDraftNightMove`.

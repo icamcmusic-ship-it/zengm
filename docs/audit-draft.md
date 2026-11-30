@@ -255,7 +255,7 @@ value #1 are not comparable one to one; the rates are.
 | 5   | More draft variance                            | Partial (see numbers)              | from item 1, plus a larger error at the top of a class (`aiScouting.ts topFactor`)                               |
 | 6   | Rookie scale + team options                    | Done                               | `getRookieSalaries.ts`, `contract/rookieScale.ts`, `selectPlayer.ts`, `contract/options.ts`                      |
 | 7   | Clamp rookie salary and pick number            | Done                               | `getRookieSalary`, `selectPlayer.ts` news pick number, `draftStash` bring-over, `createRandomPlayers`            |
-| 8   | ~90 prospects per class                        | Done                               | `genPlayersWithoutSaving.ts CLASS_SIZE_PER_PICK` (linked college classes keep 7/6, see below)                    |
+| 8   | ~90 prospects per class                        | Done                               | `genPlayersWithoutSaving.ts CLASS_SIZE_PER_PICK` (linked college imports 7/6, topped up to 90)                   |
 | 9   | Rollover not silently cancelled, true news     | Done, with tests                   | `pickConditions.ts findFuture`, `ValueChangeCalculator.getFallbackDeliveredProb`                                 |
 | 10  | Draft-night state across reloads               | Done (moves); cap was already safe | trade events carry `draftNightMoves`, `getDraftNightMove` reads them back; test in `draftNightTrades.test.ts`    |
 | B5  | Contraction / fewer rounds delete traded picks | News, no compensation              | `genPicks.ts logLostTradedPick`                                                                                  |
@@ -315,8 +315,10 @@ design).
   system: the contract runs through year 3 with a team option on it; exercising it adds year 4 with a new team option (decided a year
   later). AI teams decide them like any team option (market value vs salary). Hard-cap leagues still sign rookies in the re-signing
   phase (no options there). Second-rounders get the minimum for 2 seasons with a team option on the second.
-- **Item 8:** college-linked classes (linked college league) keep 7/6 per pick, since their value matching was tuned on the 70-player
-  class and drifted 3 value points with 90 (`linkedCollege.test.ts`). Per-class cost grows with the extra 20 (college stats, combine);
+- **Item 8:** the extra 20 are random prospects nerfed halfway toward the worst of the class (the stock scrub rule; a stronger nerf
+  distorted their college stat lines), so a few are second-round quality and the bottom of the drafted part is slightly stronger. Linked
+  college leagues still import 7/6 per pick (their value matching is tuned on it) and the class is topped up to 90 with generated
+  prospects; AI teams may draft a few of them. Per-class cost grows with the extra 20 (college stats, combine);
   the combine test now needs about 6 s for 8 classes (timeout raised to 60 s).
 - **Item 10:** the AI trade cap was already counted from today's trade events (`countAiTradesThisDraft`), so it already survived a
   reload; what was lost was the "traded up for him" context, which now lives on the trade event (`draftNightMoves`).
