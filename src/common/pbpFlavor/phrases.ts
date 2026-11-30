@@ -1107,7 +1107,16 @@ export function passWord(rng: any, passer: any, cls: any, ctx: any, how: any) {
 			"on a bounce pass into the block from " + n,
 			"off a quick entry from " + n + " at the top",
 			"with " + n + " dropping it in over the fronting defender",
-			"on a wraparound entry from " + n,
+		);
+	}
+	// (the showier ones only for a real passer)
+	if (cls === "post" && pss >= 60) {
+		o.push("on a wraparound entry from " + n);
+	}
+	if ((cls === "rim" || cls === "dunk") && pss >= 60) {
+		o.push(
+			"on a wraparound dish from " + n + " in the lane",
+			"with " + n + " threading the needle",
 		);
 	}
 	if (cls === "post" && passer.R.hgt >= 65) {
@@ -1122,9 +1131,7 @@ export function passWord(rng: any, passer: any, cls: any, ctx: any, how: any) {
 			"on a dump-off from " + n,
 			"with " + n + " finding him on the cut",
 			"on a lob over the top from " + n,
-			"on a wraparound dish from " + n + " in the lane",
 			"off a slick feed from " + n,
-			"with " + n + " threading the needle",
 			"on a shovel pass from " + n,
 			"on a drop-off from " + n + " at the rim",
 			"with " + n + " slipping it to him along the baseline",
@@ -1696,6 +1703,21 @@ export function missText(rng: any, e: any, ctx: any) {
 			w(0.4, n + " rushes a three and it's well short"),
 			w(0.4, n + "'s three from straightaway hits the heel of the rim"),
 			w(r.drb >= 58 ? 0.5 : 0, n + "'s side-step three is off the mark"),
+			w(0.6, n + "'s three drops off the front of the rim"),
+			w(0.6, n + " lets fly from three; off target"),
+			w(0.5, n + "'s three hangs on the rim and falls away"),
+			w(0.5, n + " misfires from beyond the arc"),
+			w(0.5, n + "'s three-pointer is a touch long"),
+			w(0.5, n + "'s three skips off the rim"),
+			w(0.5, n + " can't knock down the three"),
+			w(0.4, n + "'s three is a brick"),
+			w(0.4, n + "'s three never has a chance"),
+			w(
+				r.tp >= 70 ? 0.6 : 0.2,
+				n + "'s three looked good leaving his hand but rims out",
+			),
+			w(r.tp < 50 ? 0.6 : 0.15, n + " heaves up a three that's well off"),
+			w(r.tp >= 75 ? 0.5 : 0, n + " misses one he usually makes"),
 		])[1];
 	}
 	if (trans && (!z || z === "rim")) {
@@ -1929,7 +1951,13 @@ export function blockText(rng: any, b: any, three: any, trans: any, ctx: any) {
 			bn + " gets a hand on the ball at the top of the release",
 		]);
 	}
-	if (trans && r.spd >= 55) {
+	// (a chase-down takes the speed to catch him and the leap to get there: a weak leaper's block on the break is worded like any other)
+	if (
+		trans &&
+		r.spd >= 55 &&
+		r.jmp >= 50 &&
+		rng.random() < 0.35 + Math.min(0.65, (Math.min(r.spd, r.jmp) - 50) / 30)
+	) {
 		ctx.wow = true;
 		ctx.ptype = "chasedown";
 		return pickV(rng, [
@@ -1984,15 +2012,16 @@ export function blockText(rng: any, b: any, three: any, trans: any, ctx: any) {
 			],
 		);
 	}
-	if (big || r.diq >= 60) {
+	if ((big || r.diq >= 60 || ctx.help === true) && ctx.help !== false) {
+		const hw = ctx.help === true ? 2 : 1;
 		o.push(
-			[0.8, bn + " slides over from the weak side and swats it"],
-			[0.7, bn + " rotates over for the help-side block"],
-			[0.6, bn + " comes across the lane and rejects it"],
-			[0.4, bn + " rotates over in time and meets the drive at the rim"],
-			[0.3, bn + " leaves his man to help and swats it off the glass"],
-			[0.5, bn + " steps up from the back line and blocks it"],
-			[0.4, bn + " comes over to help and gets a hand on the shot"],
+			[0.8 * hw, bn + " slides over from the weak side and swats it"],
+			[0.7 * hw, bn + " rotates over for the help-side block"],
+			[0.6 * hw, bn + " comes across the lane and rejects it"],
+			[0.4 * hw, bn + " rotates over in time and meets the drive at the rim"],
+			[0.3 * hw, bn + " leaves his man to help and swats it off the glass"],
+			[0.5 * hw, bn + " steps up from the back line and blocks it"],
+			[0.4 * hw, bn + " comes over to help and gets a hand on the shot"],
 		);
 	}
 	const x = pickW(rng, o)[1];
@@ -2534,6 +2563,16 @@ export function tovText(rng: any, e: any, ctx: any) {
 	}
 	return x[1];
 }
+// Plain wordings (weight 1 each) and the flashy ones, weighted by the player's ratings (TIER x gate, types.ts): a flashy line is rare, more
+// likely the more the player's ratings clear its bar, and never for a player below it
+export const plainOrFlair = (rng: any, plain: string[], flairRows: any[]) => {
+	const rows = [
+		...plain.map((t) => [1, t]),
+		...flairRows.map(([w, t]) => [w * plain.length * 0.15, t]),
+	];
+	return pickW(rng, rows)[1];
+};
+
 export function rebText(
 	rng: any,
 	p: any,
@@ -2607,134 +2646,218 @@ export function rebText(
 		]);
 	}
 	if (off) {
-		return pickV(rng, [
-			p.name + " grabs the offensive rebound",
-			"offensive rebound by " + p.name,
-			p.name + " keeps it alive with an offensive board",
-			p.name + " crashes the glass and gets it back",
-			p.name + " outfights everyone for the offensive rebound",
-			"the rebound is tipped out to " + p.name,
-			p.name + " comes up with it in a scrum under the basket",
-			three
-				? p.name + " tracks down the long rebound"
-				: p.name + " tips it to himself",
-			p.name + " sneaks in for the offensive board",
-			p.name + " out-jumps two defenders for the offensive board",
-			p.name + " battles inside and comes away with the offensive rebound",
-			p.name + " gets a hand on it first for the offensive board",
-			p.R.reb >= 65
-				? p.name + " wins the scramble for another possession"
-				: p.name + " fights his way to the offensive rebound",
-			p.name + " crashes from the weak side and grabs it",
-			p.name + " wins the battle under the rim for the offensive board",
-			p.name + " out-muscles everyone for the offensive rebound",
-			p.name + " fights through the box-out and tips it to himself",
-			p.name + " keeps it alive with a tap and then grabs it",
-			p.name + " follows the miss and grabs it",
-			p.name + " is first to the ball: offensive rebound",
-			p.name + " gets inside position and pulls down the offensive board",
-			p.name + " reaches over the top for the offensive rebound",
-			p.name + " hauls in the miss for a second chance",
-			p.name + " tracks the ball off the rim and gets it back",
-			p.name + " slips inside for the offensive board",
-			p.name + " gives his team another look with the rebound",
-			p.name + " tips it twice and finally controls it",
-			p.name + " gets it back on the offensive glass",
-			"second chance: " + p.name + " has the rebound",
-			p.name + " beats his man to the miss",
-			p.name + " tips the miss out and runs it down",
-			p.name + " gets a second effort and comes up with the board",
-			p.name + " wedges inside for the offensive rebound",
-			p.name + " taps it away from the crowd and collects it",
-			p.name + " keeps the possession alive on the glass",
-			p.name + " pulls the miss away from two defenders",
-			p.name + " comes flying in for the offensive board",
-			p.name + " works the baseline and grabs the miss",
-			p.name + " extends the possession with an offensive rebound",
-			p.name + " gets a body on his man and takes the offensive board",
-			p.name + " reads the bounce and beats everyone to it",
-			p.name + " picks the miss off the rim for another chance",
-			three
-				? p.name + " runs down the long carom for another possession"
-				: p.name + " snares the miss right at the rim",
-			p.R.hgt >= 62
-				? p.name + " goes up over everyone for the offensive board"
-				: p.name + " darts in from the perimeter for the offensive board",
-		]);
+		const R = p.R;
+		const flairRows = [
+			[
+				TIER.u * gate(Math.min(R.jmp, R.reb), 60),
+				p.name + " out-jumps two defenders for the offensive board",
+			],
+			[
+				TIER.u * gate(R.hgt, 62),
+				p.name + " goes up over everyone for the offensive board",
+			],
+			[
+				TIER.r * gate(Math.min(R.stre, R.reb), 65),
+				p.name + " pulls the miss away from two defenders",
+			],
+			[
+				TIER.u * gate(Math.min(R.spd, R.jmp), 62),
+				p.name + " comes flying in for the offensive board",
+			],
+			[
+				TIER.r * gate(Math.min(R.jmp, R.reb), 70),
+				p.name + " skies over the pack and snatches the offensive rebound",
+			],
+			[
+				TIER.e * gate(Math.min(R.jmp, R.hgt), 75),
+				p.name + " rises above the rim to rip it down for another chance",
+			],
+			[TIER.u * gate(R.reb, 65), p.name + " wins the glass again"],
+		];
+		return plainOrFlair(
+			rng,
+			[
+				p.name + " grabs the offensive rebound",
+				"offensive rebound by " + p.name,
+				p.name + " keeps it alive with an offensive board",
+				p.name + " crashes the glass and gets it back",
+				p.name + " outfights everyone for the offensive rebound",
+				"the rebound is tipped out to " + p.name,
+				p.name + " comes up with it in a scrum under the basket",
+				three
+					? p.name + " tracks down the long rebound"
+					: p.name + " tips it to himself",
+				p.name + " sneaks in for the offensive board",
+				p.name + " battles inside and comes away with the offensive rebound",
+				p.name + " gets a hand on it first for the offensive board",
+				p.R.reb >= 65
+					? p.name + " wins the scramble for another possession"
+					: p.name + " fights his way to the offensive rebound",
+				p.name + " crashes from the weak side and grabs it",
+				p.name + " wins the battle under the rim for the offensive board",
+				p.name + " out-muscles everyone for the offensive rebound",
+				p.name + " fights through the box-out and tips it to himself",
+				p.name + " keeps it alive with a tap and then grabs it",
+				p.name + " follows the miss and grabs it",
+				p.name + " is first to the ball: offensive rebound",
+				p.name + " gets inside position and pulls down the offensive board",
+				p.name + " reaches over the top for the offensive rebound",
+				p.name + " hauls in the miss for a second chance",
+				p.name + " tracks the ball off the rim and gets it back",
+				p.name + " slips inside for the offensive board",
+				p.name + " gives his team another look with the rebound",
+				p.name + " tips it twice and finally controls it",
+				p.name + " gets it back on the offensive glass",
+				"second chance: " + p.name + " has the rebound",
+				p.name + " beats his man to the miss",
+				p.name + " tips the miss out and runs it down",
+				p.name + " gets a second effort and comes up with the board",
+				p.name + " wedges inside for the offensive rebound",
+				p.name + " taps it away from the crowd and collects it",
+				p.name + " keeps the possession alive on the glass",
+				p.name + " works the baseline and grabs the miss",
+				p.name + " extends the possession with an offensive rebound",
+				p.name + " gets a body on his man and takes the offensive board",
+				p.name + " reads the bounce and beats everyone to it",
+				p.name + " picks the miss off the rim for another chance",
+				three
+					? p.name + " runs down the long carom for another possession"
+					: p.name + " snares the miss right at the rim",
+				p.name + " darts in for the offensive board",
+				p.name + " gets a second crack at it for his team",
+				p.name + " grabs the carom off the side of the rim",
+				p.name + " keeps the ball alive and then secures it",
+				p.name + " pounces on the loose ball off the rim",
+				p.name + " collects the miss on the weak side",
+				p.name + " hustles in to grab the offensive rebound",
+				p.name + " sticks his nose in there and comes up with it",
+				p.name + " grabs it before the defense can turn around",
+				"another chance: " + p.name + " grabs the miss",
+				p.name + " corrals the long bounce for his team",
+				p.name + " gets back what his team gave up",
+				p.name + " is quicker to the ball than anyone else",
+				p.name + " finds it in the crowd under the hoop",
+				p.name + " wins the fifty-fifty ball off the rim",
+			],
+			flairRows,
+		);
 	}
-	return pickV(rng, [
-		p.name + " skies for the rebound",
-		p.name + " high-points the rebound",
-		p.name + " collects the carom",
-		p.name + " grabs the rebound",
-		"defensive rebound by " + p.name,
-		p.name + " secures the board",
-		p.name + " clears the glass",
-		p.name + " boxes out and grabs it",
-		p.name + " pulls down the rebound",
-		three
-			? p.name + " gathers the long rebound"
-			: p.name + " rebounds in traffic",
-		p.name + " snatches the rebound",
-		p.name + " wrestles down the rebound in a crowd",
-		p.name + " rips down the board",
-		p.name + " ends the possession with the rebound",
-		p.R.hgt >= 65
-			? p.name + " skies over everyone for the board"
-			: p.name + " sneaks in for the defensive rebound",
-		p.name + " comes down with it",
-		p.name + " puts a body on his man and secures the board",
-		p.name + " seals off the lane and grabs it",
-		p.name + " walls off his man for the rebound",
-		p.name + " carves out space and pulls down the rebound",
-		p.name + " boxes out and lets the ball come to him",
-		p.name + " cleans it up",
-		p.name + " hauls in the rebound",
-		p.name + " has the rebound",
-		p.name + " gathers in the miss",
-		p.name + " is there for the rebound",
-		p.name + " takes it off the rim",
-		p.name + " controls the rebound",
-		p.name + " picks the miss out of the air",
-		p.name + " gets the board and looks up the floor",
-		p.name + " cradles the rebound",
-		p.name + " goes up with two hands for the board",
-		p.name + " pulls it in off the glass",
-		p.name + " tracks the miss and grabs it",
-		p.name + " reels in the rebound",
-		"rebound, " + p.name,
-		"the miss goes to " + p.name,
-		p.name + " ends up with the ball",
-		p.name + " takes the rebound",
-		p.name + " pulls down the miss",
-		p.name + " grabs the board",
-		p.name + " rebounds",
-		p.name + " is there to clean the glass",
-		p.name + " comes away with the rebound",
-		p.name + " snags the rebound",
-		p.name + " takes the miss off the glass",
-		p.name + " secures the rebound and turns up the floor",
-		p.name + " grabs the rebound and looks for the outlet",
-		p.name + " boxes out his man and takes the board",
-		p.name + " gets position and hauls it in",
-		p.name + " collects the miss",
-		p.name + " corrals the rebound",
-		p.name + " goes up and gets it",
-		p.name + " grabs it off the back rim",
-		p.name + " takes it away from a crowd of hands",
-		p.name + " rebounds and walks it up",
-		p.name + " pulls the ball down with one hand",
-		p.name + " squeezes the rebound",
-		"board, " + p.name,
-		"the rebound comes down to " + p.name,
-		three
-			? p.name + " chases down the long carom"
-			: p.name + " grabs it in the lane",
-		p.R.reb >= 65
-			? p.name + " swallows up another rebound"
-			: p.name + " comes away with the defensive board",
-		p.R.hgt < 55
-			? p.name + " darts in to grab the rebound among the big men"
-			: p.name + " reaches up and takes it",
-	]);
+	const R = p.R;
+	const flairRows = [
+		[TIER.u * gate(R.jmp, 60), p.name + " skies for the rebound"],
+		[
+			TIER.u * gate(Math.min(R.jmp, R.reb), 60),
+			p.name + " high-points the rebound",
+		],
+		[
+			TIER.u * gate(Math.min(R.hgt, R.jmp), 62),
+			p.name + " skies over everyone for the board",
+		],
+		[
+			TIER.u * gate(Math.max(R.hgt, R.jmp), 62),
+			p.name + " pulls the ball down with one hand",
+		],
+		[TIER.u * gate(R.reb, 65), p.name + " swallows up another rebound"],
+		[TIER.u * gate(R.stre, 62), p.name + " rips down the board"],
+		[
+			TIER.r * gate(Math.min(R.jmp, R.hgt), 70),
+			p.name + " goes way up and plucks it at the peak",
+		],
+		[TIER.r * gate(R.reb, 72), p.name + " vacuums up another miss"],
+		[
+			TIER.e * gate(Math.min(R.jmp, R.reb), 80),
+			p.name + " climbs the ladder and rips it out of the air",
+		],
+	];
+	return plainOrFlair(
+		rng,
+		[
+			p.name + " collects the carom",
+			p.name + " grabs the rebound",
+			"defensive rebound by " + p.name,
+			p.name + " secures the board",
+			p.name + " clears the glass",
+			p.name + " boxes out and grabs it",
+			p.name + " pulls down the rebound",
+			three
+				? p.name + " gathers the long rebound"
+				: p.name + " rebounds in traffic",
+			p.name + " snatches the rebound",
+			p.name + " wrestles down the rebound in a crowd",
+			p.name + " ends the possession with the rebound",
+			p.name + " sneaks in for the defensive rebound",
+			p.name + " comes down with it",
+			p.name + " puts a body on his man and secures the board",
+			p.name + " seals off the lane and grabs it",
+			p.name + " walls off his man for the rebound",
+			p.name + " carves out space and pulls down the rebound",
+			p.name + " boxes out and lets the ball come to him",
+			p.name + " cleans it up",
+			p.name + " hauls in the rebound",
+			p.name + " has the rebound",
+			p.name + " gathers in the miss",
+			p.name + " is there for the rebound",
+			p.name + " takes it off the rim",
+			p.name + " controls the rebound",
+			p.name + " picks the miss out of the air",
+			p.name + " gets the board and looks up the floor",
+			p.name + " cradles the rebound",
+			p.name + " goes up with two hands for the board",
+			p.name + " pulls it in off the glass",
+			p.name + " tracks the miss and grabs it",
+			p.name + " reels in the rebound",
+			"rebound, " + p.name,
+			"the miss goes to " + p.name,
+			p.name + " ends up with the ball",
+			p.name + " takes the rebound",
+			p.name + " pulls down the miss",
+			p.name + " grabs the board",
+			p.name + " rebounds",
+			p.name + " is there to clean the glass",
+			p.name + " comes away with the rebound",
+			p.name + " snags the rebound",
+			p.name + " takes the miss off the glass",
+			p.name + " secures the rebound and turns up the floor",
+			p.name + " grabs the rebound and looks for the outlet",
+			p.name + " boxes out his man and takes the board",
+			p.name + " gets position and hauls it in",
+			p.name + " collects the miss",
+			p.name + " corrals the rebound",
+			p.name + " goes up and gets it",
+			p.name + " grabs it off the back rim",
+			p.name + " takes it away from a crowd of hands",
+			p.name + " rebounds and walks it up",
+			p.name + " squeezes the rebound",
+			"board, " + p.name,
+			"the rebound comes down to " + p.name,
+			three
+				? p.name + " chases down the long carom"
+				: p.name + " grabs it in the lane",
+			p.name + " comes away with the defensive board",
+			p.R.hgt < 55
+				? p.name + " darts in to grab the rebound among the big men"
+				: p.name + " reaches up and takes it",
+			p.name + " plucks it off the rim",
+			p.name + " secures it with both hands",
+			p.name + " finishes the stop with the rebound",
+			p.name + " grabs the miss and the possession",
+			p.name + " gets the defensive board",
+			p.name + " collects it and pushes it up the floor",
+			p.name + " grabs the board in a crowd of bodies",
+			p.name + " snags the miss off the glass",
+			p.name + " finishes the defensive possession with the board",
+			p.name + " grabs the rebound on the weak side",
+			p.name + " takes the carom in stride",
+			p.name + " gets the rebound and gives it to the guard",
+			p.name + " reaches in and pulls down the miss",
+			p.name + " comes up with the board",
+			"the long bounce finds " + p.name,
+			p.name + " grabs it off the front rim",
+			p.name + " is there to finish the stop",
+			p.name + " holds his position and gathers the rebound",
+			"no second chance: " + p.name + " grabs it",
+			p.name + " cleans up the miss",
+		],
+		flairRows,
+	);
 }

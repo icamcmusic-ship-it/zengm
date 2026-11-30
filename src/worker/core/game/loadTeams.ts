@@ -69,6 +69,11 @@ import {
 	tieredBadgeSimOn,
 } from "../player/tieredBadges.ts";
 import { isValidSubArray, SUB_INDEX } from "../../../common/subRatings.ts";
+import {
+	INJURY_BODY_PARTS,
+	injuryBodyPart,
+} from "../../../common/injuryBodyPart.ts";
+import { SEASONS_TO_REVEAL } from "../../../common/playerTraits/scouting.ts";
 import { ALL_STAR_HEALTHY_GAMES } from "../allStar/weekend.ts";
 import { careerAgingOn, oldAgeMinutesCap } from "../player/careerAging.ts";
 import {
@@ -528,6 +533,20 @@ export const processTeam = async (
 		// ("that's a new career high"): see common/pbpFlavor/career.ts. The sim itself never reads it. Not for the All-Star Game, whose stats
 		// don't count
 		if (__SPORT === "basketball" && !allStarGame && pbpText) {
+			// His first game back from an injury this season (injury record's back flag): [team games missed, body part], for the
+			// play-by-play's "returns tonight after missing 12 games" (pbpGameContext.ts)
+			const lastInjury = p.injuries?.at(-1);
+			if (
+				lastInjury?.back === false &&
+				lastInjury.season === g.get("season") &&
+				p.injury.gamesRemaining === 0 &&
+				(lastInjury.missed ?? 0) >= 2
+			) {
+				(p2 as any).pbpReturn = [
+					lastInjury.missed,
+					INJURY_BODY_PARTS.indexOf(injuryBodyPart(lastInjury.type)),
+				];
+			}
 			(p2 as any).pbpCareer = careerFromStats(p.stats, {
 				season: g.get("season"),
 				draftYear: p.draft?.year,
@@ -555,7 +574,15 @@ export const processTeam = async (
 				// Temper, for the trash talk in the play-by-play text only (pbpFlavor/trashTalk.ts)
 				(p2 as any).pbpRatings.temper = traitEffects.scores.temper;
 				// and a few more for the wording of the play-by-play (pbpFlavor/story.ts)
-				for (const key of PBP_TRAIT_KEYS) {
+				// (Consistency is a hidden trait: only for the wording once it is revealed, after SEASONS_TO_REVEAL seasons)
+				const revealed =
+					new Set(
+						(p.stats ?? []).filter((r) => !r.playoffs).map((r) => r.season),
+					).size >= SEASONS_TO_REVEAL;
+				for (const key of [
+					...PBP_TRAIT_KEYS,
+					...(revealed ? ["consistency"] : []),
+				]) {
 					const v = (traitEffects.scores as Record<string, number>)[key];
 					if (typeof v === "number") {
 						(p2 as any).pbpRatings[key] = v;

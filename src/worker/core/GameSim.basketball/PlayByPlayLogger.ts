@@ -16,7 +16,8 @@ export type FgMissType =
 	| "missMidRange"
 	| "missTp"
 	| "missTipIn";
-export type FgMakeNormalType = // fgAtRim/AndOne, ft,fgPutBack/AndOne excluded because they are handled separately
+export type FgMakeNormalType =
+	// fgAtRim/AndOne, ft,fgPutBack/AndOne excluded because they are handled separately
 	| "fgLowPost"
 	| "fgLowPostAndOne"
 	| "fgMidRange"
@@ -134,6 +135,9 @@ type PlayByPlayEventInputNoScore =
 			clock: number;
 			// Seconds the possession had lasted when the play happened. Only used to word the play-by-play, never by the sim.
 			poss?: number;
+			// The shot's matchup defender (Matchup Defense) and, at the rim, the help defender who rotated over. Wording only
+			pidDef?: number;
+			pidHelp?: number;
 	  }
 	| {
 			type: "jumpBall";
@@ -149,6 +153,7 @@ type PlayByPlayEventInputNoScore =
 			clock: number;
 			desperation: boolean;
 			poss?: number;
+			pidDef?: number;
 	  }
 	| {
 			type: "fgaTipIn";
@@ -157,6 +162,8 @@ type PlayByPlayEventInputNoScore =
 			clock: number;
 			pidPass: number;
 			poss?: number;
+			pidDef?: number;
+			pidHelp?: number;
 	  }
 	| {
 			type: "gameOver";

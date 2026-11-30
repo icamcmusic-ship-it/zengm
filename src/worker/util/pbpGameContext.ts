@@ -13,6 +13,9 @@ import g from "./g.ts";
 // needed (0: not a playoff series), home wins over the away team this regular season, away wins over the home team, a rematch of last
 // season's playoffs (0 none, 1 a series, 2 the finals)]
 export const PBP_STAKES_MARKER = 9102;
+// Then, when any player is back from an injury tonight, PBP_RETURNS_MARKER, how many, and for each [pid, team games missed, body part
+// (common/injuryBodyPart.ts INJURY_BODY_PARTS index)] (loadTeams.ts pbpReturn; story.ts parseReturns)
+export const PBP_RETURNS_MARKER = 9103;
 
 export const setPbpGameContext = async (
 	schedule: readonly {
@@ -86,6 +89,24 @@ export const setPbpGameContext = async (
 			const st = stakes(matchup.homeTid, matchup.awayTid);
 			if (st) {
 				home.pbpGame.push(PBP_STAKES_MARKER, ...st);
+			}
+			const returns: number[] = [];
+			for (const t of [home, away]) {
+				for (const p of t.player ?? []) {
+					const r = p.pbpReturn;
+					if (
+						Array.isArray(r) &&
+						typeof p.id === "number" &&
+						Number.isInteger(r[0]) &&
+						Number.isInteger(r[1]) &&
+						r[1] >= 0
+					) {
+						returns.push(p.id, r[0], r[1]);
+					}
+				}
+			}
+			if (returns.length > 0) {
+				home.pbpGame.push(PBP_RETURNS_MARKER, returns.length / 3, ...returns);
 			}
 		}
 		// Who has played for the other team (loadTeams: pbpTids, the other teams of his regular season stats rows)

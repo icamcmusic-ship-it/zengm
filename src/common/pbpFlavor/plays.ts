@@ -163,7 +163,7 @@ export const nonShootingFoul = (
 		]);
 		return `${x[1]} (${tag}). ${state}, so ${opts.shooter.name} ${pickV(rng, opts.oneAndOne ? ["heads to the line for a one-and-one", "will shoot the one-and-one", "goes to the line for a one-and-one", "gets a one-and-one at the line", "steps to the line for the one-and-one"] : ["heads to the line", "goes to the line for two", "will shoot two", "gets two free throws at the line", "steps to the line for a pair", "shoots a pair at the line"])}.`;
 	}
-	return `${x[1]} (${tag}). ${pickV(rng, [`Side out, ${ball} ball.`, `${cap(ballTeam)} inbound from the sideline.`, `Baseline inbound for ${ballTeam}.`, `${ball} ball.`, `${cap(ballTeam)} keep it.`, `${ball} will inbound.`, `${ball} ball out of bounds.`, `${cap(ballTeam)} take it out on the side.`, `No shots; ${ball} ball.`, `Not in the bonus yet: ${ball} ball.`, `${cap(ballTeam)} reset on the side.`, `${cap(ballTeam)} get it back on the sideline.`, `Sideline out for ${ballTeam}.`, `${cap(ballTeam)} inbound on the side.`, `${cap(ballTeam)} keep possession.`, `No free throws; ${ballTeam} inbound.`, `${cap(ballTeam)} will take it out.`, `${ball} ball on the side.`])}`;
+	return `${x[1]} (${tag}). ${pickV(rng, [`Side out, ${ball} ball.`, `${cap(ballTeam)} inbound from the sideline.`, `Baseline inbound for ${ballTeam}.`, `${ball} ball.`, `${cap(ballTeam)} keep it.`, `${ball} will inbound.`, `${ball} ball out of bounds.`, `${cap(ballTeam)} take it out on the side.`, `No shots; ${ball} ball.`, `Not in the bonus yet: ${ball} ball.`, `${cap(ballTeam)} reset on the side.`, `${cap(ballTeam)} get it back on the sideline.`, `Sideline out for ${ballTeam}.`, `${cap(ballTeam)} inbound on the side.`, `${cap(ballTeam)} keep possession.`, `No free throws; ${ballTeam} inbound.`, `${cap(ballTeam)} will take it out.`, `${ball} ball on the side.`, `${cap(ballTeam)} inbound from the side.`, `Ball out on the side to ${ballTeam}.`, `${cap(ballTeam)} start over on the sideline.`, `It's a side out for ${ballTeam}.`, `${cap(ballTeam)} hang on to it.`, `Possession stays with ${ballTeam}.`, `${cap(ballTeam)} get it out of bounds.`, `No trip to the line; ${ballTeam} inbound.`, `${cap(ballTeam)} will throw it in from the side.`, `Out on the sideline: ${ballTeam}.`, `${cap(ballTeam)} retain the ball.`, `The ball stays with ${ballTeam}.`])}`;
 };
 
 // A shooting foul: the shooter, the fouler and what it was on
@@ -672,6 +672,33 @@ export const substitution = (
 			`${cap(teamName)} bring ${a.name} off the bench for ${b.name}.`,
 			`${a.name} is on, ${b.name} is off.`,
 			`${b.name} catches his breath on the bench; ${a.name} steps in.`,
+			`${a.name} pulls off the warmup and checks in for ${b.name}.`,
+			`${b.name} heads off the floor; ${a.name} takes his spot.`,
+			`${a.name} is sent in to relieve ${b.name}.`,
+			`Time for ${b.name} to sit; ${a.name} is in.`,
+			`${a.name} comes off the pine for ${b.name}.`,
+			`${b.name} gets a blow, and ${a.name} picks up his minutes.`,
+			`${a.name} into the game, ${b.name} to the bench.`,
+			`${b.name} heads for a towel and a seat; ${a.name} goes in.`,
+			`The coach sends ${a.name} to the table for ${b.name}.`,
+			`${a.name} steps onto the floor in place of ${b.name}.`,
+			`${b.name} exits, and ${a.name} enters.`,
+			`${a.name} relieves ${b.name}.`,
+			// (like for like: a big for a big, a guard for a guard)
+			...(/^(C|FC|PF)$/.test(a.pos) && /^(C|FC|PF)$/.test(b.pos)
+				? [
+						`${a.name} takes over in the middle for ${b.name}.`,
+						`Big for big: ${a.name} in for ${b.name}.`,
+						`${a.name} comes in to man the paint while ${b.name} rests.`,
+					]
+				: []),
+			...(/^(PG|SG|G)$/.test(a.pos) && /^(PG|SG|G)$/.test(b.pos)
+				? [
+						`${a.name} takes over the backcourt duties from ${b.name}.`,
+						`${a.name} comes in to run things while ${b.name} sits.`,
+						`A new ball handler: ${a.name} for ${b.name}.`,
+					]
+				: []),
 		]);
 	}
 	const off = (b: FPlayer | undefined) => (b ? b.name : "a teammate");
@@ -710,6 +737,16 @@ export const substitution = (
 		many
 			? `${cap(teamName)} change most of the lineup: ${list}.`
 			: `Two changes for ${teamName}: ${list}.`,
+		`${cap(teamName)} make a move: ${list}.`,
+		`Some rotation for ${teamName}: ${list}.`,
+		`Bodies in and out for ${teamName}: ${list}.`,
+		`${cap(teamName)} go deeper into the bench: ${list}.`,
+		`New personnel for ${teamName}: ${list}.`,
+		`Reinforcements for ${teamName}: ${list}.`,
+		`The ${bare(teamName)} bench stirs: ${list}.`,
+		`${cap(teamName)} check in a new group: ${list}.`,
+		`On the ${bare(teamName)} side, ${list}.`,
+		`${cap(teamName)} shake it up: ${list}.`,
 	]);
 };
 
@@ -784,6 +821,14 @@ export const timeoutText = (
 		`${cap(team)} want time`,
 		`${cap(team)} signal for a timeout`,
 		`Timeout called by ${team}`,
+		`${cap(team)} call time`,
+		`The ${bare(team)} bench signals for time`,
+		`${cap(team)} take a break with a timeout`,
+		`Whistle: timeout, ${bare(team)}`,
+		`${cap(team)} burn a timeout`,
+		`The ${bare(team)} coach calls time`,
+		`${cap(team)} ask for time`,
+		`Play stops; ${team} want a timeout`,
 	]);
 	return `${head}${why} (${left}).${adv}`;
 };

@@ -23,8 +23,10 @@ for (const [i, c] of [...ALPHABET].entries()) {
 // the game (career.ts: games played, career and season highs, career totals; a flag, then CAREER_LENGTH numbers, 0 = not known).
 // 4: then the game's context (worker/util/pbpGameContext.ts: each team's record, streak and rank coming in; a count, then the numbers), and
 // each player also has his extra ratings and traits for the wording (story.ts EXTRA_KEYS: a count, then each one, 0 = none).
-// Version 1, 2 and 3 strings still decode
-const VERSION = 4;
+// 5: each shot attempt also has its matchup defender (pidDef, Matchup Defense on) and, at the rim, the help defender who rotated over
+// (pidHelp); one character each when missing. Older strings decode without them
+// Version 1, 2, 3 and 4 strings still decode
+const VERSION = 5;
 
 // Stats, most common first. Keep in sync with STORED_STATS in GameSim.basketball/PlayByPlayLogger.ts. Never reorder: stored games use these
 const STATS = [
@@ -55,21 +57,24 @@ const FIRST_EVENT_CODE = CODE_STAT_ANY + 4;
 
 // t: team, p: player, c: clock, f: hundredths (possession length), n: integer, b: boolean, a: players, e: one of a few strings
 type Kind = "t" | "p" | "c" | "f" | "n" | "b" | "a" | `e:${string}`;
-type Field = [string, Kind];
+// (an optional third element: the first version with the field; older strings don't have it)
+type Field = [string, Kind] | [string, Kind, number];
 
 const T: Field = ["t", "t"];
 const P: Field = ["pid", "p"];
 const C: Field = ["clock", "c"];
 const POSS: Field = ["poss", "f"];
 const PERIOD: Field = ["period", "n"];
+const DEF: Field = ["pidDef", "p", 5];
+const HELP: Field = ["pidHelp", "p", 5];
 
 // Event types and their fields. Never reorder or remove: stored games use these codes. New types go at the end
 const SCHEMAS: [string, Field[]][] = [
 	["sub", [T, ["pids", "a"], ["pidsOff", "a"], C]],
 	["drb", [T, P, C]],
-	["fgaAtRim", [T, P, C, POSS]],
-	["fgaMidRange", [T, P, C, POSS]],
-	["fgaTp", [T, P, C, ["desperation", "b"], POSS]],
+	["fgaAtRim", [T, P, C, POSS, DEF, HELP]],
+	["fgaMidRange", [T, P, C, POSS, DEF]],
+	["fgaTp", [T, P, C, ["desperation", "b"], POSS, DEF]],
 	["missTp", [T, P, C]],
 	[
 		"fgAtRim",
@@ -81,7 +86,7 @@ const SCHEMAS: [string, Field[]][] = [
 	["orb", [T, P, C]],
 	["ft", [T, P, C, PERIOD, ["tech", "b"]]],
 	["missAtRim", [T, P, C]],
-	["fgaLowPost", [T, P, C, POSS]],
+	["fgaLowPost", [T, P, C, POSS, DEF]],
 	["tov", [T, P, ["outOfBounds", "b"], C, POSS]],
 	["stl", [T, P, ["pidTov", "p"], ["outOfBounds", "b"], C, POSS]],
 	["pfNonShooting", [T, P, C]],
@@ -106,9 +111,9 @@ const SCHEMAS: [string, Field[]][] = [
 	["blkTp", [T, P, C]],
 	["blkTipIn", [T, P, C]],
 	["blkPutBack", [T, P, C]],
-	["fgaTpFake", [T, P, C, ["desperation", "b"], POSS]],
-	["fgaTipIn", [T, P, C, ["pidPass", "p"], POSS]],
-	["fgaPutBack", [T, P, C, POSS]],
+	["fgaTpFake", [T, P, C, ["desperation", "b"], POSS, DEF]],
+	["fgaTipIn", [T, P, C, ["pidPass", "p"], POSS, DEF, HELP]],
+	["fgaPutBack", [T, P, C, POSS, DEF, HELP]],
 	["fgTipIn", [T, P, C, ["pidAst", "p"], ["pidFoul", "p"], PERIOD]],
 	["fgTipInAndOne", [T, P, C, ["pidAst", "p"], ["pidFoul", "p"], PERIOD]],
 	["fgPutBack", [T, P, C, ["pidFoul", "p"], PERIOD]],
@@ -276,7 +281,11 @@ const unzigzag = (x: number) => (x % 2 === 0 ? x / 2 : -(x + 1) / 2);
 
 // The sim's events (as PlayByPlayLogger logged them, starting with the init event) to a string. Minutes and the other stats the text
 // doesn't use are left out
-export const encodePlayByPlay = (events: readonly any[]): string => {
+export const encodePlayByPlay = (
+	events: readonly any[],
+	// (for tests: an older version, without the fields that came later; versions 4 and 5 differ only in those)
+	version: 4 | 5 = VERSION,
+): string => {
 	const players: StoredPlayer[] = [];
 	const index = new Map<number, number>();
 	const init = events.find((e) => e?.type === "init");
@@ -411,7 +420,10 @@ export const encodePlayByPlay = (events: readonly any[]): string => {
 			const schema = SCHEMA_BY_TYPE.get(e.type);
 			if (schema && fits(e, schema.fields, schema.keys)) {
 				body.num(schema.code);
-				for (const [key, kind] of schema.fields) {
+				for (const [key, kind, since] of schema.fields) {
+					if (since !== undefined && version < since) {
+						continue;
+					}
 					const v = e[key];
 					if (kind === "t") {
 						body.num(v === undefined ? 2 : v);
@@ -454,7 +466,7 @@ export const encodePlayByPlay = (events: readonly any[]): string => {
 	}
 
 	const head = new Writer(1);
-	head.num(VERSION);
+	head.num(version);
 	const rivalry = init?.boxScore?.[0]?.pbpRivalry;
 	head.num(isInt(rivalry) ? rivalry : 0);
 	const game: unknown = init?.boxScore?.[0]?.pbpGame;
@@ -621,7 +633,10 @@ export const decodePlayByPlay = (
 		}
 		const [type, fields] = schema;
 		const e: any = { type };
-		for (const [key, kind] of fields) {
+		for (const [key, kind, since] of fields) {
+			if (since !== undefined && version < since) {
+				continue;
+			}
 			const v = r.num();
 			if (kind === "t") {
 				if (v !== 2) {

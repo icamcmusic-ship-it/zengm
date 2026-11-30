@@ -6,6 +6,7 @@
    The layer only words what the sim logged. It never reads or writes the sim's state and never uses Math.random: choices come from a
    separate generator seeded with the game id and the position of the event (see rng.ts), so the same game always reads the same and
    the result of a game cannot depend on its wording. */
+import { DefenseNotes } from "./content6.ts";
 import type { PlayByPlayEventOutput } from "../../worker/core/GameSim.basketball/PlayByPlayLogger.ts";
 import {
 	alleyOop as _alleyOop,
@@ -242,6 +243,8 @@ type Attempt = {
 	desperation: boolean;
 	clock: number;
 	pidPass: number | undefined;
+	// the matchup defender (stored version 5; undefined for older games and without Matchup Defense)
+	pidDef?: number;
 };
 
 type ShotMeta = {
@@ -644,6 +647,8 @@ export class FlavorSession {
 	private stakes: Stakes | undefined;
 	private clutchFramed = false;
 	private chargesDrawn = new Map<number, number>();
+	// content6: a defender's own night and help-side rotations (the shot's pidDef / pidHelp)
+	private defense: DefenseNotes;
 
 	constructor(init: FlavorInit) {
 		this.context = init.context ?? {};
@@ -667,6 +672,7 @@ export class FlavorSession {
 			...this.context,
 			female: init.female,
 		});
+		this.defense = new DefenseNotes(init.gid);
 		this.gid = init.gid;
 		this.numPeriods = init.numPeriods;
 		this.quarterLength = init.quarterLength;
@@ -1145,6 +1151,7 @@ export class FlavorSession {
 		this.prevScore = [score[0], score[1]];
 		const ev: any = e;
 		const pendingShooter = this.pending?.pid;
+		this.defense.observe(ev);
 		let res: FlavorResult | "silent" | undefined;
 
 		switch (e.type) {
@@ -1173,6 +1180,7 @@ export class FlavorSession {
 					desperation: !!ev.desperation,
 					clock: ev.clock,
 					pidPass: ev.pidPass,
+					pidDef: typeof ev.pidDef === "number" ? ev.pidDef : undefined,
 				};
 				// (the ball is theirs: nothing to word until the shot has an outcome)
 				res = "silent";
@@ -1305,6 +1313,16 @@ export class FlavorSession {
 				run: this.run,
 				playoffs: this.context.playoffs,
 				rivalry: this.context.rivalry,
+			});
+		}
+		// (before the career and story notes: those are added after it, so a game without them reads the same up to them)
+		if (typeof res === "object" && this.story.active) {
+			this.defense.check({
+				idx: this.idx,
+				ev,
+				res,
+				pl: (pid) => this.pl(pid),
+				female: this.female,
 			});
 		}
 		if (typeof res === "object" && this.career.active) {
@@ -2520,6 +2538,11 @@ export class FlavorSession {
 				this.lateInShotClock(att) &&
 				!/shot clock|wide-open/.test(core) &&
 				rng.random() < 0.4;
+			// content6: a block by the shooter's own defender is never worded as help-side, a block by someone else more often is
+			ctx.help =
+				blocked && att?.pidDef !== undefined
+					? att.pidDef !== blocker?.pid
+					: undefined;
 			text =
 				core +
 				(lateClock ? lateClockMiss(rng) : "") +
@@ -4672,6 +4695,11 @@ export class FlavorSession {
 	// The storyline calls made so far (story.ts), for tests
 	storyCalls() {
 		return this.story.calls;
+	}
+
+	// For tests: the defense calls made so far
+	defenseCalls() {
+		return this.defense.calls;
 	}
 
 	debugLog() {

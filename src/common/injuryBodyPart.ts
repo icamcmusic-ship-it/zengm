@@ -25,6 +25,9 @@ const BODY_PARTS: [string, RegExp][] = [
 	],
 ];
 
+// Every body part injuryBodyPart can return, in a fixed order (the play-by-play stores the index: never reorder)
+export const INJURY_BODY_PARTS = [...BODY_PARTS.map(([part]) => part), "Other"];
+
 export const injuryBodyPart = (type: string): string => {
 	for (const [part, regex] of BODY_PARTS) {
 		if (regex.test(type)) {

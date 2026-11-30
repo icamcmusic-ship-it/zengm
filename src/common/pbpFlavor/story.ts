@@ -48,6 +48,8 @@ export const EXTRA_KEYS = [
 	"former",
 	"lft",
 	...Object.values(PBP_BADGE_KEYS),
+	// the Consistency trait (low: streaky), for "a streaky shooter, and tonight he's hot"
+	"consistency",
 ] as const;
 type ExtraKey = (typeof EXTRA_KEYS)[number];
 
@@ -110,6 +112,55 @@ export const parseStakes = (raw: unknown): Stakes | undefined => {
 		}
 	}
 	return undefined;
+};
+
+// Back from an injury tonight (worker/util/pbpGameContext.ts): after this marker, how many, then for each [pid, team games missed, body
+// part (common/injuryBodyPart.ts INJURY_BODY_PARTS index)]
+const RETURNS_MARKER = 9103;
+const BODY_PART_WORDS = [
+	"a knee injury",
+	"an ankle injury",
+	"a foot injury",
+	"a leg injury",
+	"a hip injury",
+	"a back injury",
+	"an injury to his core",
+	"a shoulder injury",
+	"an arm injury",
+	"a hand injury",
+	"a head injury",
+	"an injury",
+];
+export type InjuryReturn = { missed: number; what: string };
+export const parseReturns = (raw: unknown): Map<number, InjuryReturn> => {
+	const out = new Map<number, InjuryReturn>();
+	if (!Array.isArray(raw)) {
+		return out;
+	}
+	for (let i = 12; i + 1 < raw.length; i++) {
+		if (raw[i] === RETURNS_MARKER) {
+			const n = raw[i + 1];
+			if (!Number.isInteger(n) || n <= 0 || i + 2 + 3 * n > raw.length) {
+				return out;
+			}
+			for (let j = 0; j < n; j++) {
+				const [pid, missed, part] = raw.slice(i + 2 + 3 * j, i + 5 + 3 * j);
+				if (
+					Number.isInteger(pid) &&
+					Number.isInteger(missed) &&
+					missed >= 1 &&
+					missed < 1000
+				) {
+					out.set(pid, {
+						missed,
+						what: BODY_PART_WORDS[part] ?? "an injury",
+					});
+				}
+			}
+			return out;
+		}
+	}
+	return out;
 };
 
 // Coaching systems (worker/core/staff/systems.ts applyCoachSystems): after this marker in the game context, each team's offense and defense
@@ -217,7 +268,10 @@ export type StoryKind =
 	| "garbage"
 	| "benchMob"
 	| "system"
-	| "badge";
+	| "badge"
+	| "returns"
+	| "returnsScores"
+	| "streaky";
 
 export type StoryEnv = {
 	idx: number;
@@ -285,6 +339,10 @@ export class StoryNotes {
 	// players who came in after garbage time started
 	private garbageSubs = new Set<number>();
 	private debuted = new Set<number>();
+	// back from an injury tonight, and who has been worded (on the floor, then first basket)
+	private returns = new Map<number, InjuryReturn>();
+	private returnSaid = new Set<number>();
+	private returnScored = new Set<number>();
 	readonly active: boolean;
 	readonly calls: { idx: number; pid?: number; kind: StoryKind }[] = [];
 
@@ -323,6 +381,9 @@ export class StoryNotes {
 		}
 		this.game = opts.exhibition ? undefined : parseGameContext(opts.game);
 		this.systems = opts.exhibition ? undefined : parseCoachSystems(opts.game);
+		if (!opts.exhibition) {
+			this.returns = parseReturns(opts.game);
+		}
 		// (never in the All-Star Game: no records, no debuts, no storylines)
 		this.active = !opts.exhibition;
 	}
@@ -448,6 +509,14 @@ export class StoryNotes {
 		for (const p of starters) {
 			if (this.isDebut(p.pid)) {
 				this.debuted.add(p.pid);
+			}
+		}
+		const back = starters.find((p) => this.returns.has(p.pid));
+		if (back && bits.length < 2) {
+			const line = this.returnLine(rng, back, true);
+			if (line) {
+				bits.push(line);
+				this.calls.push({ idx: env.idx, pid: back.pid, kind: "returns" });
 			}
 		}
 		if (bits.length < 2) {
@@ -645,6 +714,37 @@ export class StoryNotes {
 		return lines.length > 0 ? lines.slice(0, 2).join(" ") : undefined;
 	}
 
+	// "X returns tonight after missing 12 games with an ankle injury" (once a player)
+	private returnLine(rng: Rng, p: FPlayer, start: boolean) {
+		const r = this.returns.get(p.pid);
+		if (!r || this.returnSaid.has(p.pid)) {
+			return undefined;
+		}
+		this.returnSaid.add(p.pid);
+		const games = `${r.missed} ${r.missed === 1 ? "game" : "games"}`;
+		const what = this.female ? r.what.replace(" his ", " her ") : r.what;
+		const long = r.missed >= 15;
+		return rng.pick(
+			start
+				? [
+						`${p.name} returns tonight after missing ${games} with ${what}, and ${this.he()} starts.`,
+						`${p.name} is back in the starting lineup after ${games} out with ${what}.`,
+						`Welcome back, ${p.name}: ${games} missed with ${what}, and ${this.he()}'s starting tonight.`,
+						long
+							? `A long road back for ${p.name}, out ${games} with ${what}; ${this.he()} starts tonight.`
+							: `${p.name} has missed the last ${games} with ${what}, but ${this.he()}'s back and starting.`,
+					]
+				: [
+						`${p.name} checks in for the first time since missing ${games} with ${what}.`,
+						`${p.name} is back on the floor after ${games} out with ${what}.`,
+						`First action in ${games} for ${p.name}, back from ${what}.`,
+						long
+							? `${p.name} returns from ${what} after ${games} out, and the crowd notices.`
+							: `${p.name}, out the last ${games} with ${what}, gets back on the court.`,
+					],
+		);
+	}
+
 	private isDebut(pid: number) {
 		const c = this.careers.get(pid);
 		return !!c && c.complete && c.rookie && c.gp === 0 && !this.playoffs;
@@ -659,6 +759,18 @@ export class StoryNotes {
 			for (const pid of on) {
 				this.garbageSubs.add(pid);
 			}
+		}
+		const back = on.find(
+			(pid) => this.returns.has(pid) && !this.returnSaid.has(pid),
+		);
+		if (back !== undefined) {
+			this.record(
+				env,
+				"returns",
+				back,
+				this.returnLine(rng, env.pl(back), false),
+			);
+			return;
 		}
 		const debut = on.find((pid) => this.isDebut(pid) && !this.debuted.has(pid));
 		if (debut !== undefined) {
@@ -719,6 +831,62 @@ export class StoryNotes {
 		const close = Math.abs(env.score[0] - env.score[1]) <= 4;
 
 		// (the once-a-game calls first: they skip the spacing)
+		// a streaky shooter (Consistency trait 30 or lower) on a hot night: 15+ points by halftime, or 4+ threes
+		const cons = this.x(pid, "consistency");
+		if (
+			cons !== undefined &&
+			cons <= 30 &&
+			!this.said.has(`streaky${pid}`) &&
+			((pts >= 15 && env.period <= Math.floor(env.numPeriods / 2)) ||
+				(three && (env.stat(pid) as any)?.tp >= 4))
+		) {
+			if (
+				this.record(
+					env,
+					"streaky",
+					pid,
+					this.pick(rng, [
+						`${p.name} can run hot and cold, and tonight ${this.he()}'s hot.`,
+						`When ${p.name} gets going, look out: a streaky shooter on one of ${this.his()} good nights.`,
+						`${p.name} is a streaky scorer, and this is one of the streaks.`,
+						`The streaky ${p.name} has found it tonight.`,
+						`${p.name} is in one of those moods where everything goes in.`,
+						`Hot and cold is ${p.name}'s reputation; tonight it's all hot.`,
+					]),
+					`streaky${pid}`,
+				)
+			) {
+				return;
+			}
+		}
+		// his first basket back from an injury
+		if (
+			this.returnSaid.has(pid) &&
+			!this.returnScored.has(pid) &&
+			!this.debuted.has(pid)
+		) {
+			this.returnScored.add(pid);
+			const r = this.returns.get(pid)!;
+			if (
+				this.record(
+					env,
+					"returnsScores",
+					pid,
+					this.pick(rng, [
+						`${p.name}'s first basket since coming back.`,
+						`And ${p.name} is on the board in ${this.his()} first game back.`,
+						`First points for ${p.name} after ${r.missed} ${r.missed === 1 ? "game" : "games"} out.`,
+						`${p.name} gets one to go in his return.`.replace(
+							" his ",
+							` ${this.his()} `,
+						),
+						`Good to see: ${p.name} scores in ${this.his()} first game back.`,
+					]),
+				)
+			) {
+				return;
+			}
+		}
 		// making his old team pay
 		if (
 			this.x(pid, "former") === 1 &&

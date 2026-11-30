@@ -1893,6 +1893,8 @@ export type PlayerInjuryRecord = {
 	missed?: number;
 	// Times he re-aggravated it (the same record is extended instead of a new one)
 	aggravated?: number;
+	// false from when it's over until his next game (the play-by-play's "returns tonight after missing 12 games"); then removed
+	back?: false;
 	treatment?: InjuryTreatment;
 	// Setbacks during the recovery
 	setbacks?: number;
