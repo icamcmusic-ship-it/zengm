@@ -87,7 +87,7 @@ describe("Sim-Calibrated Ovr", () => {
 		}
 	});
 
-	test("on: same scale for an average player, height and speed count more, basketball IQ less", () => {
+	test("on: same scale for an average player, height counts at least as much, basketball IQ less", () => {
 		resetG();
 		g.setWithoutSavingToDB("ovrV2", false);
 		const stockBase = ovr(base as any);
@@ -99,7 +99,9 @@ describe("Sim-Calibrated Ovr", () => {
 		const v2Iq = ovr({ ...base, oiq: 70, diq: 70 } as any) - v2Base;
 		const v2Hgt = ovr({ ...base, hgt: 67 } as any) - v2Base;
 		assert.isBelow(v2Iq, stockIq);
-		assert.isAbove(v2Hgt, stockHgt);
+		// (ratings audit 2 re-fit: with the at-rim rebalance height is worth less in the sim, so v2 counts it about as the stock formula
+		// does, +4 for +17 height, no longer more)
+		assert.isAtLeast(v2Hgt, stockHgt);
 	});
 
 	test("on: works with Expanded Ratings on, and toggling it barely moves a player", () => {
