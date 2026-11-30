@@ -22,6 +22,8 @@ import {
 } from "../player/injuryRecovery.ts";
 import { careerAgingOn } from "../player/careerAging.ts";
 import { userRunsTeam } from "../../util/userRunsTeam.ts";
+import { faRealismOn, getAgentInfo } from "./faRealism.ts";
+import { CAP_EXCEPTIONS } from "../../../common/capExceptions.ts";
 
 // After the season has already started, free agents ask for a short contract. Very cheap players ask for the shortest possible contract, everyone else asks for an extra season.
 export const getInSeasonContractExp = (
@@ -113,6 +115,16 @@ const UNWANTED_DECAY = {
 	pricedOut: { regularSeason: 0.35, freeAgency: 0.08 },
 };
 
+// Realistic Free Agency (setting): a good player priced out of the market holds his price. In the regular season he gives up at most
+// this share a day (not 35%), and a top 100 player (league-wide, by value) never asks less than the room exception, a top 60 one in
+// free agency never less than the mid-level exception: what over the cap teams can still pay. Otherwise stars went unsigned into the
+// season and then signed for 10% of their ask (docs/audit-free-agency.md #2)
+const REALISM_PRICED_OUT_DECAY_IN_SEASON = 0.1;
+const REALISM_FLOORS = [
+	{ rank: 60, freeAgencyOnly: true, exception: "nonTaxpayerMle" },
+	{ rank: 100, freeAgencyOnly: false, exception: "room" },
+] as const;
+
 /**
  * Decrease contract demands for all free agents.
  *
@@ -139,9 +151,37 @@ const decreaseDemands = async () => {
 			: undefined;
 	const injuryDepthEnabled = isInjuryDepthEnabled();
 
+	const realism = faRealismOn() && market !== undefined;
+	let rankByPid: Map<number, number> | undefined;
+	if (realism) {
+		rankByPid = new Map(
+			(
+				await idb.cache.players.indexGetAll("playersByTid", [
+					PLAYER.FREE_AGENT,
+					Infinity,
+				])
+			)
+				.sort((a, b) => b.value - a.value)
+				.map((p, i) => [p.pid, i]),
+		);
+	}
+	const realismFloor = (p: Player) => {
+		const rank = rankByPid?.get(p.pid) ?? Infinity;
+		for (const row of REALISM_FLOORS) {
+			if (rank < row.rank && (!row.freeAgencyOnly || !inSeason)) {
+				return Math.round(
+					CAP_EXCEPTIONS[row.exception].capFraction * g.get("salaryCap"),
+				);
+			}
+		}
+		return 0;
+	};
+
 	for (const p of players) {
 		const contractDemand = getContractDemand(p);
 		const unwanted = market?.unwanted(p) ?? false;
+		// The market floor never raises what he asks
+		const demandBefore = contractDemand.amount;
 
 		const baseAmount = 50 * Math.sqrt(g.get("maxContract") / 20000);
 
@@ -157,10 +197,17 @@ const decreaseDemands = async () => {
 		if (unwanted && market) {
 			// Nobody is going to pay him this, so come down faster: give up a share of what he asks above the minimum each day
 			const belowReplacement = p.value < market.replacementValue;
-			const decay =
+			let decay =
 				UNWANTED_DECAY[belowReplacement ? "belowReplacement" : "pricedOut"][
 					inSeason ? "regularSeason" : "freeAgency"
 				];
+			if (realism && !belowReplacement) {
+				if (inSeason) {
+					decay = Math.min(decay, REALISM_PRICED_OUT_DECAY_IN_SEASON);
+				}
+				// Agent personalities: hard-liners come down slower, quick closers faster
+				decay = Math.min(0.9, decay * getAgentInfo(p).decayMult);
+			}
 			contractDemand.amount = Math.min(
 				contractDemand.amount,
 				minContract + (1 - decay) * (contractDemand.amount - minContract),
@@ -176,11 +223,14 @@ const decreaseDemands = async () => {
 
 		if (unwanted && market && p.value >= market.replacementValue) {
 			// A good player priced out of the market (asking for more than his share of AI teams' cap space) comes down only as far as what that team could pay. Not rounded, so he fits. But if that's barely more than the minimum, he just takes the minimum like anyone else close to it. Otherwise he'd sit a few thousand dollars above the minimum (like $1.205M with a $1.2M minimum), which over the cap teams can't sign since only exact minimum contracts are allowed over the cap.
-			const marketAmount = market.getMarket(p);
+			let marketAmount = market.getMarket(p);
+			if (realism) {
+				marketAmount = Math.max(marketAmount, realismFloor(p));
+			}
 			if (marketAmount >= minContract * 1.1) {
 				contractDemand.amount = Math.max(
 					contractDemand.amount,
-					Math.floor(marketAmount),
+					Math.floor(Math.min(marketAmount, demandBefore)),
 				);
 			}
 		}

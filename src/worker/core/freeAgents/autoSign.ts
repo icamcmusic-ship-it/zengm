@@ -24,6 +24,10 @@ import {
 	recordCapExceptionSigning,
 } from "../contract/capExceptions.ts";
 import { userRunsTeam } from "../../util/userRunsTeam.ts";
+import type { Player } from "../../../common/types.ts";
+import type { GmWeights } from "../../../common/gmPersonality.ts";
+import { faRealismOn } from "./faRealism.ts";
+import { offersAutoSign } from "./offers.ts";
 
 /**
  * AI teams sign free agents.
@@ -34,7 +38,7 @@ import { userRunsTeam } from "../../util/userRunsTeam.ts";
  * @return {Promise}
  */
 // Career Aging: for a contender, every free agent 33 or older asks for the minimum for one season (a copy of him, mapped back to him)
-const ringChaseOffers = <
+export const ringChaseOffers = <
 	T extends { born: { year: number }; contractDemand?: any },
 >(
 	players: T[],
@@ -62,7 +66,7 @@ const ringChaseOffers = <
 };
 
 // Career Aging: the best useful veteran (33-37, see usefulVeteran) a team with a free roster spot signs for the minimum
-const veteranMinimumSigning = <
+export const veteranMinimumSigning = <
 	T extends {
 		born: { year: number };
 		value: number;
@@ -90,7 +94,7 @@ const veteranMinimumSigning = <
 
 // orderBy(players, (p) => values.get(p)!, "desc"), without its generic comparator (this runs for every team, every day of free
 // agency). The same comparisons, so the same (stable) order
-const sortDescBy = <T>(players: T[], values: Map<T, number>) =>
+export const sortDescBy = <T>(players: T[], values: Map<T, number>) =>
 	players.slice().sort((a, b) => {
 		const va = values.get(a)!;
 		const vb = values.get(b)!;
@@ -100,7 +104,7 @@ const sortDescBy = <T>(players: T[], values: Map<T, number>) =>
 let traitFactorCache:
 	| { key: string; cache: ReturnType<typeof makeAiTraitValueFactorCache> }
 	| undefined;
-const getDailyTraitFactorCache = () => {
+export const getDailyTraitFactorCache = () => {
 	// During the season games change ratings in place (injuries), so only the offseason, when nobody plays, keeps it
 	if (g.get("phase") <= PHASE.PLAYOFFS) {
 		traitFactorCache = undefined;
@@ -113,7 +117,78 @@ const getDailyTraitFactorCache = () => {
 	return traitFactorCache.cache;
 };
 
+// The free agents in the order one AI team wants them: player traits (setting) and its GM's leanings (AI GM personalities) on top of
+// value. values: the value each was compared by (trait adjusted), when traits are on
+export const sortFreeAgentsForTeam = <T extends Player>({
+	t,
+	gm,
+	playersSorted,
+	playersOnRoster,
+	getTraitFactor,
+}: {
+	t: { strategy: any };
+	gm: GmWeights | undefined;
+	playersSorted: T[];
+	playersOnRoster: Player[];
+	getTraitFactor: ReturnType<typeof getDailyTraitFactorCache>;
+}) => {
+	// Player traits (setting): this team's small trait adjustment to value, e.g. contenders and young rosters like savvy veterans, everyone avoids injury prone players
+	let playersForTeam = playersSorted;
+	let traitValues: Map<T, number> | undefined;
+	if (traitsEnabled()) {
+		// Who is on the team: young players to mentor, and the locker room (AI teams are warier of adding another big ego or hot head)
+		const traitTeam = getTraitFactor.teamContext(playersOnRoster);
+		// Computed once per player, not in every comparison of the sort
+		const values = new Map<T, number>();
+		for (const p of playersSorted) {
+			values.set(
+				p,
+				p.value *
+					(p.value > 0
+						? getTraitFactor(p, { strategy: t.strategy, team: traitTeam })
+						: 1),
+			);
+		}
+		playersForTeam = sortDescBy(playersSorted, values);
+		traitValues = values;
+	}
+	if (gm && (gm.faStarShift !== 0 || gm.faYouthShift !== 0)) {
+		// Star hunters lean to the expensive free agents (the stars), depth builders to cheaper ones, by up to a few value points.
+		// Patient GMs lean to young free agents, win-now GMs to veterans
+		const minContract = g.get("minContract");
+		const range = Math.max(1, g.get("maxContract") - minContract);
+		const season = g.get("season");
+		const keys = new Map<T, number>();
+		for (const p of playersForTeam) {
+			const amount = getContractDemand(p).amount;
+			const starness = Math.min(
+				1,
+				Math.max(-1, (2 * (amount - minContract)) / range - 1),
+			);
+			// 1 at 23 or younger, -1 at 31 or older
+			const youth = Math.min(
+				1,
+				Math.max(-1, (27 - (season - p.born.year)) / 4),
+			);
+			keys.set(
+				p,
+				(traitValues?.get(p) ?? p.value) +
+					gm.faStarShift * starness +
+					gm.faYouthShift * youth,
+			);
+		}
+		playersForTeam = sortDescBy(playersForTeam, keys);
+	}
+	return { playersForTeam, traitValues };
+};
+
 const autoSign = async () => {
+	// Realistic Free Agency (setting): AI teams make offers and free agents choose (freeAgents/offers.ts)
+	if (faRealismOn()) {
+		await offersAutoSign();
+		return;
+	}
+
 	const players = await idb.cache.players.indexGetAll(
 		"playersByTid",
 		PLAYER.FREE_AGENT,
@@ -186,53 +261,13 @@ const autoSign = async () => {
 
 		// Ignore roster size, will drop bad player if necessary in checkRosterSizes, and getBest won't sign min contract player unless under the roster limit
 		const payroll = await team.getPayroll(t.tid);
-		// Player traits (setting): this team's small trait adjustment to value, e.g. contenders and young rosters like savvy veterans, everyone avoids injury prone players
-		let playersForTeam = playersSorted;
-		let traitValues: Map<(typeof players)[number], number> | undefined;
-		if (traitsEnabled()) {
-			// Who is on the team: young players to mentor, and the locker room (AI teams are warier of adding another big ego or hot head)
-			const traitTeam = getTraitFactor.teamContext(playersOnRoster);
-			// Computed once per player, not in every comparison of the sort
-			const values = new Map<(typeof players)[number], number>();
-			for (const p of playersSorted) {
-				values.set(
-					p,
-					p.value *
-						(p.value > 0
-							? getTraitFactor(p, { strategy: t.strategy, team: traitTeam })
-							: 1),
-				);
-			}
-			playersForTeam = sortDescBy(playersSorted, values);
-			traitValues = values;
-		}
-		if (gm && (gm.faStarShift !== 0 || gm.faYouthShift !== 0)) {
-			// Star hunters lean to the expensive free agents (the stars), depth builders to cheaper ones, by up to a few value points.
-			// Patient GMs lean to young free agents, win-now GMs to veterans
-			const minContract = g.get("minContract");
-			const range = Math.max(1, g.get("maxContract") - minContract);
-			const season = g.get("season");
-			const keys = new Map<(typeof players)[number], number>();
-			for (const p of playersForTeam) {
-				const amount = getContractDemand(p).amount;
-				const starness = Math.min(
-					1,
-					Math.max(-1, (2 * (amount - minContract)) / range - 1),
-				);
-				// 1 at 23 or younger, -1 at 31 or older
-				const youth = Math.min(
-					1,
-					Math.max(-1, (27 - (season - p.born.year)) / 4),
-				);
-				keys.set(
-					p,
-					(traitValues?.get(p) ?? p.value) +
-						gm.faStarShift * starness +
-						gm.faYouthShift * youth,
-				);
-			}
-			playersForTeam = sortDescBy(playersForTeam, keys);
-		}
+		const { playersForTeam } = sortFreeAgentsForTeam({
+			t,
+			gm,
+			playersSorted,
+			playersOnRoster,
+			getTraitFactor,
+		});
 		// Salary cap exceptions (setting): an over the cap team can use its mid-level, bi-annual or room exception. Undefined with the setting off.
 		const pickCapException = makeAiCapExceptionPicker({
 			t,

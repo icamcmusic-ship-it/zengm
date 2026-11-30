@@ -379,6 +379,9 @@ import type {
 	CoachDelegation,
 	LineupPreset,
 } from "../../common/coachDecisions.ts";
+import * as faRfa from "../core/freeAgents/rfa.ts";
+import * as faTwoWay from "../core/freeAgents/twoWay.ts";
+import { getNegotiationFaInfo } from "../core/freeAgents/faInfo.ts";
 
 const acceptContractNegotiation = async ({
 	pid,
@@ -2219,6 +2222,66 @@ const decideTeamOption = async ({
 	return error;
 };
 
+// Realistic Free Agency (setting): give up a player's cap hold, Bird rights and right to match
+const renounceRights = async (pid: number) => {
+	const error = await faRfa.renounce(pid);
+	if (error === undefined) {
+		await toUI("realtimeUpdate", [["playerMovement"]]);
+	}
+	return error;
+};
+
+// Realistic Free Agency: match (or not) a restricted free agent's offer sheet
+const decideOfferSheet = async ({
+	pid,
+	match,
+}: {
+	pid: number;
+	match: boolean;
+}) => {
+	const error = await faRfa.decideOfferSheet(pid, match);
+	if (error === undefined) {
+		await toUI("realtimeUpdate", [["playerMovement"]]);
+	}
+	return error;
+};
+
+// Realistic Free Agency: two-way contracts
+const signTwoWayContract = async (pid: number) => {
+	const p = await idb.cache.players.get(pid);
+	if (!p) {
+		return "Invalid player";
+	}
+	const phase = g.get("phase");
+	if (
+		phase !== PHASE.FREE_AGENCY &&
+		phase !== PHASE.PRESEASON &&
+		phase !== PHASE.REGULAR_SEASON &&
+		phase !== PHASE.AFTER_TRADE_DEADLINE &&
+		phase !== PHASE.RESIGN_PLAYERS &&
+		phase !== PHASE.DRAFT
+	) {
+		return "You can't sign players now.";
+	}
+	const error = await faTwoWay.signTwoWay(p, g.get("userTid"));
+	if (error === undefined) {
+		await toUI("realtimeUpdate", [["playerMovement"]]);
+	}
+	return error;
+};
+
+const convertTwoWayContract = async (pid: number) => {
+	const p = await idb.cache.players.get(pid);
+	if (!p || !g.get("userTids").includes(p.tid)) {
+		return "He isn't on your team.";
+	}
+	const error = await faTwoWay.convertTwoWay(pid);
+	if (error === undefined) {
+		await toUI("realtimeUpdate", [["playerMovement"]]);
+	}
+	return error;
+};
+
 const getNegotiationProps = async (pid: number) => {
 	const userTid = g.get("userTid");
 
@@ -2327,6 +2390,10 @@ const getNegotiationProps = async (pid: number) => {
 		contractTermsEnabled: featureOn("contractOptions"),
 		salaryCap: g.get("salaryCap") / 1000,
 		t,
+		// Realistic Free Agency (setting): his agent, AI teams' offers, market value, Bird rights, restricted free agency, his max
+		faInfo: extension
+			? undefined
+			: getNegotiationFaInfo(p2, userTid, negotiation.resigning),
 		// Coach Decisions: a role the user can promise with the offer (undefined: the setting is off, or an in-season extension)
 		rolePromise:
 			coachDecisionsOn() && !extension
@@ -7157,6 +7224,10 @@ const api = {
 		getNegotiationProps,
 		getPlayerContractPanel,
 		decideTeamOption,
+		renounceRights,
+		decideOfferSheet,
+		signTwoWayContract,
+		convertTwoWayContract,
 		getNumPlayoffTeams,
 		getPlayerGraphStat,
 		getPlayersCommandPalette,

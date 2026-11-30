@@ -57,6 +57,10 @@ export const featureForUrl = (
 			return "seriesRecaps";
 		case "contract_value":
 			return "contractValue";
+		case "cap_sheet":
+			return "capSheet";
+		case "free_agent_offers":
+			return "faRealism";
 		case "timeline":
 			return "timeline";
 		case "league_eras":

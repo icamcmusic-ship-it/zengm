@@ -26,6 +26,8 @@ import {
 	getNewDeptLevelLastThree,
 } from "../core/frontOffice/index.ts";
 import { needsByPid } from "../core/player/archetypeNeeds.ts";
+import { getTwoWaySlots, twoWayOn } from "../core/freeAgents/faRealism.ts";
+import { twoWayEligible } from "../core/freeAgents/twoWay.ts";
 
 const processInputs = (params: RouteParams<"freeAgents">) => {
 	if (g.get("phase") === PHASE.RESIGN_PLAYERS) {
@@ -379,7 +381,22 @@ export default defineView({
 				signingAdvice,
 				challengeNoFreeAgents: g.get("challengeNoFreeAgents"),
 				freeAgencySeason,
-				numRosterSpots: g.get("maxRosterSize") - userPlayers.length,
+				// (two-way players don't take a roster spot)
+				numRosterSpots:
+					g.get("maxRosterSize") -
+					playersByType.user.filter((p) => !p.twoWay).length,
+				// Realistic Free Agency: two-way contracts (who can sign one, spots left), undefined when off
+				twoWay:
+					season === "current" && twoWayOn()
+						? {
+								eligible: playersByType.available
+									.filter(twoWayEligible)
+									.map((p) => p.pid),
+								slotsLeft:
+									getTwoWaySlots() -
+									playersByType.user.filter((p) => p.twoWay).length,
+							}
+						: undefined,
 				payroll: payroll / 1000,
 				players,
 				season,

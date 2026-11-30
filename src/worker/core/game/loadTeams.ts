@@ -70,6 +70,7 @@ import {
 } from "../player/tieredBadges.ts";
 import { isValidSubArray, SUB_INDEX } from "../../../common/subRatings.ts";
 import { careerAgingOn, oldAgeMinutesCap } from "../player/careerAging.ts";
+import { twoWayCanPlay } from "../freeAgents/twoWay.ts";
 import {
 	PBP_BADGE_KEYS,
 	PBP_EXPANDED_KEYS,
@@ -1021,6 +1022,8 @@ const loadTeams = async (
 			if (isCollege()) {
 				players = players.filter((p) => !isRedshirting(p));
 			}
+			// Realistic Free Agency: two-way players past their game limit, or in the playoffs, are not available
+			players = players.filter(twoWayCanPlay);
 			const t = await idb.cache.teams.get(tid);
 
 			if (!t) {

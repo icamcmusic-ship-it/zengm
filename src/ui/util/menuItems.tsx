@@ -611,6 +611,15 @@ const menuItemsRaw: (MenuItemLink | MenuItemHeader)[] = [
 				path: ["team_finances"],
 				text: "Finances",
 			},
+			{
+				type: "link",
+				active: (pageID) => pageID === "capSheet",
+				league: true,
+				commandPalette: true,
+				feature: "capSheet",
+				path: ["cap_sheet"],
+				text: "Cap Sheet",
+			},
 			...ownerLinks,
 			...staffLinks,
 			{
@@ -653,6 +662,15 @@ const menuItemsRaw: (MenuItemLink | MenuItemHeader)[] = [
 				commandPalette: true,
 				path: ["free_agents"],
 				text: "Free Agents",
+			},
+			{
+				type: "link",
+				active: (pageID) => pageID === "freeAgentOffers",
+				league: true,
+				commandPalette: true,
+				feature: "faRealism",
+				path: ["free_agent_offers"],
+				text: "Free Agent Offers",
 			},
 			{
 				type: "link",

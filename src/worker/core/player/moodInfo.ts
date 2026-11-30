@@ -20,6 +20,29 @@ import {
 	roleAcceptancePlayingTime,
 	winningTeamPerformance,
 } from "../../../common/playerTraits/personality.ts";
+import {
+	faRealismOn,
+	getPlayerMaxContract,
+	offersOn,
+	tieredMaxOn,
+} from "../freeAgents/faRealism.ts";
+
+// Realistic Free Agency: how much an AI team's offer is worse than the player's ask, from his mood (the same factor the user pays).
+// Exported for the offers in free agency
+export const moodPriceMult = (sumComponents: number) =>
+	helpers.bound(1 + (0.5 * -sumComponents) / 10, 1, 1.5);
+
+// Realistic Free Agency: is he one of the team's 3 best players (by value)? Then an AI team is about as keen to keep him as the user
+const isTopPlayerOnTeam = async (p: Player, tid: number) => {
+	const roster = await idb.cache.players.indexGetAll("playersByTid", tid);
+	let better = 0;
+	for (const p2 of roster) {
+		if (p2.pid !== p.pid && p2.value > p.value) {
+			better += 1;
+		}
+	}
+	return better < 3;
+};
 
 const hasActiveNegotiation = async (tid: number, pid: number) => {
 	return (await idb.cache.negotiations.getAll()).some(
@@ -121,8 +144,10 @@ const moodInfo = async (
 
 	// Add some based on how long free agency has lasted and how good/bad the player is
 	let sumAndStuff = sumComponents - 0.5;
+	const realism = faRealismOn();
 	if (p.tid === PLAYER.FREE_AGENT) {
-		sumAndStuff += helpers.bound(p.numDaysFreeAgent, 0, 30) / 3;
+		// Realistic Free Agency: the bonus stops after 12 days (+4, not +10), so waiting out free agency doesn't make everyone willing
+		sumAndStuff += helpers.bound(p.numDaysFreeAgent, 0, realism ? 12 : 30) / 3;
 	}
 
 	let valueDiff =
@@ -150,7 +175,14 @@ const moodInfo = async (
 
 	// More AI players testing free agency
 	if (!thisIsAUserTeam) {
-		sumAndStuff -= 3;
+		if (realism) {
+			// Realistic Free Agency: an AI team's best players are about as willing to stay as the user's are, the rest a bit less.
+			// The flat -3 moved a neutral player from ~41% willing to ~8%, so AI teams lost most of their stars
+			// (docs/audit-free-agency.md #3)
+			sumAndStuff -= (await isTopPlayerOnTeam(p, tid)) ? 0.5 : 1.5;
+		} else {
+			sumAndStuff -= 3;
+		}
 	}
 
 	let contractAmount = overrides.contractAmount ?? contract.amount;
@@ -158,8 +190,10 @@ const moodInfo = async (
 	// Up to 50% penalty for bad mood, except if this is a rookie contract
 	const autoRookieContract =
 		components.rookieContract > 0 && g.get("draftPickAutoContract");
+	let priceMult = 1;
 	if (!autoRookieContract && contractAmount > g.get("minContract")) {
-		contractAmount *= helpers.bound(1 + (0.5 * -sumComponents) / 10, 1, 1.5);
+		const before = contractAmount;
+		contractAmount *= moodPriceMult(sumComponents);
 
 		if (personality) {
 			const reSigning =
@@ -174,12 +208,39 @@ const moodInfo = async (
 						baseTeamPerformance,
 					);
 		}
+		priceMult = contractAmount / before;
+	}
+
+	// Realistic Free Agency (Competing Offers): a free agent with a better offer elsewhere (on his own scale, money over mood) wants the
+	// user to beat it
+	if (
+		offersOn() &&
+		thisIsAUserTeam &&
+		p.tid === PLAYER.FREE_AGENT &&
+		p.faOffers &&
+		p.faOffers.length > 0 &&
+		contractAmount > g.get("minContract")
+	) {
+		let best = 0;
+		for (const offer of p.faOffers) {
+			if (offer.tid !== tid) {
+				best = Math.max(best, offer.amount / offer.mult);
+			}
+		}
+		contractAmount = Math.max(contractAmount, best * priceMult * 1.01);
 	}
 
 	contractAmount = helpers.bound(
 		helpers.roundContract(contractAmount),
 		g.get("minContract"),
-		g.get("maxContract"),
+		tieredMaxOn()
+			? getPlayerMaxContract(
+					p,
+					p.tid === tid ||
+						(p.tid === PLAYER.FREE_AGENT &&
+							(p.capHold?.tid === tid || p.rfa?.tid === tid)),
+				)
+			: g.get("maxContract"),
 	);
 
 	let willing = false;

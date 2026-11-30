@@ -1344,6 +1344,9 @@ export type LogEventType =
 	| "minPayroll"
 	| "undo"
 	| "contractOption"
+	| "offerSheet"
+	| "buyout"
+	| "twoWay"
 	| "extension"
 	| "tradeRequest"
 	| "holdout"
@@ -1590,6 +1593,10 @@ export type FlatContractInfo = {
 
 	// Option and guarantee terms, only with the contractOptions setting. Missing means no option and fully guaranteed.
 	terms?: ContractTerms;
+
+	// Realistic Free Agency: a two-way contract, or a restricted free agent's qualifying offer (see Contract)
+	twoWay?: true;
+	qualifyingOffer?: true;
 };
 
 export type ContractOptionType = "player" | "team";
@@ -1671,6 +1678,11 @@ export type Contract = {
 
 	// Released with the stretch provision: amounts after the season of the release were spread over more seasons
 	stretched?: true;
+
+	// Realistic Free Agency: a two-way contract (doesn't count against the cap or the roster maximum), or a qualifying offer the
+	// restricted free agent took
+	twoWay?: true;
+	qualifyingOffer?: true;
 };
 
 export type MoodSnapshot = {
@@ -1953,6 +1965,41 @@ export type PlayerWithoutKey<PlayerRatings = MinimalPlayerRatings> = {
 	rolePromise?: import("./coachDecisions.ts").RolePromise;
 	// AI Roster Balance: signed to a hardship contract by this team this season (released when the team is healthy again)
 	hardship?: { tid: number; season: number };
+	// Realistic Free Agency (common/faRealism.ts, all optional so older leagues need no upgrade). capHold: his old team's cap hold
+	// and Bird rights while he's an unsigned free agent (re-signing phase and free agency, until signed or renounced). season is the
+	// league year (first season of a new contract)
+	capHold?: {
+		tid: number;
+		season: number;
+		amount: number;
+		bird: "full" | "early" | "non";
+	};
+	// Restricted free agent: his old team tendered a qualifying offer and can match an offer sheet. offerSheet: one he signed with
+	// another team, waiting for the old team (the user's) to match until the given daysLeft of free agency
+	rfa?: {
+		tid: number;
+		season: number;
+		qo: number;
+		offerSheet?: {
+			tid: number;
+			amount: number;
+			exp: number;
+			deadline: number;
+			exception?: CapExceptionType;
+		};
+	};
+	// Offers AI teams made him on his last day on the market (amounts in thousands; mult is his mood price factor for that team)
+	faOffers?: {
+		tid: number;
+		amount: number;
+		exp: number;
+		mult: number;
+		day: number;
+	}[];
+	// On a two-way contract with this team: games played this season count against the two-way game limit
+	twoWay?: { tid: number; season: number; games: number };
+	// Bought out by this team (buyout market): contenders look for him, and he takes the minimum
+	buyout?: { tid: number; season: number };
 	jerseyNumber?: string; // Should be undefined only for a player who has never been on a team, or a player signed to his first team before the preseason
 	lastName: string;
 	moodTraits: MoodTrait[];

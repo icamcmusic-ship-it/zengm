@@ -6,6 +6,7 @@ import genJerseyNumber from "./genJerseyNumber.ts";
 import setJerseyNumber from "./setJerseyNumber.ts";
 import { addContract, createContract } from "../contract/index.ts";
 import { getProStats } from "../../../common/preDraft.ts";
+import { getContractStartSeason } from "../../util/getContractStartSeason.ts";
 import type { CapExceptionType } from "../../../common/capExceptions.ts";
 import { featureOn } from "../../util/nativeFeatures.ts";
 import {
@@ -14,6 +15,8 @@ import {
 	newPromise,
 } from "../staff/rolePromise.ts";
 import { userRunsTeam } from "../../util/userRunsTeam.ts";
+import { faRealismOn } from "../freeAgents/faRealism.ts";
+import { applyTermsToAmount } from "../contract/extension.ts";
 
 const sign = async (
 	p: Player,
@@ -36,6 +39,12 @@ const sign = async (
 	// the same team would still be asking out, and be traded at a discount for it
 	delete p.tradeRequest;
 	delete p.holdout;
+	// Realistic Free Agency: his old team's cap hold and rights, and other teams' offers, end with a new deal. A two-way contract
+	// marks him again after this (freeAgents/twoWay.ts)
+	delete p.capHold;
+	delete p.rfa;
+	delete p.faOffers;
+	delete p.twoWay;
 	p.gamesUntilTradable = isRookie ? 0 : Math.round(0.17 * g.get("numGames")); // 14 for basketball, 3 for football
 	delete p.numPlayersTradedAwayNormalized;
 
@@ -58,18 +67,46 @@ const sign = async (
 	if (contractInput.rookie) {
 		contractSummary.rookie = true;
 	}
-	if (featureOn("contractOptions") && !contractSummary.rookie) {
+	if (contractInput.twoWay) {
+		contractSummary.twoWay = true;
+	}
+	if (contractInput.qualifyingOffer) {
+		contractSummary.qualifyingOffer = true;
+	}
+	const realism = faRealismOn();
+	if (
+		featureOn("contractOptions") &&
+		!contractSummary.rookie &&
+		!contractSummary.twoWay &&
+		// Realistic Free Agency: no terms on minimum deals (they'd cost more than the minimum)
+		!(realism && contractSummary.amount <= g.get("minContract"))
+	) {
 		const aiTeam = !userRunsTeam(tid);
-		const terms =
-			contractInput.terms ??
-			(aiTeam ? pickAiContractTerms(p, contractSummary) : undefined);
+		let terms = contractInput.terms;
+		if (!terms && aiTeam) {
+			terms = pickAiContractTerms(p, contractSummary);
+			// Realistic Free Agency: the AI pays for the terms it picks, like the user does (+10% for a team option, the per-season
+			// guarantee premium). Free agent offers price them in already (freeAgents/offers.ts); this is for re-signings (Bird
+			// rights, so no cap space needed), with a hard cap only when it still fits under the cap
+			if (terms && realism && g.get("salaryCapType") !== "hard") {
+				contractSummary.amount = applyTermsToAmount(
+					contractSummary.amount,
+					terms,
+					contractSummary.exp - getContractStartSeason() + 1,
+				);
+			}
+		}
 		if (terms) {
 			contractSummary.terms = { ...terms };
 		}
 	}
 
-	// Sigh, don't know why this is needed, but people tell me that sometimes the #1 pick has a massively negative contract
-	if (contractSummary.amount < 0) {
+	// A negative or missing amount can only come from a contract in a league file or player import (rookie scales, mood prices and
+	// demands are all bounded at the minimum). Stop it here so a bad file can't leave a negative salary on the books
+	if (!(contractSummary.amount >= 0)) {
+		console.warn(
+			`Invalid contract amount ${contractSummary.amount} for pid ${p.pid}, using the minimum`,
+		);
 		contractSummary.amount = g.get("minContract");
 	}
 
@@ -98,6 +135,12 @@ const sign = async (
 	});
 	if (exception) {
 		contract.exception = exception;
+	}
+	if (contractSummary.twoWay) {
+		contract.twoWay = true;
+	}
+	if (contractSummary.qualifyingOffer) {
+		contract.qualifyingOffer = true;
 	}
 	addContract(p, contract);
 

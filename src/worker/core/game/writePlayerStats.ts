@@ -26,6 +26,7 @@ import {
 } from "../player/injuryDepth.ts";
 import { recordCoachDecisionGame } from "../staff/coachDecisions.ts";
 import { gamesMissed } from "../freeAgents/hardship.ts";
+import { countTwoWayGame } from "../freeAgents/twoWay.ts";
 import {
 	recordDiscipline,
 	serveSuspensionGame,
@@ -545,6 +546,11 @@ const writePlayerStats = async (
 
 				const statsRows = nit ? (p2.nitStats ?? []) : p2.stats;
 				let psLatest = statsRows.at(-1);
+
+				// Realistic Free Agency: a two-way player's game counts against his limit when he plays
+				if (p2.twoWay && !allStarGame && p.stat.min > 0) {
+					countTwoWayGame(p2);
+				}
 
 				// Previously we called addStatsRow when joining a team, but now we do it dynamically
 				const addNewStatsRow =

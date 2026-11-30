@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { toWorker } from "../util/toWorker.ts";
+import { showNotification } from "../util/showNotification.ts";
 import {
 	ScoutingListsToggle,
 	useScoutingBlurbs,
@@ -130,6 +132,7 @@ const FreeAgents = ({
 	players,
 	season,
 	stats,
+	twoWay,
 	type,
 	userPlayers,
 }: View<"freeAgents">) => {
@@ -382,6 +385,27 @@ const FreeAgents = ({
 											willingToNegotiate={p.mood.user.willing}
 											signingAdvice={advice}
 										/>
+										{twoWay &&
+										twoWay.slotsLeft > 0 &&
+										twoWay.eligible.includes(p.pid) ? (
+											<button
+												className="btn btn-light-bordered btn-xs"
+												disabled={gameSimInProgress}
+												title="Sign him to a two-way contract (half the minimum, doesn't count against the cap or the roster maximum, limited games, no playoffs)"
+												onClick={async () => {
+													const error = await toWorker(
+														"main",
+														"signTwoWayContract",
+														p.pid,
+													);
+													if (error) {
+														showNotification({ type: "error", text: error });
+													}
+												}}
+											>
+												Two-way
+											</button>
+										) : null}
 										{p.mood.user.willing && advice?.type === "tooLong" ? (
 											<span
 												className="small text-body-secondary text-nowrap"

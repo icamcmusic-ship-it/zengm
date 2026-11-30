@@ -30,6 +30,8 @@ const PRO_ONLY_PAGES = new Set([
 	"negotiation",
 	"all_star",
 	"contract_value",
+	"cap_sheet",
+	"free_agent_offers",
 	"trade_grader",
 	"gm_history",
 	"front_offices",

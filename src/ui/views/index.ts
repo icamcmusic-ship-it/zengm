@@ -257,6 +257,8 @@ export const LeagueAchievements = lazyView(
 // (statically imported elsewhere too, so it stays in the main bundle)
 export { default as TradeGrader } from "./TradeGrader.tsx";
 export const ContractValue = lazyView(() => import("./ContractValue.tsx"));
+export const CapSheet = lazyView(() => import("./CapSheet.tsx"));
+export const FreeAgentOffers = lazyView(() => import("./FreeAgentOffers.tsx"));
 export const Redraft = lazyView(() => import("./LeagueHistory/Redraft.tsx"));
 export const PickValue = lazyView(
 	() => import("./LeagueHistory/PickValue.tsx"),

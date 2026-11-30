@@ -264,6 +264,15 @@ export type ContractInput = Omit<Contract, "type" | "payments"> &
 	Partial<Pick<Contract, "type" | "payments">>;
 
 export const fillContractDefaults = (contract: ContractInput): Contract => {
+	// A negative salary in a file (the old "#1 pick has a massively negative contract" reports) is read as the minimum
+	if (contract.amounts?.some((amount) => !(amount >= 0))) {
+		contract = {
+			...contract,
+			amounts: contract.amounts.map((amount) =>
+				amount >= 0 ? amount : g.get("minContract"),
+			),
+		};
+	}
 	return {
 		...contract,
 		type: contract.type ?? "unknown",

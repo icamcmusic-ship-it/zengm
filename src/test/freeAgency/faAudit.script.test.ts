@@ -4,7 +4,6 @@
 //   FA_AUDIT=1 FA_AUDIT_SEASONS=6 FA_AUDIT_SEED=1 \
 //     node_modules/.bin/vitest run --project basketball src/test/freeAgency/faAudit.script.test.ts
 import "fake-indexeddb/auto";
-import fs from "node:fs";
 import { describe, test } from "vitest";
 import {
 	LEAGUE_DATABASE_VERSION,
@@ -35,6 +34,7 @@ import { getDefaultSettings } from "../../worker/views/newLeague.ts";
 import { g, helpers } from "../../worker/util/index.ts";
 
 const env = (globalThis as any).process.env;
+const fs = (globalThis as any).process.getBuiltinModule("node:fs");
 const SEASONS = Number(env.FA_AUDIT_SEASONS ?? 6);
 const SEED = Number(env.FA_AUDIT_SEED ?? 1);
 // FA_AUDIT_OUT: also append each line to this file, so a run killed part way keeps what it logged
@@ -189,7 +189,30 @@ describe.skipIf(!env.FA_AUDIT)("free agency audit", () => {
 				const top150 = ovrs[149]!;
 				const pr = await payrolls();
 				const c = (p: any): any => getCurrentContract(p) ?? {};
+				const sals = onTeams.map((p) => S(p).amount).sort((a, b) => b - a);
+				const salTotal = sals.reduce((a, x) => a + x, 0);
+				const top10pctShare = +(
+					sals
+						.slice(0, Math.round(sals.length / 10))
+						.reduce((a, x) => a + x, 0) / salTotal
+				).toFixed(3);
+				const rosterCounts = new Map<number, number>();
+				for (const p of onTeams) {
+					if ((p as any).twoWay) {
+						continue;
+					}
+					rosterCounts.set(p.tid, (rosterCounts.get(p.tid) ?? 0) + 1);
+				}
+				const rosterSizes = [...rosterCounts.values()];
 				log("OPENING", {
+					top10pctPayrollShare: top10pctShare,
+					rosterSize: {
+						min: Math.min(...rosterSizes),
+						max: Math.max(...rosterSizes),
+						over15: rosterSizes.filter((n) => n > g.get("maxRosterSize"))
+							.length,
+					},
+					twoWay: onTeams.filter((p) => (p as any).twoWay).length,
 					season: s,
 					unsignedFA: fas.length,
 					unsignedFAovrGteTop150: fas.filter(
@@ -480,6 +503,7 @@ describe.skipIf(!env.FA_AUDIT)("free agency audit", () => {
 				days: day,
 				dayMsMed: q(dayMs, 0.5),
 				dayMsMax: q(dayMs, 1),
+				lastDayMs: Math.round(dayMs.at(-1) ?? 0),
 				dayMsTotal: Math.round(dayMs.reduce((a, x) => a + x, 0)),
 				top20: {
 					signedDay1: ws.filter((w) => w.day === 1).length,
@@ -503,6 +527,56 @@ describe.skipIf(!env.FA_AUDIT)("free agency audit", () => {
 				season: s,
 				lens: Object.fromEntries([...lens].sort((a, b) => a[0] - b[0])),
 			});
+			// New veteran deals this offseason (re-signed or free agent, not rookie scale) by age: count and length
+			{
+				const byAge: Record<string, number[]> = {};
+				let maxTier = 0;
+				for (const p of await idb.cache.players.getAll()) {
+					const cur = getCurrentContract(p);
+					if (
+						p.tid < 0 ||
+						!cur ||
+						cur.start !== s + 1 ||
+						cur.type === "rookie"
+					) {
+						continue;
+					}
+					const age = s + 1 - p.born.year;
+					const k =
+						age <= 25
+							? "a<=25"
+							: age <= 29
+								? "a26-29"
+								: age <= 32
+									? "a30-32"
+									: age <= 35
+										? "a33-35"
+										: "a36+";
+					(byAge[k] ??= []).push(cur.amounts.length);
+					if (cur.amounts[0]! >= 0.25 * cap) {
+						maxTier += 1;
+					}
+				}
+				log("NEW_DEALS_BY_AGE", {
+					season: s,
+					newDealsAt25pctCap: maxTier,
+					byAge: Object.fromEntries(
+						Object.entries(byAge)
+							.sort()
+							.map(([k, xs]) => [
+								k,
+								{
+									n: xs.length,
+									avgYears: +(
+										xs.reduce((a, x) => a + x, 0) / xs.length
+									).toFixed(2),
+									max: Math.max(...xs),
+									n4plus: xs.filter((x) => x >= 4).length,
+								},
+							]),
+					),
+				});
+			}
 			await invariants("preseason");
 		}
 	});
