@@ -21,6 +21,7 @@ import {
 import { coachMood, coachSystemsEnabled } from "../staff/systems.ts";
 import { coachRelMood } from "../staff/relationships.ts";
 import { coachDecisionsOn, rolePromiseMood } from "../staff/rolePromise.ts";
+import { lastDanceMoodItem } from "./careerEndings.ts";
 
 // A player whose rookie contract just expired, while his team can re-sign him. That's during the re-signing phase, or before then for a player still on his team, which includes when AI teams re-sign players in newPhaseResignPlayers before the phase is updated.
 const isResigningAfterRookieContract = (p: Player) => {
@@ -556,6 +557,15 @@ const moodComponents = async (
 			mult("playingTime", 0.5);
 			mult("teamPerformance", 2.5);
 		}
+	}
+
+	// Career Endings "last dance": in his announced final season, winning matters more than anything
+	const lastDance = lastDanceMoodItem(p, components.teamPerformance);
+	if (lastDance) {
+		if (!components.custom) {
+			components.custom = [];
+		}
+		components.custom.push(lastDance);
 	}
 
 	return components;

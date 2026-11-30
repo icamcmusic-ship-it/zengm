@@ -21,6 +21,8 @@ import { draft, freeAgents, game, league, phase, season } from "../index.ts";
 import { getDefaultSettings } from "../../views/newLeague.ts";
 import { g, helpers, lock } from "../../util/index.ts";
 import { idb } from "../../db/index.ts";
+import { getKillCandidates } from "../phase/newPhaseDraft.ts";
+import { getUnretireEligible } from "../phase/unretire.ts";
 
 const env = (globalThis as any).process.env;
 const out = (s: string) =>
@@ -58,6 +60,13 @@ describe.skipIf(!env.RET_RUN)("retirement measurement", () => {
 		);
 		await league.loadGameAttributes();
 		await league.setGameAttributes({ spectator: true });
+		if (env.RET_UNRETIRE) {
+			// Unretirements on, every season, to measure who comes back
+			await league.setGameAttributes({
+				featureUnretire: true,
+				unretireChance: 100,
+			} as any);
+		}
 		const playUntil = async (done: () => boolean) => {
 			for (let i = 0; i < 400 && !done(); i++) {
 				await lock.set("gameSim", false);
@@ -124,6 +133,12 @@ describe.skipIf(!env.RET_RUN)("retirement measurement", () => {
 			}
 			const retiredAll: any[] = [...merged.values()];
 			const scanMs = performance.now() - t0;
+			const t1 = performance.now();
+			const killCandidates = (await getKillCandidates(s)).length;
+			const killScanMs = performance.now() - t1;
+			const t2 = performance.now();
+			const unretirePool = (await (getUnretireEligible as any)(30)).length;
+			const unretireScanMs = performance.now() - t2;
 			const byPid = new Map(retiredAll.map((p) => [p.pid, p]));
 			const beforePids = new Set(before.map((x) => x.pid));
 			const retirees = before
@@ -132,7 +147,11 @@ describe.skipIf(!env.RET_RUN)("retirement measurement", () => {
 						byPid.get(x.pid)?.retiredYear === s &&
 						byPid.get(x.pid)?.diedYear === undefined,
 				)
-				.map((x) => ({ ...x, rank: rank.get(x.pid) }));
+				.map((x) => ({
+					...x,
+					rank: rank.get(x.pid),
+					reason: byPid.get(x.pid)?.retireReason,
+				}));
 			const died = before.filter(
 				(x) => byPid.get(x.pid)?.diedYear === s,
 			).length;
@@ -184,6 +203,10 @@ describe.skipIf(!env.RET_RUN)("retirement measurement", () => {
 					fa: before.length - ranked.length,
 					retiredTotal: retiredAll.length,
 					scanMs: Math.round(scanMs),
+					killScanMs: Math.round(killScanMs),
+					killCandidates,
+					unretireScanMs: Math.round(unretireScanMs),
+					unretirePool,
 					died,
 					retiredDeaths,
 					hof,
@@ -202,6 +225,50 @@ describe.skipIf(!env.RET_RUN)("retirement measurement", () => {
 			await freeAgents.play(g.get("daysLeft"), {});
 			if (g.get("phase") !== PHASE.PRESEASON) {
 				await phase.newPhase(PHASE.PRESEASON, {});
+			}
+			// Offseason (after the preseason starts): retirements after the draft (expiring veterans, re-signing, FA, unsigned veterans before
+			// the season), the pool for next season, and comebacks
+			{
+				const all = await idb.cache.players.getAll();
+				const active = all.filter((p) => p.tid >= PLAYER.FREE_AGENT);
+				const fas = active.filter((p) => p.tid === PLAYER.FREE_AGENT);
+				const counted = new Set(retirees.map((x) => x.pid));
+				const allByPid = new Map(all.map((p) => [p.pid, p]));
+				const offRetirees = [];
+				for (const x of before) {
+					if (counted.has(x.pid)) {
+						continue;
+					}
+					const p: any =
+						allByPid.get(x.pid) ?? (await idb.league.get("players", x.pid));
+					if (p && p.tid === PLAYER.RETIRED && p.retiredYear === s) {
+						offRetirees.push({ ...x, reason: p.retireReason });
+					}
+				}
+				const comebacks = all
+					.filter((p) => (p as any).unretired === s)
+					.map((p) => ({
+						pid: p.pid,
+						age: s - p.born.year,
+						ovr: last(p.ratings).ovr,
+						tid: p.tid,
+						hof: p.hof,
+						jersey: p.stats.at(-1)?.jerseyNumber,
+					}));
+				out(
+					JSON.stringify({
+						offseason: s,
+						active: active.length,
+						fa: fas.length,
+						faUnder26: fas.filter((p) => s - p.born.year < 26).length,
+						faUnder26Long: fas.filter(
+							(p) => s - p.born.year < 26 && p.yearsFreeAgent >= 1,
+						).length,
+						faLong: fas.filter((p) => p.yearsFreeAgent >= 1).length,
+						offRetirees,
+						comebacks,
+					}),
+				);
 			}
 		}
 	});

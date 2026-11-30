@@ -59,6 +59,7 @@ export const NATIVE_FEATURE_GROUPS: Record<string, Category> = {
 	ovrV2: "League extras: Players",
 	realisticAging: "League extras: Players",
 	careerAging: "League extras: Players",
+	careerEndings: "League extras: Players",
 	archetypes: "League extras: Players",
 	generationPresets: "League extras: Players",
 	twoKBadges: "League extras: Players",

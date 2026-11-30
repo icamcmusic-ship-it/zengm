@@ -40,6 +40,7 @@ import { pruneSeasonLineups } from "../player/advStatsStorage.ts";
 import { addStashSeasons } from "../draftStash/index.ts";
 import { runHallOfFame } from "../hallOfFame/index.ts";
 import { finishInjuryRecord } from "../player/injuryRecovery.ts";
+import { retireDecision } from "../player/shouldRetire.ts";
 
 const INFLATION_GAME_ATTRIBUTES = [
 	"salaryCap",
@@ -473,12 +474,13 @@ const newPhaseBeforeDraft = async (
 			let update = false;
 
 			if (!repeatSeasonType) {
-				if (await player.shouldRetire(p)) {
+				const decision = await retireDecision(p);
+				if (decision.retire) {
 					if (p.tid >= 0) {
 						const retiredPlayers = retiredPlayersByTeam.getOrInsert(p.tid, []);
 						retiredPlayers.push(p);
 					}
-					await player.retire(p, conditions);
+					await player.retire(p, conditions, { reason: decision.reason });
 					update = true;
 				} else if (p.tid === PLAYER.FREE_AGENT) {
 					p.yearsFreeAgent += 1;

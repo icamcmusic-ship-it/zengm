@@ -59,7 +59,7 @@ import {
 	season,
 } from "../core/index.ts";
 import * as staff from "../core/staff/index.ts";
-import { clearHofBallotOnUnretire } from "../core/hallOfFame/index.ts";
+import { clearRetirementOnComeback } from "../core/phase/unretire.ts";
 import * as ownerOffice from "../core/ownerOffice/index.ts";
 import { overrideMandate } from "../core/ownerOffice/owner.ts";
 import * as commercial from "../core/commercial/index.ts";
@@ -6481,8 +6481,9 @@ const upsertCustomizedPlayer = async (
 		if (g.get("season") - last(p.ratings).season > 0) {
 			player.addRatingsRow(p);
 		}
-		// Hall of Fame ballot: a fresh one when he retires again (unless he was inducted)
-		clearHofBallotOnUnretire(p);
+		// Hall of Fame ballot: a fresh one when he retires again (unless he was inducted). Also his retirement reason, a jersey ceremony
+		// still to come and a number already retired for him (back in circulation)
+		await clearRetirementOnComeback(p as Player);
 	}
 
 	// If player is now retired, check HoF eligibility

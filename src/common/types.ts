@@ -2181,6 +2181,21 @@ export type PlayerWithoutKey<PlayerRatings = MinimalPlayerRatings> = {
 	real?: boolean;
 	relatives: Relative[];
 	retiredYear: number;
+	// Why he retired (player/shouldRetire.ts retireDecision, common/careerEndings.ts). Missing for retirements before it was recorded
+	retireReason?: import("./careerEndings.ts").RetireReason;
+	// Career Endings (League extras): the season he announced would be his last (a farewell season), and when he announced it
+	lastSeason?: { season: number; announced: number };
+	// Career Endings: jersey retirements waiting for their ceremony (a few seasons after he retires)
+	pendingJerseys?: {
+		tid: number;
+		number: string;
+		score: number;
+		season: number;
+	}[];
+	// Career Endings: what he does after playing (besides coaching and front office jobs, which have their own systems)
+	postCareer?: import("./careerEndings.ts").PostCareer;
+	// Unretirements: the season he came back (League extras "Unretirements")
+	unretired?: number;
 	rosterOrder: number;
 	srID?: string;
 	stats: PlayerStats[];

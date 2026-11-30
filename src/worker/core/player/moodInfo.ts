@@ -2,6 +2,7 @@ import { PHASE, PLAYER } from "../../../common/constants.ts";
 import { g, helpers } from "../../util/index.ts";
 import { idb } from "../../db/index.ts";
 import moodComponents from "./moodComponents.ts";
+import { lastDanceContract } from "./careerEndings.ts";
 import { getContractSummaryOrThrow } from "../contract/index.ts";
 import type { MoodComponents, Player } from "../../../common/types.ts";
 import { bySport } from "../../../common/sportFunctions.ts";
@@ -174,6 +175,9 @@ const moodInfo = async (
 						baseTeamPerformance,
 					);
 		}
+
+		// Career Endings "last dance": a veteran in his announced final season takes less from a contender
+		contractAmount *= lastDanceContract(p, baseTeamPerformance);
 	}
 
 	contractAmount = helpers.bound(

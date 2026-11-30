@@ -1,6 +1,6 @@
 # Audit: player retirements (and unretirements, deaths, Hall of Fame timing)
 
-Audit only: no game code was changed. Measurement: `src/worker/core/player/retirements.script.test.ts` (skipped unless
+Audit first (no game code changed then; see **Applied** at the end for what changed since). Measurement: `src/worker/core/player/retirements.script.test.ts` (skipped unless
 `RET_RUN` is set). It plays a new default league in spectator mode, seed 1, 2025-2034. A planned 12-season run was
 killed by the OOM killer after season 10 on the shared machine, so the numbers below come from **one seed and 10 seasons**.
 Treat them as indicative. Per season the script snapshots every active player at the start of the playoffs, then after
@@ -213,3 +213,78 @@ RET_RUN=1 RET_SEASONS=10 RET_OUT=/path/ret.jsonl node_modules/.bin/vitest run --
 
 One JSON line per season (counts, invariants, every retiree with age/ovr/value/pos/tid/contract/injury/minutes/rank).
 Memory: ~10 seasons fit on a 15 GB machine shared with other jobs; run more seeds separately.
+
+## Applied (2026-11)
+
+All top-10 items, the smaller bugs and the new-feature ideas were implemented. Not done: realism items 2 (prime-age star
+retirements), 4 (loyalty and competitiveness traits) and 5 (position).
+
+| #   | Item                                    | Status                  | Where                                                                                                                                                                                                                                                                                                                             |
+| --- | --------------------------------------- | ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Unretirement eligibility                | Done                    | `phase/unretire.ts`: retired 1-3 seasons ago (`UNRETIRE_MAX_YEARS_AWAY`), 40 or younger now (`UNRETIRE_MAX_AGE`), not a Hall of Famer. His ratings develop one row per season away before the boost. The pick is weighted by last ovr above 30                                                                                    |
+| 2+5 | One calibrated age table; rostered vets | Done                    | `careerAging.ts` `RETIRE_AGE_SCALE` (the product of the two old tables) is the only age scale with Career Aging (`OLD_RETIRE_SCALE` applies only without it). New `EXPIRING_RETIRE_MULT` 2.2 (×1.4 under 1,000 minutes) for a rostered 34+ player whose contract is up                                                            |
+| 3   | Young free agents leave                 | Done                    | `shouldRetire.ts` `YOUNG_FA_EXIT`: under `minRetireAge`, an unsigned free agent leaves ("overseas") at his 2nd unsigned check with pot < 40, or his 3rd with pot < 48                                                                                                                                                             |
+| 4   | Stable player pool                      | Done (measured)         | Follows from 2, 3, 8 and 10                                                                                                                                                                                                                                                                                                       |
+| 6   | Money left                              | Done                    | `MONEY_LEFT_MAX_PROB`: at most 4% in total (both chances) for a player under contract next season at more than 2× the minimum, unless he's hurt (> 60 games) or 38+. The reason is stored as `p.retireReason`, and the news names the money left                                                                                  |
+| 7   | Announcements and notifications         | Done (Career Endings)   | Retirement news with a reason and a career line. Big careers pop up. Farewell-season announcements in the preseason                                                                                                                                                                                                               |
+| 8   | 40+ free agents                         | Done                    | `freeAgentYearsBeforeRetiring` is 0 at 39+ with ovr < 50, plus the after-free-agency check in item 10                                                                                                                                                                                                                             |
+| 9   | Bounded scans                           | Done, small gain so far | Deaths: `player/livingRetired.ts` (one full read per session, then only the living retired, by key). The draw order is the same, because dead players were skipped before any draw. Unretire pool: the `retiredYear` index for the last 3 seasons. The death read only shrinks once dead retirees pile up (see the timings below) |
+| 10  | Decision at end of season and before FA | Done                    | The expiring factor (end of season). Also `careerEndings.ts` `retireUnsignedVeterans`, called from `newPhasePreseason` after the last FA signings and before the season rolls over: an unsigned 35+ free agent who played this season retires with chance 25/35/45/60% at 35-38 and 85% at 39+ (half that at ovr 48+)             |
+| B6  | Duplicate real-player unretire events   | Done                    | `checkForceRetireRealPlayers` skips an event that is already scheduled                                                                                                                                                                                                                                                            |
+| —   | Retired jersey kept on comeback         | Done                    | `clearRetirementOnComeback` (for the feature, real-player and God Mode comebacks) removes his retired numbers and pending ceremonies                                                                                                                                                                                              |
+| —   | HoF inductee unretiring (ballot off)    | Done                    | Inductees can't unretire                                                                                                                                                                                                                                                                                                          |
+| N1  | Farewell seasons                        | Done, partial           | Preseason announcement, Final season badge, and he retires without the dice. No play-by-play ovation line (news only)                                                                                                                                                                                                             |
+| N2  | Retirement news with reasons            | Done                    | `careerEndings.ts` `logRetirement`                                                                                                                                                                                                                                                                                                |
+| N3  | Jersey ceremonies                       | Done                    | Pending for 1-3 seasons, then held at the regular-season phase change, with news                                                                                                                                                                                                                                                  |
+| N4  | Post-career paths                       | Done, partial           | TV analyst, ambassador or scout, shown as a label on the player page and in the news. Scouts don't feed scouting quality, and there's no commentator name pool                                                                                                                                                                    |
+| N5  | Comeback storylines                     | Done                    | News with the years away and a motive. The timeline picks it up as before                                                                                                                                                                                                                                                         |
+| N6  | Medical retirement and optional cap hit | Done                    | `medicalRetireProb` (30+, still out at the start of next season, 8+ below his peak: 15% + 3% a year over 30, ×1.5 if out 1.5 seasons, max 45%). Option `careerEndingsMedicalCapHit` (off) keeps next season on his team's payroll as a released contract                                                                          |
+| N7  | Last dance mood                         | Done                    | A FA vet 34+ (ovr 45+) may announce one more season. Mood custom item +1.5 with contenders, -1 with losing teams, and a 15% discount to contenders (minimal touch points in `moodComponents.ts` and `moodInfo.ts`). If he's unsigned at the end of FA, he retires                                                                 |
+
+New League Extras switch: `featureCareerEndings` (on for new leagues, off for existing ones). The model changes (items 1-6 and 8-10)
+apply to every basketball league, since Career Aging is core. The retirement reason is stored either way.
+
+### Measured after
+
+Same script and new league defaults (Career Endings on). The shared machine OOM-killed several runs, so the main comparison is
+**seed 1, 2025-2032 (8 seasons)** before and after. Seed 2 before covers 6 seasons.
+
+| Metric (seed 1, 8 seasons)                  | Before                                                     | After                                                                                                         |
+| ------------------------------------------- | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| Active players at the playoffs, 2025 → 2032 | 540 → 628 (+16%)                                           | 540 → 557 (+3%; low point 510 in 2027)                                                                        |
+| Free agents at the playoffs, 2025 → 2032    | 139 → 195                                                  | 139 → 124                                                                                                     |
+| Free agents unsigned 1+ year, 2032          | 130                                                        | 68                                                                                                            |
+| FA under 26 after FA, 2031                  | 122                                                        | 84                                                                                                            |
+| Retirements a season                        | 50.8                                                       | 58.5                                                                                                          |
+| Mean retirement age                         | 30.3                                                       | 29.0                                                                                                          |
+| 35+ retirements rostered at season end      | 17% (12 of 71)                                             | 61% (59 of 97)                                                                                                |
+| Retirements exactly at 26                   | 116 (36%)                                                  | 49 (10%)                                                                                                      |
+| FA retirees unsigned 3+ years               | 62                                                         | 3                                                                                                             |
+| 40+ retirements / with 0 minutes            | 18 / 11                                                    | 8 / 2                                                                                                         |
+| Retired with years left                     | 6, incl. a 34-year-old ovr 57 walking away from 2 × $34.6M | 8: 6 near-minimum 36-41 (farewell, age), 1 injured 34-year-old ($1.2M), 1 medical (out 181 games, $10.7M × 1) |
+| Top-60 (ovr) players retiring               | 0                                                          | 4 (3 farewell, 1 title)                                                                                       |
+| Rostered 34+ / 38+ at the playoffs, 2032    | 47 / 7                                                     | 48 / 5                                                                                                        |
+| Invariant violations                        | 0                                                          | 0                                                                                                             |
+
+Seed 2 before (6 seasons) shows the same picture: active 540 → 616, FA 132 → 186, 20% of 35+ retirements rostered, 83 retirements at 26.
+
+Reasons (seed 1 after, 468 retirements): unsigned 248, overseas 148, age 32, farewell 31, decline 4, injury 3, title 1, medical 1.
+About 18.5 players under 26 leave each season (the young-FA exits), which brings the mean age down to 29.0. NBA "leave the league" counts
+include these players. Rostered 38+ dipped a little (5-8 a season against 5-12), because expiring 38+ veterans now retire more often
+instead of hanging on. The pool dips in the first seasons (the backlog of long-unsigned young FAs leaves at once), then holds at 550-560.
+
+Scan timings (fake-indexeddb, shared machine, noisy): in 2032 the death read took 742 ms for 406 candidates before and 1,023 ms for
+462 after. Nobody had died yet, so both runs read the same records; the living set reads them by key one at a time, which is no
+faster in fake-indexeddb. The bound only helps once dead retirees accumulate in long leagues, and these runs don't get that far.
+The unretire pool is now read by `retiredYear` for the last 3 seasons: about 60 eligible at a minimum age of 30, against all 181
+retirees since 2025 before.
+
+**Seed 2 after, full 10 seasons, with Unretirements on at a 100% chance** (so one comeback a season). Active players 540 → 532
+(low point 519, high point 560), free agents 132 → 121, 64.1 retirements a season, mean age 29.3, 59% of 35+ retirements rostered at
+season end, 19.3 a season under 26 (overseas), 15 retirements at 40+ (6 with 0 minutes), 5 top-60 players retired (all farewell
+seasons), 0 invariant violations. Nine comebacks, ages 37-40, ovr 28-66 (a 37-year-old at 66 was signed); before the fix, the pool was
+everyone who ever retired. Two signed a team. 4 Hall of Famers by 2034.
+
+This run also turned up a bug: a 41-year-old ovr 70 announced a farewell season, then signed a $40.4M × 4 extension and retired on it.
+Fixed: the farewell retirement applies only if his contract ends that season. If he signs on for more, the announcement is dropped
+(`retireDecision`). Not re-measured.

@@ -816,10 +816,37 @@ export const MANUAL_SECTIONS: ManualSection[] = [
 					"options: chance 10%, minimum retirement age 35, ovr boost 3–6",
 				),
 				body: [
-					"Once a season a random retired veteran may come out of retirement as a free agent with a small ratings boost.",
+					"Once a season a recently retired veteran may come out of retirement as a free agent, a little rusty but with a small ratings boost.",
 				],
 				how: [
-					"When free agency starts, with the chosen chance one player who retired at the minimum age or older comes back with a fresh ratings row, his last ovr plus a boost between the min and max. Not in college leagues.",
+					"When free agency starts, with the chosen chance one player comes back: someone who retired at the minimum age or older, one to three seasons ago, who is 40 or younger now and not in the Hall of Fame. Better players are likelier to be the one. His ratings age through the seasons he was away, then get a boost between the min and max. Not in college leagues.",
+					"The news says why he's back (chasing the ring he never won, healthy again after the injury that ended his career, or he still has something left) and the comeback goes on the timeline. A jersey retirement ceremony still to come is called off, and a number a team already retired for him goes back into circulation (the same for a God Mode or real-player comeback).",
+				],
+			},
+			{
+				title: "Career Endings",
+				where:
+					"News (League → News), pop-ups for big retirements, player pages (Final season badge, Retired line, After playing)",
+				toggle: sw(
+					"Career Endings",
+					"on",
+					"off",
+					"option: Medical Retirement Cap Hit off",
+				),
+				body: [
+					"How careers end, told in the news: why a player retired, farewell seasons, a veteran's last dance, jersey retirement ceremonies and what former players do next.",
+				],
+				how: [
+					'Retirement news: "X retired after 15 seasons (age 37): 3x All-Star, 1 title." with the reason (age, declining play, injuries, a medical retirement, going out on top after a title, a farewell season, no contract offers, or leaving to play overseas for a young free agent) and the money he walks away from if he had seasons left. Notable careers (an All-Star game, an MVP, the Hall of Fame or 10+ seasons) score higher in the news; big ones (3+ All-Star games, an MVP, the Hall of Fame) pop up, and so does a notable one on your team. The player page shows "Retired 2031 at 37 (injuries)".',
+					"Farewell seasons: in the preseason a rostered veteran (35+) in the last season of his contract may announce it will be his last (likelier with age, when he's well below his peak, and for stars). He gets a Final season badge on his page and retires when the season is over.",
+					"Last dance: when free agency starts, a useful veteran free agent (34+, ovr 45+) coming off a contract may say he'll play one more season, his last. Until then his mood likes contenders (+1.5) and dislikes losing teams (-1), and he asks a contender for 15% less. If nobody signs him he retires before the season.",
+					"Jersey ceremonies: an AI team retires a great player's number one to three seasons after he retires, at its home opener, with a news item (instead of the moment he retires). If he comes back first, it's called off.",
+					"Post-career paths: some former players with 4+ seasons become TV analysts (stars and Hall of Famers most often), team ambassadors for the team they played 8+ productive seasons for (more often if loyal), or scouts (high basketball IQ, long careers). Shown under After playing on the player page, with news for notable ones. Coaching and front office jobs are separate (Former players in Coaching Staff).",
+					"Medical Retirement Cap Hit (option, off): a player who takes a medical retirement with seasons left still counts against his team's payroll for one more season (shown like a released player's salary), and the rest comes off.",
+				],
+				caveats: [
+					"Scouts from this are a label and a news line: they don't join the team's scouting staff or change its scouting.",
+					"The farewell tour is in the news and on the player page; there is no special play-by-play line for his road games.",
 				],
 			},
 			{
@@ -1356,6 +1383,7 @@ export const MANUAL_SECTIONS: ManualSection[] = [
 				how: [
 					"Realistic aging: players still improve a little from 23 to 25, basketball IQ and free throws keep improving into the late 20s, shooting, handling and passing keep improving until 28 (so ovr peaks at 26-27), shooting holds to about 30, speed and jumping fade a little from 26 and faster after 30 (a little faster for big men), strength holds until about 27.",
 					"Career aging: heavy career and playoff minutes bring the decline sooner; major injuries (torn ACL, Achilles, knee, leg) take some speed, jumping and endurance, about 40% of which comes back over the next two seasons (unless he's never the same); high flyers and slashers decline faster after 30 while shooters, passers and post players age gracefully. Retirement depends on role, minutes, contract, a recent title and milestones, so more useful veterans last into their late 30s, often on minimum deals with contenders.",
+					"Retirement timing: veterans mostly retire when their contract runs out (at the end of the season, or after free agency if nobody signs them) rather than being cut and sitting out a season. A healthy player rarely walks away from real money left on his contract (at most a 4% chance in a season unless he's hurt or 38+). Players 30+ who will still be out at the start of next season and have lost 8+ ovr from their peak may take a medical retirement. Young free agents nobody signs for two seasons (three if they might still become rotation players) leave to play overseas instead of waiting until 26, and unsigned free agents 39+ who can't play anymore retire right away.",
 					"On top: the coaching staff's development rating, the player's work ethic and secret aging curve, his playing time and the staff's development plan.",
 					"Potential shows a range for players 22 and under (the middle half of the outcomes; pot is its top end), scouts may flag a young player as a possible late bloomer (a hunch, more reliable with better scouting), and the Development Report (Players menu search, or More from Player Ratings) shows the season's development and its parts by team and by age.",
 				],
@@ -2307,7 +2335,7 @@ export const MANUAL_SECTIONS: ManualSection[] = [
 				where:
 					"Tools → League Settings → League Extras tab; New League → League extras categories",
 				body: [
-					"Still switchable: Newspaper, Wrapped, Storylines, Games to Watch, Best Games, Award Vote, League Achievements, Trade Grader, Contract Value, Timeline, Records Book, Milestones, Rivalries, Series Recaps, League Eras, Hall of Fame Ballot, Unretirements, Feat Rarity, Season Odds, play-by-play display and storage, Shot Zones, Shot Profiles, 2K Badge Effects in Sim, Archetypes, Generation Presets, Trade Requests, Holdouts, League Parity, Trade Explanations, AI Trade Offers, Trade Market, Three-Team Trades, College & Overseas Stats, Ratings Regenerator, Draft Board, Player–Coach Relationships, Coach Market, Scout Specialties, Owner's Office, Commercial Deals, Extra Frivolities, Custom Shot Clock, One-and-One.",
+					"Still switchable: Newspaper, Wrapped, Storylines, Games to Watch, Best Games, Award Vote, League Achievements, Trade Grader, Contract Value, Timeline, Records Book, Milestones, Rivalries, Series Recaps, League Eras, Hall of Fame Ballot, Unretirements, Career Endings, Feat Rarity, Season Odds, play-by-play display and storage, Shot Zones, Shot Profiles, 2K Badge Effects in Sim, Archetypes, Generation Presets, Trade Requests, Holdouts, League Parity, Trade Explanations, AI Trade Offers, Trade Market, Three-Team Trades, College & Overseas Stats, Ratings Regenerator, Draft Board, Player–Coach Relationships, Coach Market, Scout Specialties, Owner's Office, Commercial Deals, Extra Frivolities, Custom Shot Clock, One-and-One.",
 					"Each tab of League Settings saves only its own settings.",
 				],
 				tips: [

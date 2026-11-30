@@ -1,10 +1,18 @@
 import { bySport } from "../../../common/sportFunctions.ts";
-import type { Player, Team } from "../../../common/types.ts";
+import type { Conditions, Player, Team } from "../../../common/types.ts";
+import { featureOn } from "../../util/nativeFeatures.ts";
+import { Rng } from "../../../common/ratingsBuilds/rng.ts";
 import { maxBy, orderBy } from "../../../common/utils.ts";
 import { idb } from "../../db/index.ts";
 import { g, local, logEvent, helpers } from "../../util/index.ts";
 import { getThreshold } from "./madeHof.football.ts";
 import { getProStats } from "../../../common/preDraft.ts";
+
+// Career Endings: seasons after he retires that a team holds his jersey ceremony (1-3, seeded by league, pid and team)
+export const ceremonySeason = (pid: number, tid: number, retiredYear: number) =>
+	retiredYear +
+	1 +
+	Math.floor(new Rng(`jersey|${g.get("lid")}|${pid}|${tid}`).random() * 3);
 
 // Higher in basketball, because real player leagues have a lot
 const MAX_RETIRED_JERSEY_NUMBERS_PER_AI_TEAM =
@@ -153,16 +161,23 @@ export const getScore = (p: Player, tid: number) => {
 	return score;
 };
 
-const retireJerseyNumber = async ({
+export const retireJerseyNumber = async ({
 	number,
 	p,
 	score,
 	tid,
+	ceremony,
+	showNotification = false,
+	conditions,
 }: {
 	number: string;
 	p: Player;
 	score: number;
 	tid: number;
+	// Career Endings: retired in a ceremony seasons after he retired (player/careerEndings.ts)
+	ceremony?: boolean;
+	showNotification?: boolean;
+	conditions?: Conditions;
 }) => {
 	const t = await idb.cache.teams.get(tid);
 	if (!t) {
@@ -221,17 +236,24 @@ const retireJerseyNumber = async ({
 
 	await idb.cache.teams.put(t);
 
-	logEvent({
-		type: "retiredJersey",
-		text: `The ${t.region} ${t.name} retired <a href="${helpers.leagueUrl([
-			"player",
-			p.pid,
-		])}">${p.firstName} ${p.lastName}</a>'s #${number}.`,
-		showNotification: false,
-		pids: [p.pid],
-		tids: [t.tid],
-		score: 20,
-	});
+	const name = `<a href="${helpers.leagueUrl([
+		"player",
+		p.pid,
+	])}">${p.firstName} ${p.lastName}</a>`;
+	const yearsAway = seasonRetired - p.retiredYear;
+	logEvent(
+		{
+			type: "retiredJersey",
+			text: ceremony
+				? `The ${t.region} ${t.name} retired ${name}'s #${number} in a ceremony at their home opener, ${yearsAway} ${yearsAway === 1 ? "season" : "seasons"} after ${helpers.pronoun(g.get("gender"), "his")} last game. ${helpers.pronoun(g.get("gender"), "His")} banner now hangs in the rafters.`
+				: `The ${t.region} ${t.name} retired ${name}'s #${number}.`,
+			showNotification,
+			pids: [p.pid],
+			tids: [t.tid],
+			score: 20,
+		},
+		conditions,
+	);
 };
 
 const checkJerseyNumberRetirement = async (p: Player) => {
@@ -292,6 +314,25 @@ const checkJerseyNumberRetirement = async (p: Player) => {
 			!local.autoPlayUntil &&
 			!g.get("spectator")
 		) {
+			continue;
+		}
+
+		// Career Endings: the ceremony comes one to three seasons later (player/careerEndings.ts), and not at all if he comes back. A
+		// player who died gets his straight away
+		if (
+			__SPORT === "basketball" &&
+			featureOn("careerEndings") &&
+			p.diedYear === undefined
+		) {
+			if (!p.pendingJerseys) {
+				p.pendingJerseys = [];
+			}
+			p.pendingJerseys.push({
+				tid,
+				number,
+				score,
+				season: ceremonySeason(p.pid, tid, g.get("season")),
+			});
 			continue;
 		}
 
