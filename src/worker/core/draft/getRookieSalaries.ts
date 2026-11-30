@@ -1,9 +1,15 @@
 import { g, helpers } from "../../util/index.ts";
 
+// The NBA's rookie scale (approx., 2024): No. 1 ~25% of the max, No. 10 ~44% of No. 1, No. 20 ~26%, No. 30 ~2x the minimum. The fork
+// fits it with an exponential decay toward the minimum: salary = min + excess × exp(-k × (pick - 1)), k set so the last pick of the first
+// round gets LAST_FIRST_ROUND_MULT × the minimum (k ≈ 0.077 with 30 teams and the default max/min)
+export const LAST_FIRST_ROUND_MULT = 2;
+
 /**
- * Get a list of rookie salaries for all players in the draft.
+ * The rookie scale: the first-year salary of every pick of the draft, in draft order (pick 1 of round 1 first).
  *
- * By default there are 60 picks, but some are added/removed if there aren't 30 teams.
+ * The decay runs over the picks with a scale contract (draftPickAutoContractRounds, usually the first round); picks after them get the
+ * minimum. If No. 1 makes less than LAST_FIRST_ROUND_MULT × the minimum, the scale falls linearly to the minimum instead.
  *
  * @memberOf core.draft
  * @return {Array.<number>} Array of salaries, in thousands of dollars/year.
@@ -29,45 +35,41 @@ const getRookieSalaries = (): number[] => {
 		firstPickSalary = minContract;
 	}
 
-	const excessSalary = firstPickSalary - minContract;
+	const numTotal = numActiveTeams * numDraftRounds;
+	const numScale =
+		numActiveTeams *
+		Math.max(0, Math.min(draftPickAutoContractRounds, numDraftRounds));
+	const excess = firstPickSalary - minContract;
+	// Excess left at the end of the first round
+	const lastExcess = (LAST_FIRST_ROUND_MULT - 1) * minContract;
 
-	// First third of the first round - use up half of excessSalary. Rest of rounds within draftPickAutoContractRounds - use up the rest
-	const numPlayersHighSlope = Math.round(numActiveTeams / 3);
-	const numPlayersLowSlope =
-		numActiveTeams * Math.min(draftPickAutoContractRounds, numDraftRounds) -
-		numPlayersHighSlope;
-	const numPlayersNoSlope =
-		numActiveTeams * numDraftRounds - numPlayersHighSlope - numPlayersLowSlope;
-
-	const highSlope =
-		numPlayersHighSlope > 1
-			? -(excessSalary / 2) / (numPlayersHighSlope - 1)
-			: -(excessSalary / 2);
-
-	// +1 is so the last pick in the round is not min contract already, but we don't want that if this is going to the last pick on the last round
-	const plusOne = numDraftRounds > draftPickAutoContractRounds ? 1 : 0;
-	const lowSlope =
-		numPlayersLowSlope > 0
-			? -(excessSalary / 2) / (numPlayersLowSlope + plusOne)
-			: 0;
-
-	const salaries = [firstPickSalary];
-
-	for (let i = 1; i < numPlayersHighSlope; i++) {
-		salaries.push(salaries.at(-1)! + highSlope);
-	}
-	for (let i = 0; i < numPlayersLowSlope; i++) {
-		salaries.push(salaries.at(-1)! + lowSlope);
-	}
-	for (let i = 0; i < numPlayersNoSlope; i++) {
-		salaries.push(minContract);
+	const salaries: number[] = [];
+	for (let i = 0; i < numTotal; i++) {
+		if (i >= numScale || excess <= 0) {
+			salaries.push(minContract);
+		} else if (excess > lastExcess && numActiveTeams > 1) {
+			const k = Math.log(excess / lastExcess) / (numActiveTeams - 1);
+			salaries.push(minContract + excess * Math.exp(-k * i));
+		} else {
+			// Small scale: linear from No. 1 to the minimum at the end of the scale picks
+			salaries.push(firstPickSalary - (excess * i) / Math.max(1, numScale));
+		}
 	}
 
-	const salariesRounded = salaries.map((salary) =>
-		helpers.roundContract(salary),
-	);
+	return salaries.map((salary) => helpers.roundContract(salary));
+};
 
-	return salariesRounded;
+/**
+ * Salary of a pick on the rookie scale, clamped to the table: the table is built from the current number of teams and rounds, which can
+ * change in the middle of a draft (a team added or disabled, rounds changed in God Mode). Out of range: the last entry, or the minimum.
+ */
+export const getRookieSalary = (round: number, pick: number) => {
+	const salaries = getRookieSalaries();
+	const i = pick - 1 + g.get("numActiveTeams") * (round - 1);
+	if (salaries.length === 0) {
+		return g.get("minContract");
+	}
+	return salaries[helpers.bound(i, 0, salaries.length - 1)]!;
 };
 
 export default getRookieSalaries;

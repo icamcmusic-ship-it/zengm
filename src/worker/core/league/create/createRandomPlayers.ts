@@ -150,7 +150,8 @@ const createRandomPlayers = async ({
 				}
 
 				const contract: FlatContractInfo = {
-					amount: rookieSalaries[i]!,
+					amount:
+						rookieSalaries[i] ?? rookieSalaries.at(-1) ?? g.get("minContract"),
 					exp: g.get("season") - numYearsAgo + years,
 				};
 				if (g.get("draftPickAutoContract")) {
