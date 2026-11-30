@@ -11,6 +11,7 @@ import { simRisingStars } from "./risingStars.ts";
 import { simSkills } from "./skills.ts";
 import { playSemis } from "./tournament.ts";
 import { simLegends } from "./legends.ts";
+import { applyAllStarHype } from "./selectionExtras.ts";
 import { healthyByGameDay } from "./weekend.ts";
 
 // Before the game: anyone on an All-Star team who got hurt, was released or retired since being picked is out, and the
@@ -138,6 +139,7 @@ export const replaceUnavailable = async (conditions: Conditions) => {
 
 export const simContests = async (conditions: Conditions) => {
 	// The night before: Rising Stars, then the skills challenge
+	await applyAllStarHype();
 	await simLegends(conditions);
 	await simRisingStars(conditions);
 	await simSkills(conditions);

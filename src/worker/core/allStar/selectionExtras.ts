@@ -457,18 +457,35 @@ export const finishSelection = async (
 			conditions,
 		);
 	}
-
-	// Team hype: a small bump per All-Star (allStarCareerEffects)
-	if (g.get("allStarCareerEffects")) {
-		for (const [tid, pids] of pidsByTid) {
-			const ts = teamSeasons.find((row) => row.tid === tid);
-			if (ts) {
-				ts.hype = helpers.bound(ts.hype + ALL_STAR_HYPE * pids.length, 0, 1);
-				await idb.cache.teamSeasons.put(ts);
-			}
-		}
-	}
 };
 
 // Team hype per All-Star (allStarCareerEffects)
 export const ALL_STAR_HYPE = 0.01;
+
+// Team hype: a small bump per All-Star (allStarCareerEffects), once, on All-Star weekend (not at the pick, so picking again
+// from the same league gives the same All-Stars)
+export const applyAllStarHype = async () => {
+	const season = g.get("season");
+	const allStars = await idb.cache.allStars.get(season);
+	if (!allStars || allStars.hypeApplied || !g.get("allStarCareerEffects")) {
+		return;
+	}
+	const countByTid = new Map<number, number>();
+	for (const p of namedAllStars(allStars)) {
+		if (p.tid >= 0) {
+			countByTid.set(p.tid, (countByTid.get(p.tid) ?? 0) + 1);
+		}
+	}
+	for (const [tid, n] of countByTid) {
+		const ts = await idb.cache.teamSeasons.indexGet("teamSeasonsBySeasonTid", [
+			season,
+			tid,
+		]);
+		if (ts) {
+			ts.hype = helpers.bound(ts.hype + ALL_STAR_HYPE * n, 0, 1);
+			await idb.cache.teamSeasons.put(ts);
+		}
+	}
+	allStars.hypeApplied = true;
+	await idb.cache.allStars.put(allStars);
+};

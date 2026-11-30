@@ -342,6 +342,8 @@ export type AllStars = {
 	votes?: AllStarVoteRow[];
 
 	// Missing in old leagues (docs/allstar-ideas.md Applied):
+	// The team hype bump for the All-Stars was given (allStarCareerEffects)
+	hypeApplied?: true;
 	// The best healthy players left off, by value
 	snubs?: AllStarSnub[];
 	// The ballot returns announced before the break
