@@ -458,6 +458,8 @@ Rotation players: mean ovr 54.0, sd 6.9, p90 63, p99 73 (top 300 by ovr in a new
 `player/develop.ts monteCarloPot`: under 29, his current ratings are developed season by season to 29 (`developSeason`, average
 coaching, his scoutable development rates) many times; pot is the **75th percentile** of his peak ovr over those runs (never below
 his ovr). At 29+ pot = ovr. The secret aging curve, work ethic and hidden growth profiles are never used (so pot can't leak them).
+30 runs on a seeded stream of their own (same ratings → same pot; the game's random numbers untouched). Players ≤22 also store and show
+the 25th-75th percentile range. Calibration (progression audit): a young player's best ovr to 29 reaches his pot ~27-31% of the time.
 
 ### Positions (Improved Positions)
 
@@ -486,7 +488,22 @@ label for shooting.
 (35-40), plus noise (sd 5 bounded −4..+20 at ≤23, −4..+10 at 24-25, sd 3 bounded −2..+4 after), plus work ethic and the aging curve
 (traits), scaled by coaching. Each rating then changes by `(base + its age modifier) × uniform(0.4, 1.4)` within its limits.
 
-**Realistic Aging (from 23)**: each rating has its own target yearly change (before the shared noise):
+**Realistic Aging (from 23)**: each rating has its own target yearly change. Since 2026-11 (progression audit) a target is the
+_realized_ mean change (the modifier allows for the noise mean and the 0.9 mean scale, and these ages round stochastically instead of
+flooring, which used to cost ~0.5 a year). Current targets, 23 / 24 / 25 / 26 / 27 / 28 / 29:
+
+| Rating group | 23     | 24     | 25     | 26   | 27    | 28   | 29    | 30-31       | 32-33 |
+| ------------ | ------ | ------ | ------ | ---- | ----- | ---- | ----- | ----------- | ----- |
+| ins, fg, tp  | +0.4   | +0.4   | +0.3   | +0.4 | +0.4  | +0.4 | −0.65 | −0.65       | −1.85 |
+| drb, pss     | +0.4   | +0.4   | +0.3   | +0.4 | +0.4  | +0.4 | −1    | −1          | −1.85 |
+| oiq, diq     | +1.3   | +0.7   | +0.4   | +0.3 | +0.15 | +0.1 | −0.15 | −1          | −1.85 |
+| endu         | +2.3   | +1     | +0.3   | +0.2 | 0     | −0.2 | −0.45 | −1.1 / −2.7 | −2.7  |
+| spd*         | (+0.6) | (+0.6) | (+0.6) | −0.2 | −0.5  | −1.3 | −2.25 | −3.45       | −4.5  |
+| jmp*         | (+0.6) | (+0.6) | (+0.3) | −0.5 | −1    | −1.6 | −2.45 | −3.65       | −4.6  |
+
+\* their +2 change limit clips young gains, so the 23-25 entries realize about 0. Full tables (stre, dnk, ft, reb, 34-40) in
+`realisticAging.basketball.ts`. Measured aging curve: ovr peaks at 27 (plateau 26-27). The older table below is kept for reference
+(targets before the floor):
 
 | Rating group           | Up to 25                        | 26-28                              | 29-31        | 32-33        | 34-35 | 36-40 |
 | ---------------------- | ------------------------------- | ---------------------------------- | ------------ | ------------ | ----- | ----- |
