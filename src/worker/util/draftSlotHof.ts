@@ -10,7 +10,21 @@ import { idb } from "../db/index.ts";
 import g from "./g.ts";
 import { getSeasonState } from "./processInputs.ts";
 
+// Memo per league, season and phase: Hall of Fame inductions and All-Star selections only happen at phase changes, so within a phase the
+// card is read once instead of one players read per mature class on every open (docs/audit-draft.md I7)
+let memo:
+	| { key: string; value: Awaited<ReturnType<typeof computeDraftSlotHof>> }
+	| undefined;
+
 export const getDraftSlotHof = async () => {
+	const key = `${g.get("lid")}|${g.get("season")}|${g.get("phase")}`;
+	if (memo?.key !== key) {
+		memo = { key, value: await computeDraftSlotHof() };
+	}
+	return memo.value;
+};
+
+const computeDraftSlotHof = async () => {
 	const lastDraft = hasCurrentSeasonDraftHappened(getSeasonState())
 		? g.get("season")
 		: g.get("season") - 1;

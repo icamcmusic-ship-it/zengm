@@ -25,7 +25,60 @@ const SOURCES = {
 	records: "worst record first",
 } as const;
 
-const MockDraft = ({ season, phase, shape, userTids }: View<"mockDraft">) => {
+const MockAccuracy = ({
+	accuracy,
+}: {
+	accuracy: View<"mockDraft">["accuracy"];
+}) => {
+	if (accuracy.length === 0) {
+		return null;
+	}
+	return (
+		<div className="mb-3">
+			<h3>Mock draft track record</h3>
+			<p className="text-body-secondary small mb-1">
+				The consensus mock as it stood when each draft started, against the real
+				draft: of its top {accuracy[0]!.scored} picks, how many went in exactly
+				that slot or within 3 picks. Teams draft on their own scouts' boards, so
+				expect misses.
+			</p>
+			<table className="table table-sm table-borderless w-auto mb-0">
+				<thead>
+					<tr>
+						<th>Draft</th>
+						<th>Exact</th>
+						<th>Within 3</th>
+						<th title="Average number of picks between the mock slot and the real one">
+							Avg. miss
+						</th>
+					</tr>
+				</thead>
+				<tbody>
+					{accuracy.map((row) => (
+						<tr key={row.season}>
+							<td>{row.season}</td>
+							<td>
+								{row.exact}/{row.scored}
+							</td>
+							<td>
+								{row.near}/{row.scored}
+							</td>
+							<td>{row.meanMiss.toFixed(1)}</td>
+						</tr>
+					))}
+				</tbody>
+			</table>
+		</div>
+	);
+};
+
+const MockDraft = ({
+	accuracy,
+	season,
+	phase,
+	shape,
+	userTids,
+}: View<"mockDraft">) => {
 	useTitleBar({ title: `${season} Mock Draft` });
 
 	const [result, setResult] = useState<MockResult | undefined>();
@@ -86,10 +139,12 @@ const MockDraft = ({ season, phase, shape, userTids }: View<"mockDraft">) => {
 	return (
 		<>
 			{shape ? <DraftClassShape shape={shape} /> : null}
+			<MockAccuracy accuracy={accuracy} />
 			<p>
 				Every team picks the way the AI drafts, by value plus its own needs and
-				strategy, but from the prospects as your scouts see them (real teams
-				have their own reads, so the real draft will differ)
+				strategy, but from the scouts' consensus: the media's consensus big
+				board where there is one, else your scouts' list. Real teams draft on
+				their own scouts' reads, so the real draft will differ
 				{result && !result.useNeeds
 					? " (need-based drafting is off in League Extras, so value only)"
 					: ""}

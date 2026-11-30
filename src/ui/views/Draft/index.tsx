@@ -23,6 +23,7 @@ import { DraftNightOffers, PickValueChartModal } from "./DraftNightTrades.tsx";
 import { wrappedDraftAbbrev } from "../../components/DraftAbbrev.tsx";
 import { RosterComposition } from "../../components/RosterComposition.tsx";
 import { confirm } from "../../util/confirm.tsx";
+import { showNotification } from "../../util/showNotification.ts";
 import { getCol } from "../../../common/getCol.ts";
 import { PHASE } from "../../../common/constants.ts";
 import { getNumericStat } from "../../../common/statValue.ts";
@@ -46,6 +47,7 @@ const Draft = ({
 	expansionDraftFilteredTeamsMessage,
 	fantasyDraft,
 	frozenRanks,
+	liveBoard,
 	stats,
 	teamsByTid,
 	undrafted,
@@ -155,6 +157,17 @@ const Draft = ({
 
 	const canEditDraftOrder = godMode && remainingPicks.length > 0;
 
+	// Trade up for a prospect: the pick on the clock, when another team holds it and the user has a later pick in this draft
+	const tradeUpPick =
+		!fantasyDraft &&
+		!expansionDraft &&
+		!spectator &&
+		nextPick &&
+		!userTids.includes(nextPick.draft.tid) &&
+		remainingPicks.some((p) => userTids.includes(p.draft.tid))
+			? nextPick
+			: undefined;
+
 	// Draft-night offers are reloaded whenever a pick is made or changes hands
 	const draftNightKey = remainingPicks
 		.map((p) => `${p.draft.dpid}:${p.draft.tid}`)
@@ -255,6 +268,21 @@ const Draft = ({
 					>
 						and sim
 					</button>
+					{tradeUpPick && !usersTurn ? (
+						<button
+							className="btn btn-xs btn-light-bordered"
+							disabled={drafting}
+							onClick={async () => {
+								await toWorker("actions", "tradeFor", {
+									dpid: tradeUpPick.draft.dpid,
+									tid: tradeUpPick.draft.tid,
+								});
+							}}
+							title={`Trade up for him: opens a trade for the pick on the clock (${tradeUpPick.draft.round}-${tradeUpPick.draft.pick}, ${teamInfoCache[tradeUpPick.draft.tid]?.abbrev ?? ""})`}
+						>
+							Trade up
+						</button>
+					) : null}
 				</div>
 			),
 		];
@@ -319,6 +347,38 @@ const Draft = ({
 		colsDrafted.splice(2, 0, getCol("From"));
 	}
 
+	// Draft-and-stash right from the draft table, for the user's picks that can go overseas
+	const withStashButton = (
+		cell: ReturnType<typeof wrappedPlayerNameLabels>,
+		p: DraftedPlayer,
+	) =>
+		p.stashable
+			? {
+					...cell,
+					value: (
+						<>
+							{cell.value}
+							<button
+								className="btn btn-xs btn-light-bordered ms-2"
+								disabled={drafting}
+								onClick={async () => {
+									const error = await toWorker("main", "stashDraftPick", p.pid);
+									if (error) {
+										showNotification({
+											type: "error",
+											text: error,
+										});
+									}
+								}}
+								title="Draft-and-stash: leave him overseas and keep his rights"
+							>
+								Stash
+							</button>
+						</>
+					),
+				}
+			: cell;
+
 	const rowsDrafted: DataTableRow<"player">[] = draftedSorted.map((p) => {
 		// Team before the draft, for fantasy/expansion drafts
 		const prevAbbrev = isDraftedPlayer(p) ? p.prevAbbrev : undefined;
@@ -336,16 +396,19 @@ const Draft = ({
 				teamInfoCache,
 			),
 			isDraftedPlayer(p) ? (
-				wrappedPlayerNameLabels({
-					pid: p.pid,
-					injury: p.injury,
-					skills: p.ratings.skills,
-					badges: p.ratings.badges,
-					defaultWatch: p.watch,
-					firstName: p.firstName,
-					firstNameShort: p.firstNameShort,
-					lastName: p.lastName,
-				})
+				withStashButton(
+					wrappedPlayerNameLabels({
+						pid: p.pid,
+						injury: p.injury,
+						skills: p.ratings.skills,
+						badges: p.ratings.badges,
+						defaultWatch: p.watch,
+						firstName: p.firstName,
+						firstNameShort: p.firstNameShort,
+						lastName: p.lastName,
+					}),
+					p,
+				)
 			) : (
 				<>
 					<button
@@ -638,6 +701,33 @@ const Draft = ({
 					/>
 					{!spectator ? <DraftNightOffers refreshKey={draftNightKey} /> : null}
 				</>
+			) : null}
+			{liveBoard && remainingPicks.length > 0 ? (
+				<p className="mb-2 small">
+					{liveBoard.picksUntil === 0
+						? "You're on the clock."
+						: `Your next pick is in ${liveBoard.picksUntil} ${liveBoard.picksUntil === 1 ? "pick" : "picks"}.`}{" "}
+					{liveBoard.best ? (
+						<>
+							Best available on your{" "}
+							{liveBoard.best.onBoard ? "draft board" : "scouts' list"}:{" "}
+							<a href={helpers.leagueUrl(["player", liveBoard.best.pid])}>
+								{liveBoard.best.name}
+							</a>
+							.{" "}
+						</>
+					) : null}
+					{liveBoard.projected ? (
+						<>
+							Projected to go at your pick (consensus big board, No.{" "}
+							{liveBoard.projected.consensusRank}):{" "}
+							<a href={helpers.leagueUrl(["player", liveBoard.projected.pid])}>
+								{liveBoard.projected.name}
+							</a>
+							.
+						</>
+					) : null}
+				</p>
 			) : null}
 			<StickyDraftInfo
 				challengeNoRatings={challengeNoRatings}

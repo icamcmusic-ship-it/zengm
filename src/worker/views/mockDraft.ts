@@ -5,6 +5,7 @@ import { getMockDraftSeason } from "../core/draft/mockDraftData.ts";
 import { getClassShapeInfo } from "../core/draft/classShape.ts";
 import { idb } from "../db/index.ts";
 import { PLAYER } from "../../common/constants.ts";
+import { getMockAccuracy } from "../core/draft/mockAccuracy.ts";
 
 /**
  * Mock Draft tab of Draft Scouting. The draft itself is run on demand through the API (runMockDraft, getProProjections),
@@ -38,6 +39,8 @@ export default defineView({
 		return {
 			// Draft Class Shapes setting
 			shape: await getClassShapeInfo(prospects, season),
+			// How the consensus mock did in past drafts
+			accuracy: __SPORT === "basketball" ? await getMockAccuracy() : [],
 			season,
 			phase: g.get("phase"),
 			userTids: g.get("userTids"),

@@ -4,6 +4,7 @@ import { g } from "../../util/index.ts";
 import type { Conditions, PhaseReturn } from "../../../common/types.ts";
 import * as college from "../college/index.ts";
 import { aiStashAfterDraft } from "../draftStash/index.ts";
+import { aiSignUndrafted } from "../draft/udfa.ts";
 
 const newPhaseAfterDraft = async (
 	conditions: Conditions,
@@ -30,6 +31,9 @@ const newPhaseAfterDraft = async (
 
 	// Draft-and-stash: AI teams stash the picks who aren't ready yet
 	await aiStashAfterDraft();
+
+	// Undrafted Free Agent Signings: AI teams with room invite one of the best undrafted prospects to camp (no-op when off)
+	await aiSignUndrafted();
 
 	// Already set in afterPicks, but do again just to be sure
 	await league.setGameAttributes({
