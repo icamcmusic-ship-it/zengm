@@ -4,11 +4,13 @@ import { beforeEach, describe, expect, test } from "vitest";
 import {
 	DEF_FORMULA,
 	DEF_FORMULA_V1,
+	DEF_FORMULA_V2,
 	MIN_GP_FRAC,
 	MIP_FORMULA,
 	MIP_FORMULA_V1,
 	MVP_FORMULA,
 	MVP_FORMULA_V1,
+	MVP_FORMULA_V2,
 	ROY_FORMULA,
 	ROY_FORMULA_V1,
 	defaultAwards,
@@ -48,13 +50,16 @@ describe("default award formulas", () => {
 		expect(defaultAwards.alr.formula).toBe(ROY_FORMULA);
 		expect(defaultAwardsBasketball.mip.formula).toBe(MIP_FORMULA);
 		expect(DEF_FORMULA).not.toContain("winp");
-		expect(defaultAwards.all.teamSelection).toBe("gfc");
+		expect(DEF_FORMULA).toContain("usgp");
+		expect(MVP_FORMULA).not.toContain("teamWs");
+		expect(defaultAwards.all.teamSelection).toBe("balanced");
 		expect(awardSettingsSchema.safeParse(g.get("awards")).success).toBe(true);
 	});
 
 	test("old leagues with unedited defaults are scored with the new ones, edited formulas are kept", () => {
 		for (const [old, now] of [
 			[MVP_FORMULA_V1, MVP_FORMULA],
+			[MVP_FORMULA_V2, MVP_FORMULA],
 			[ROY_FORMULA_V1, ROY_FORMULA],
 			[MIP_FORMULA_V1, MIP_FORMULA],
 		]) {
@@ -64,8 +69,11 @@ describe("default award formulas", () => {
 			const edited = { ...award, formula: `${old} + 1` };
 			expect(effectiveAwardFormula(edited, "PG")).toBe(edited.formula);
 		}
-		const dpoy = { ...defaultAwardsBasketball.dpoy, formula: DEF_FORMULA_V1 };
-		expect(effectiveAwardFormula(dpoy, "C")).toBe(DEF_FORMULA);
+		for (const old of [DEF_FORMULA_V1, DEF_FORMULA_V2]) {
+			const dpoy = { ...defaultAwardsBasketball.dpoy, formula: old };
+			expect(effectiveAwardFormula(dpoy, "C")).toBe(DEF_FORMULA);
+			expect(awardMinGpFrac(dpoy)).toBe(MIN_GP_FRAC);
+		}
 	});
 
 	test("games-played minimum", () => {
@@ -113,14 +121,19 @@ describe("default award formulas", () => {
 		expect("errorMessages" in bad).toBe(true);
 	});
 
-	test("All-League with the default formula is filled guards, forwards, center", () => {
-		expect(allDefensiveFormat(defaultAwards.all)).toBe("gfc");
+	test("All-League with the default formula is filled balanced", () => {
+		expect(allDefensiveFormat(defaultAwards.all)).toBe("balanced");
+		for (const formula of [MVP_FORMULA_V1, MVP_FORMULA_V2, MVP_FORMULA]) {
+			expect(
+				allDefensiveFormat({
+					...defaultAwards.all,
+					teamSelection: undefined,
+					formula,
+				}),
+			).toBe("balanced");
+		}
 		expect(
-			allDefensiveFormat({
-				...defaultAwards.all,
-				teamSelection: undefined,
-				formula: MVP_FORMULA_V1,
-			}),
+			allDefensiveFormat({ ...defaultAwards.all, teamSelection: "gfc" }),
 		).toBe("gfc");
 		expect(
 			allDefensiveFormat({ ...defaultAwards.all, teamSelection: "none" }),

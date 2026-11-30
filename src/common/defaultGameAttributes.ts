@@ -203,24 +203,33 @@ for (const key of nativeFeatureKeysOtherSports()) {
 // created with before; a league whose award still has one is scored with the current default (LEGACY_DEFAULT_AWARD_FORMULAS,
 // worker/core/awards/trackingAwards.ts), edited formulas are left alone.
 //
-// MVP and All-League: max is to handle negative teamWs, min is to handle a team with very low WS (no crazy high fracWS). The team
-// success term is half what it was (it spanned ~0.6 points, more than the usual gap between the top candidates)
+// MVP and All-League: the best player by the advanced metrics (PER-based EWA, VORP, win shares and box plus/minus, BPM counting in
+// full from 2000 minutes) plus a modest team success term (0.4 x win%: a .700 team over a .500 one is worth about 2.5 VORP or 5 WS).
+// V1 was the formula before the awards audit, V2 the first audit version (V1 with half the win% term; ewa / 22 and the share of team
+// WS made PER volume dominate, so a winner was not always among the top 3 by WS, BPM and VORP)
 export const MVP_FORMULA_V1 =
 	"ewa / 22 + vorp / 32 + min(ws/max(teamWs,ws),0.8) / 10 + seasonFraction * winp";
-export const MVP_FORMULA =
+export const MVP_FORMULA_V2 =
 	"ewa / 22 + vorp / 32 + min(ws/max(teamWs,ws),0.8) / 10 + 0.5 * seasonFraction * winp";
+export const MVP_FORMULA =
+	"ewa / 44 + vorp / 32 + ws / 60 + min(1, gp * min / 2000) * bpm / 50 + 0.4 * seasonFraction * winp";
 
 // Rookie of the Year and All-Rookie: less PER/scoring volume, plus win shares and box plus/minus (BPM counts in full from 2000 minutes)
 export const ROY_FORMULA_V1 = "ewa / 2.1 + vorp + gp / 82 * pts / 2";
 export const ROY_FORMULA =
 	"ewa / 3 + vorp + ws / 3 + min(1, gp * min / 2000) * bpm / 3 + gp / 82 * pts / 3";
 
-// DPOY and All-Defensive: no team win% term, defensive box plus/minus added (the tracking defense score trkDef is added with Advanced
-// Tracking Stats, weight TRACKING_WEIGHTS.def)
+// DPOY and All-Defensive: a defense composite. Each part is roughly a z-score among rotation players (DBPM / 1.5; defensive win
+// shares per 48 minutes, mean 0.05, sd 0.023; steals + blocks per 36 minutes, mean 1.8, sd 0.7), capped at 2.5 so no single stat wins
+// it, scaled by defensive minutes (in full from 2000), minus 0.08 a point of usage over 28% (stars' box score and team defense
+// numbers make the MVP look like the best defender). With Advanced Tracking Stats the tracking defense score is added the same way
+// (TRACKING_FORMULA_TERMS.def). V1 was the formula before the awards audit, V2 the first audit version
 export const DEF_FORMULA_V1 =
 	"dws/3.1 + seasonFraction * winp + gp / 82 * (blk / 4.1 + stl / 1.8)";
-export const DEF_FORMULA =
+export const DEF_FORMULA_V2 =
 	"dws/3.1 + gp / 82 * (blk / 4.1 + stl / 1.8) + min(1, gp * min / 1500) * dbpm / 2.5";
+export const DEF_FORMULA =
+	"min(1, gp * min / 2000) * (min(2.5, dbpm / 1.5) + 0.25 * min(2.5, (48 * dws / max(gp * min, 1) - 0.05) / 0.023) + 0.25 * min(2.5, (36 * (stl + blk) / max(min, 1) - 1.8) / 0.7)) - 0.08 * max(0, usgp - 28)";
 
 // Most Improved Player (scored as 2 x this season - last season - best previous season): per-game volume counts half, the rest is
 // rate stats (PER, BPM, WS/48) and VORP, so a bench player who just got more minutes doesn't win without playing better
@@ -235,8 +244,10 @@ export const MIN_GP_FRAC = 0.79;
 export const LEGACY_DEFAULT_AWARD_FORMULAS: ReadonlyMap<string, string> =
 	new Map([
 		[MVP_FORMULA_V1, MVP_FORMULA],
+		[MVP_FORMULA_V2, MVP_FORMULA],
 		[ROY_FORMULA_V1, ROY_FORMULA],
 		[DEF_FORMULA_V1, DEF_FORMULA],
+		[DEF_FORMULA_V2, DEF_FORMULA],
 		[MIP_FORMULA_V1, MIP_FORMULA],
 	]);
 
@@ -258,7 +269,7 @@ export const defaultAwards = {
 			showStats: "offense",
 			numTeams: 3,
 			minGpFrac: MIN_GP_FRAC,
-			teamSelection: "gfc",
+			teamSelection: "balanced",
 		},
 		football: {
 			shortName: "ALL",

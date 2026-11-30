@@ -93,9 +93,11 @@ const awardInfoIndividualCommonSchema = z.object({
 });
 
 // How a team award's teams are filled by position (basketball): "none" positionless (best scores), "oneGuard" at least one true
-// guard (PG, SG, G) per team, "gfc" 2 guards, 2 forwards and a center per team. Not set: an All-Defensive award follows the league's
-// old Perimeter Defense option (perimeterDefenseAllDefensive), any other team award is positionless.
-export const TEAM_SELECTIONS = ["none", "oneGuard", "gfc"] as const;
+// guard (PG, SG, G) per team, "gfc" 2 guards, 2 forwards and a center per team, "balanced" positionless by score with at most 3 true
+// guards and at most 3 bigs (FC, C) and at least one of each per team. Not set: an All-Defensive award follows the league's old
+// Perimeter Defense option (perimeterDefenseAllDefensive), an All-League award with the default formula is "balanced", any other team
+// award is positionless.
+export const TEAM_SELECTIONS = ["none", "oneGuard", "gfc", "balanced"] as const;
 export type TeamSelection = (typeof TEAM_SELECTIONS)[number];
 
 export const isTeamSelection = (value: unknown): value is TeamSelection =>

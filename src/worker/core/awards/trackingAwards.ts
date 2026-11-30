@@ -50,7 +50,7 @@ export const TRACKING_DERIVED: [string, string][] = [
 	],
 	[
 		"trkDef",
-		"Defense score, -1 to 1: 0.3 defended FG% vs expected (/4 pts), 0.25 rim DFG% vs the league (/6 pts), 0.15 shots deterred (/3), 0.1 contests per minute vs the league, 0.2 defensive on-off (/6), each shrunk by volume; 0 without tracking stats",
+		"Defense score, -1 to 1: 0.3 FG% allowed vs the shots' expected FG% (/3 pts, relative to the league), 0.2 matchup difficulty (/4), 0.1 rim FG% allowed vs expected (/5 pts), 0.1 shots deterred (/3), 0.05 contests per minute vs the league, 0.2 defensive on-off (/6), each shrunk by volume (older records without shot quality: league defended FG% and rim DFG% terms instead); 0 without tracking stats",
 	],
 	[
 		"trkPtEff",
@@ -303,7 +303,9 @@ export const addDerived = (r: Row, L: LeagueContext) => {
 	// Defense: shot defense vs expected, rim protection, deterrence, activity, who he guarded and the team's defense with him on the floor.
 	// Defense audit: with the shot-quality fields (newer records) the shot terms read FG% allowed vs the shots' expected FG% (xFG, which
 	// corrects for the shot mix a big or a guard faces) relative to the league, and the difficulty of his assignments counts; the shots
-	// are credited to their matchup defender, not the blocker. Older records keep the league-FG% terms
+	// are credited to their matchup defender, not the blocker. Older records keep the league-FG% terms. Awards audit (docs/audit-awards.md):
+	// checked against the players' defense rating composite over 13 simulated seasons, matchup difficulty tracked it best (r 0.69) and
+	// rim FG% vs expected hardly at all (r 0.11), so those two weights were swapped (0.2 rim, 0.1 difficulty before): r 0.56 -> 0.62
 	let def = 0;
 	const dfgVsX = num(r.dfgVsX);
 	const rimVsX = num(r.rimVsX);
@@ -314,12 +316,12 @@ export const addDerived = (r: Row, L: LeagueContext) => {
 		def += 0.3 * clamp(dfgpVsExp / 4) * shrink(dfga, 300);
 	}
 	if (rimVsX !== undefined && L.rimVsX !== undefined) {
-		def += 0.2 * clamp((L.rimVsX - rimVsX) / 5) * shrink(rimDfga, 200);
+		def += 0.1 * clamp((L.rimVsX - rimVsX) / 5) * shrink(rimDfga, 200);
 	} else if (rimDfgpVsExp !== undefined) {
 		def += 0.25 * clamp(rimDfgpVsExp / 6) * shrink(rimDfga, 200);
 	}
 	if (dDiff !== undefined && L.dDiff !== undefined) {
-		def += 0.1 * clamp((dDiff - L.dDiff) / 4) * shrink(num(r.dPoss) ?? 0, 600);
+		def += 0.2 * clamp((dDiff - L.dDiff) / 4) * shrink(num(r.dPoss) ?? 0, 600);
 	}
 	const rimDeter = num(r.rimDeter);
 	if (rimDeter !== undefined) {
@@ -373,7 +375,7 @@ export const addPlayoffVariants = (
 export const TRACKING_WEIGHTS = {
 	mvpImpact: 0.1,
 	mvpClutch: 0.05,
-	def: 2,
+	def: 1,
 	smoyImpact: 0.4,
 	smoyPtEff: 0.3,
 	fmvpImpact: 8,
@@ -381,7 +383,8 @@ export const TRACKING_WEIGHTS = {
 
 export const TRACKING_FORMULA_TERMS = {
 	mvp: `seasonFraction * (${TRACKING_WEIGHTS.mvpImpact} * trkImpact + ${TRACKING_WEIGHTS.mvpClutch} * trkClutch)`,
-	def: `${TRACKING_WEIGHTS.def} * seasonFraction * trkDef`,
+	// trkDef / 0.27 is about a z-score among rotation players, capped like the parts of DEF_FORMULA
+	def: `${TRACKING_WEIGHTS.def} * seasonFraction * min(2.5, trkDef / 0.27)`,
 	smoy: `seasonFraction * (${TRACKING_WEIGHTS.smoyImpact} * trkImpact + ${TRACKING_WEIGHTS.smoyPtEff} * trkPtEff)`,
 	fmvp: `${TRACKING_WEIGHTS.fmvpImpact} * trkImpactPlayoffs`,
 };

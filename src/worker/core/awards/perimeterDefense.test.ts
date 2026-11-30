@@ -73,6 +73,46 @@ describe("fillAllDefensive", () => {
 		expect(new Set(teams.flat()).size).toBe(15);
 	});
 
+	test("balanced: best scores, 1-3 true guards and 1-3 bigs a team", () => {
+		const teams = fillAllDefensive(
+			players([
+				"PG",
+				"PG",
+				"G",
+				"SG",
+				"C",
+				"FC",
+				"C",
+				"C",
+				"SF",
+				"PG",
+				"F",
+				"PG",
+				"GF",
+				"C",
+				"PF",
+				"G",
+				"SF",
+				"FC",
+				"F",
+			]),
+			3,
+			"balanced",
+		);
+		for (const team of teams) {
+			expect(team).toHaveLength(5);
+			const guards = team.filter((p) => ["PG", "SG", "G"].includes(p.pos));
+			const bigs = team.filter((p) => ["FC", "C"].includes(p.pos));
+			expect(guards.length).toBeGreaterThanOrEqual(1);
+			expect(guards.length).toBeLessThanOrEqual(3);
+			expect(bigs.length).toBeGreaterThanOrEqual(1);
+			expect(bigs.length).toBeLessThanOrEqual(3);
+		}
+		// The 4th guard (SG, id 3) waits; the best big takes the last slot
+		expect(teams[0]!.map((p) => p.id)).toEqual([0, 1, 2, 4, 5]);
+		expect(new Set(teams.flat()).size).toBe(15);
+	});
+
 	test("fills with the best left when a position runs out", () => {
 		const teams = fillAllDefensive(
 			players(["C", "C", "C", "C", "C", "C"]),
@@ -89,7 +129,7 @@ test("the perimeter defense formula is valid", () => {
 		[],
 	);
 	expect(evaluators.errorMessages).toBeUndefined();
-	expect(evaluators.variables.normal.has("drb")).toBe(true);
+	expect(evaluators.variables.normal.has("usgp")).toBe(true);
 });
 
 describe("allDefensiveFormat", () => {

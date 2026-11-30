@@ -1,8 +1,9 @@
 // Not a real test: a headless spectator league (all AI teams, new-league defaults) that scores each season's awards with the
-// defaults from before the awards audit and with the current ones, on the same simulated seasons, and logs what
+// defaults from before the awards audit ("old"), with the first audit version ("v2": MVP_FORMULA_V2, DEF_FORMULA_V2 and its Perimeter
+// Defense twin with 2 x trkDef, All-League "gfc") and with the current ones ("new"), on the same simulated seasons, and logs what
 // docs/audit-awards.md ("Applied") reports. Skipped unless AWARDS_AUDIT is set:
 //
-//   AWARDS_AUDIT=1 AWARDS_AUDIT_SEASONS=4 AWARDS_AUDIT_SEED=1 AWARDS_AUDIT_OUT=/path/out.jsonl \
+//   AWARDS_AUDIT=1 AWARDS_AUDIT_SEASONS=6 AWARDS_AUDIT_SEED=1 AWARDS_AUDIT_OUT=/path/out.jsonl \
 //     node_modules/.bin/vitest run --project basketball src/worker/core/awards/awardsAudit.script.test.ts
 import "fake-indexeddb/auto";
 // @ts-expect-error node types are not in the web tsconfig, but tests run in node
@@ -11,8 +12,11 @@ import { describe, test } from "vitest";
 import { LEAGUE_DATABASE_VERSION, PHASE } from "../../../common/constants.ts";
 import {
 	DEF_FORMULA_V1,
+	DEF_FORMULA_V2,
+	MIN_GP_FRAC,
 	MIP_FORMULA_V1,
 	MVP_FORMULA_V1,
+	MVP_FORMULA_V2,
 	ROY_FORMULA_V1,
 	defaultGameAttributes,
 } from "../../../common/defaultGameAttributes.ts";
@@ -25,16 +29,18 @@ import { last } from "../../../common/utils.ts";
 import { draft, freeAgents, game, league, phase, season } from "../index.ts";
 import { getDefaultSettings } from "../../views/newLeague.ts";
 import { g, helpers } from "../../util/index.ts";
+import { idb } from "../../db/index.ts";
 import { processAwards } from "./processAwards.ts";
 import {
 	PERIMETER_DEFENSE_FORMULA_V1,
+	PERIMETER_DEFENSE_FORMULA_V2,
 	perimeterDefenseFormula,
 } from "./perimeterDefense.ts";
 import { TRACKING_FORMULA_TERMS } from "./trackingAwards.ts";
 import { getCoyCandidates, getEoyCandidates } from "./coachExecAwards.ts";
 
 const env = (globalThis as any).process.env;
-const SEASONS = Number(env.AWARDS_AUDIT_SEASONS ?? 4);
+const SEASONS = Number(env.AWARDS_AUDIT_SEASONS ?? 6);
 const SEED = Number(env.AWARDS_AUDIT_SEED ?? 1);
 const log = (tag: string, o: unknown) => {
 	const line = `${tag} ${JSON.stringify(o)}`;
@@ -69,6 +75,27 @@ const oldAwards = () =>
 		return b;
 	});
 
+// The first audit version (MVP/All-League, DPOY/All-Defensive; ROY and MIP are unchanged since). Its trkDef is the current one
+const v2Awards = () =>
+	g.get("awards").map((a: any) => {
+		const b = { ...a };
+		if (a.shortName === "MVP" || a.shortName === "ALL") {
+			b.formula = `${MVP_FORMULA_V2} + ${TRACKING_FORMULA_TERMS.mvp} + 0`;
+			b.minGpFrac = MIN_GP_FRAC;
+			if (a.shortName === "ALL") {
+				b.teamSelection = "gfc";
+			}
+		} else if (a.shortName === "DPOY" || a.shortName === "DEF") {
+			const base =
+				perimeterDefenseFormula(a) !== undefined
+					? PERIMETER_DEFENSE_FORMULA_V2
+					: DEF_FORMULA_V2;
+			b.formula = `${base} + 2 * seasonFraction * trkDef + 0`;
+			b.minGpFrac = MIN_GP_FRAC;
+		}
+		return b;
+	});
+
 const EXTRA = [
 	"gp",
 	"min",
@@ -86,12 +113,31 @@ const EXTRA = [
 	"ewa",
 	"trkDef",
 	"trkImpact",
+	"ast",
+	"trb",
+	"usgp",
+	"obpm",
+	"ows",
+	"chg",
+	"dDiff",
+	"dPoss",
+	"dfgVsX",
+	"rimVsX",
+	"rimDfga",
+	"dfga",
+	"onOffDrtg",
+	"rimDeter",
+	"con36",
 ];
 
-const score = async (which: "old" | "new", s: number) => {
-	const awards = (which === "old" ? oldAwards() : g.get("awards")).filter(
-		(a: any) => a.statRange === undefined,
-	);
+const score = async (which: "old" | "v2" | "new", s: number) => {
+	const awards = (
+		which === "old"
+			? oldAwards()
+			: which === "v2"
+				? v2Awards()
+				: g.get("awards")
+	).filter((a: any) => a.statRange === undefined);
 	const { realizedAwards, players } = await processAwards({
 		awards,
 		extraStatRanges: [],
@@ -154,7 +200,7 @@ describe.skipIf(!env.AWARDS_AUDIT)("awards audit", () => {
 					await game.play(left - target, {});
 				}
 				const races: any = { season: s, frac };
-				for (const which of ["old", "new"] as const) {
+				for (const which of ["old", "v2", "new"] as const) {
 					races[which] = (await score(which, s)).out;
 				}
 				log("RACE", races);
@@ -165,7 +211,7 @@ describe.skipIf(!env.AWARDS_AUDIT)("awards audit", () => {
 
 			const final: any = { season: s };
 			let players: any[] = [];
-			for (const which of ["old", "new"] as const) {
+			for (const which of ["old", "v2", "new"] as const) {
 				const r = await score(which, s);
 				final[which] = r.out;
 				if (which === "new") {
@@ -173,6 +219,14 @@ describe.skipIf(!env.AWARDS_AUDIT)("awards audit", () => {
 				}
 			}
 			log("AWARDS", final);
+			// Raw defensive ratings, to check the defense metrics against (ratings composite defense: hgt, stre, spd, jmp/2, 2 diq)
+			const rawRatings = new Map<number, any>();
+			for (const p of await idb.cache.players.getAll()) {
+				const r = p.ratings.findLast((row: any) => row.season === s);
+				if (r) {
+					rawRatings.set(p.pid, r);
+				}
+			}
 			log("PLAYERS", {
 				season: s,
 				rows: players
@@ -189,9 +243,25 @@ describe.skipIf(!env.AWARDS_AUDIT)("awards audit", () => {
 									typeof r[k] === "number" ? +r[k].toFixed(3) : null,
 								]),
 							);
+						const rt =
+							p.ratings.findLast((r: any) => r.season === s) ?? last(p.ratings);
 						return {
 							pid: p.pid,
 							pos: p.pos,
+							ovr: (rt as any)?.ovr,
+							...(() => {
+								const r = rawRatings.get(p.pid);
+								return r
+									? {
+											diq: r.diq,
+											hgt: r.hgt,
+											defR: +(
+												(r.hgt + r.stre + r.spd + 0.5 * r.jmp + 2 * r.diq) /
+												5.5
+											).toFixed(1),
+										}
+									: {};
+							})(),
 							tid: c.tid,
 							teamGp: c.teamGp,
 							winp: +c.winp.toFixed(3),

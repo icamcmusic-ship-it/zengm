@@ -39,6 +39,7 @@ const teamSelections: { key: TeamSelection | "default"; text: string }[] = [
 	{ key: "none", text: "Positionless" },
 	{ key: "oneGuard", text: "One guard" },
 	{ key: "gfc", text: "Guards, forwards, center" },
+	{ key: "balanced", text: "Balanced (1-3 guards, 1-3 bigs)" },
 ];
 
 type AwardSetting = AwardSettingIndividual | AwardSettingTeam;
