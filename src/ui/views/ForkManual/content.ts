@@ -420,6 +420,19 @@ export const MANUAL_SECTIONS: ManualSection[] = [
 				],
 			},
 			{
+				title: "Award formulas and the 65-game rule",
+				where: "Award Settings, Award Races, History",
+				toggle: CORE,
+				body: [
+					"Like the NBA's 65-game rule, MVP, DPOY, All-League and All-Defensive need 79% of the team's games (65 of 82; during the season, of the games played so far, so Award Races follow it). Set Min games % per award in Award Settings (blank = default, 0 = off).",
+				],
+				how: [
+					"Default formulas: MVP counts team record half as much as before; DPOY and All-Defensive drop team record and add defensive box plus/minus and twice the tracking defense score; Rookie of the Year weighs win shares and box plus/minus more and scoring volume less; Most Improved Player rewards better play (BPM, WS/48, PER, VORP), with more minutes alone counting half.",
+					"All-League teams have 2 guards, 2 forwards and a center (a GF or FC can fill either slot); pick Positionless in Award Settings for the old rule. Ties go to the better team record, then win shares. Coach and Executive of the Year are regular-season awards: their default formulas no longer count playoff rounds.",
+					"Older leagues whose awards still have the old default formulas use the new ones automatically; edited formulas are kept.",
+				],
+			},
+			{
 				title: "Clutch Player of the Year",
 				where:
 					"Award Races, Award Vote, Award History, History, player pages, Newspaper; formula in Award Settings",

@@ -39,7 +39,7 @@ import {
 	fillAllDefensive,
 	defenseAwardFormula,
 } from "./perimeterDefense.ts";
-import { trackingAwardFormula } from "./trackingAwards.ts";
+import { awardMinGpFrac, trackingAwardFormula } from "./trackingAwards.ts";
 import { effectiveAwardFormula, formulaVariables } from "./keyStats.ts";
 
 const ROUGH_MPG_NEEDED_FOR_MIP = bySport({
@@ -139,6 +139,23 @@ const filterPlayersForAward = (
 				);
 			});
 		}
+	}
+
+	// Games-played minimum (NBA 65-game rule, awardMinGpFrac): a share of his (last) team's games so far. Not for playoff awards
+	const minGpFrac = awardMinGpFrac(award);
+	if (
+		minGpFrac > 0 &&
+		(award.statRange === undefined || award.statRange === "combined")
+	) {
+		const statRange = award.statRange ?? "regularSeason";
+		filteredPlayers = filteredPlayers.filter((p) => {
+			const regular = p.currentStats.regularSeason ?? p.currentStats[statRange];
+			if (!regular) {
+				return false;
+			}
+			const teamGp = teamInfos[regular.tid]?.gp ?? 0;
+			return regular.gp >= minGpFrac * teamGp - 1e-9;
+		});
 	}
 
 	if (award.mip) {
@@ -637,7 +654,23 @@ export const processAwards = async ({
 						return score;
 					};
 
-					const sortedPlayers = orderBy(filteredPlayers, getScore, "desc");
+					// Ties (rare with the default formulas, which are continuous): the better team record, then more win shares, then the
+					// lower pid
+					const tieWinp = (p: (typeof players)[number]) => {
+						const value = p.currentStats[statRange]?.winp;
+						return typeof value === "number" ? value : 0;
+					};
+					const tieWs = (p: (typeof players)[number]) => {
+						const value = p.currentStats[statRange]?.ws;
+						return typeof value === "number" && Number.isFinite(value)
+							? value
+							: 0;
+					};
+					const sortedPlayers = orderBy(
+						orderBy(filteredPlayers, "pid", "asc"),
+						[getScore, tieWinp, tieWs],
+						["desc", "desc", "desc"],
+					);
 
 					const numTeams = award.numTeams;
 					if (numTeams === undefined) {

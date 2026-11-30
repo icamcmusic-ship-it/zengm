@@ -76,6 +76,11 @@ const awardInfoCommonSchema = z.object({
 	mip: z.literal(true).optional(),
 	rookie: z.literal(true).optional(),
 
+	// Games-played minimum (basketball, NBA 65-game rule): share of his team's games a player needs to be eligible, 0 to 1, scaled to
+	// the team's games so far during the season. Not set: the default award's (0.79 for MVP, DPOY, All-League and All-Defensive while
+	// they keep a default formula, see worker/core/awards/trackingAwards.ts awardMinGpFrac), otherwise none
+	minGpFrac: z.number().gte(0).lte(1).optional(),
+
 	// Only given with Advanced Tracking Stats on (basketball)
 	advStats: z.literal(true).optional(),
 });
