@@ -7,7 +7,8 @@ export type NeedTradeKind =
 	| "deadlineBuy"
 	| "rebuildSell"
 	| "salaryDump"
-	| "tradeRequest";
+	| "tradeRequest"
+	| "starShop";
 
 export type TeamNeedInfo = {
 	tid: number;
@@ -48,7 +49,20 @@ export type NeedContext = {
 
 	// Players on AI teams with an active trade request (Trade Requests setting). Their teams shop them
 	numTradeRequests?: number;
+
+	// Stars (top ~30 players) on selling teams who don't fit their timeline (getStarCandidates). Their teams shop them to contenders
+	numStarsAvailable?: number;
+
+	// Days with games left before the trade deadline, in the regular season of a league with one
+	daysToDeadline?: number;
 };
+
+// The last week before the trade deadline, when most deadline deals happen
+export const DEADLINE_WEEK_DAYS = 7;
+export const isDeadlineWeek = (ctx: NeedContext) =>
+	ctx.phase === PHASE.REGULAR_SEASON &&
+	ctx.daysToDeadline !== undefined &&
+	ctx.daysToDeadline <= DEADLINE_WEEK_DAYS;
 
 // "At the deadline" is the stretch of the regular season leading up to the trade deadline. With no deadline, it's the second half of the season
 export const isDeadlineWindow = (ctx: NeedContext) => {
@@ -86,6 +100,8 @@ export const capSpace = (t: TeamNeedInfo, ctx: NeedContext) =>
 		? ctx.luxuryPayroll - t.payroll
 		: ctx.salaryCap - t.payroll;
 
+export const STAR_SHOP_WEIGHT = 0.35;
+
 // Relative weights of each kind of need-driven trade, given the time of year. Kinds that no team needs get 0.
 export const getKindWeights = (
 	teams: TeamNeedInfo[],
@@ -105,10 +121,22 @@ export const getKindWeights = (
 	// weeks (each one competes with the other kinds), but still only goes through if some team values him enough
 	const numRequests = ctx.numTradeRequests ?? 0;
 
+	// A selling team shops a star who doesn't fit its timeline to contenders. Rarer than the other kinds (a few blockbusters every
+	// season or two, since most offers fall short), a bit more common at the deadline and in the offseason
+	const numStars = ctx.numStarsAvailable ?? 0;
+	const starShop =
+		numStars > 0 && buyers.length > 0
+			? STAR_SHOP_WEIGHT *
+				Math.min(2, numStars) *
+				(deadline ? 1.5 : 1) *
+				(regularSeason ? 1 : 1.5)
+			: 0;
+
 	return {
 		tradeRequest:
 			numRequests > 0 && teams.length > 1 ? Math.min(3, 1.5 * numRequests) : 0,
-		deadlineBuy: deadline && canBuySell ? 4 : 0,
+		deadlineBuy: deadline && canBuySell ? (isDeadlineWeek(ctx) ? 6 : 4) : 0,
+		starShop,
 		rebuildSell: canBuySell ? (regularSeason ? 1 : 1.5) : 0,
 		salaryDump:
 			dumpers.length > 0 && capTeams.length > 0 ? (regularSeason ? 1 : 2) : 0,
@@ -145,6 +173,28 @@ export type CandidatePlayer = {
 };
 
 export const VETERAN_AGE = 28;
+
+// Number of players league-wide (per 30 teams) above the "star" line used for star shopping
+export const STAR_RANK = 30;
+
+// The value of the STAR_RANK-th best player, scaled to the number of teams
+export const getStarLine = (values: number[], numTeams: number) => {
+	const sorted = [...values].sort((a, b) => b - a);
+	const rank = Math.max(1, Math.round((STAR_RANK * numTeams) / 30));
+	return sorted[Math.min(sorted.length - 1, rank - 1)] ?? Infinity;
+};
+
+// Stars a selling team would shop: above the star line and old enough not to fit a rebuild (a losing contender at the deadline
+// shops older stars only)
+export const getStarCandidates = (
+	players: CandidatePlayer[],
+	starLine: number,
+	strategy: "contending" | "rebuilding",
+) =>
+	players.filter(
+		(p) =>
+			p.value >= starLine && p.age >= (strategy === "rebuilding" ? 26 : 29),
+	);
 
 // Veterans worth trading for: older, and actually good relative to the rest of their team
 export const getVeteranCandidates = (
@@ -244,12 +294,16 @@ export const getSalaryFillerPids = ({
 	return pids.length <= 3 ? pids : undefined;
 };
 
+const ROTATION_SIZE = 8;
+
 // Players a buyer would rather keep: its best players and its veterans. A contender pays with picks, prospects and depth
 // numTop: how many of its best players it keeps (fewer when bidding for a star who asked out, who costs real talent)
 export const getBuyerProtected = (players: CandidatePlayer[], numTop = 5) => {
 	const sorted = [...players].sort((a, b) => b.value - a.value);
 	const protectedPids = new Set(sorted.slice(0, numTop).map((p) => p.pid));
-	for (const p of players) {
+	// Veterans in the rotation too, but not the end of the bench: an older player on a big contract out of the rotation is exactly
+	// the salary filler a contender sends back (protecting every 30+ player left half of the buyers with no filler at all)
+	for (const p of sorted.slice(0, ROTATION_SIZE)) {
 		if (p.age >= 30) {
 			protectedPids.add(p.pid);
 		}
@@ -299,7 +353,7 @@ export const getRationale = ({
 }: {
 	kind: NeedTradeKind;
 
-	// Seller for deadlineBuy/rebuildSell/tradeRequest, dumping team for salaryDump
+	// Seller for deadlineBuy/rebuildSell/tradeRequest/starShop, dumping team for salaryDump
 	mainTeam: string;
 
 	// Buyer, or team with cap space
@@ -317,6 +371,9 @@ export const getRationale = ({
 	}
 	if (kind === "tradeRequest") {
 		return `Trade request granted: the ${mainTeam} move ${players}, who had asked out, to the ${otherTeam} for ${describeReturn(returnTo)}.`;
+	}
+	if (kind === "starShop") {
+		return `Blockbuster: the ${mainTeam} trade star ${players} to the contending ${otherTeam} for ${describeReturn(returnTo)}.`;
 	}
 	if (kind === "rebuildSell") {
 		return `The rebuilding ${mainTeam} sell veteran ${players} for ${describeReturn(returnTo)}, and the contending ${otherTeam} load up.`;

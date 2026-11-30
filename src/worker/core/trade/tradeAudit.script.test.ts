@@ -15,6 +15,7 @@ import { draft, freeAgents, game, league, phase, season } from "../index.ts";
 import { getDefaultSettings } from "../../views/newLeague.ts";
 import { g, helpers, lock } from "../../util/index.ts";
 import { idb } from "../../db/index.ts";
+import { aiTradeStats } from "./betweenAiTeams.ts";
 
 const env = (globalThis as any).process.env;
 const SEED = Number(env.TRADE_AUDIT_SEED ?? 1);
@@ -126,11 +127,18 @@ describe.skipIf(!env.TRADE_AUDIT)("trade audit measurement", () => {
 		const playUntil = async (done: () => boolean, perDay: boolean) => {
 			for (let i = 0; i < 400 && !done(); i++) {
 				await lock.set("gameSim", false);
+				const phaseBefore = g.get("phase");
 				await game.play(
 					perDay ? 1 : Math.max(1, await season.getDaysLeftSchedule()),
 					{},
 				);
 				dayIdx += 1;
+				if (
+					phaseBefore === PHASE.REGULAR_SEASON &&
+					g.get("phase") === PHASE.AFTER_TRADE_DEADLINE
+				) {
+					deadlines.at(-1).deadlineDay = dayIdx;
+				}
 				await collect("rs");
 			}
 			assert(done(), "loop guard");
@@ -176,6 +184,7 @@ describe.skipIf(!env.TRADE_AUDIT)("trade audit measurement", () => {
 					deadlines,
 					invariantErrors,
 					trades,
+					attemptStats: { ...aiTradeStats },
 					endSeason: g.get("season"),
 				}),
 			);
@@ -184,10 +193,18 @@ describe.skipIf(!env.TRADE_AUDIT)("trade audit measurement", () => {
 			await phase.newPhase(PHASE.REGULAR_SEASON, {});
 			dayIdx = 0;
 			const days = await season.getDaysLeftSchedule();
+			// The "star" line: the 25th best player's value at the start of the regular season
+			const values = (
+				await idb.cache.players.indexGetAll("playersByTid", [0, Infinity])
+			)
+				.map((p) => p.value)
+				.sort((a, b) => b - a);
 			deadlines.push({
 				season: g.get("season"),
 				days,
 				tradeDeadline: g.get("tradeDeadline"),
+				top25: values[24],
+				top10: values[9],
 			});
 			await playUntil(() => g.get("phase") === PHASE.PLAYOFFS, true);
 			await playUntil(() => g.get("phase") > PHASE.PLAYOFFS, false);

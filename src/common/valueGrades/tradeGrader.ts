@@ -135,6 +135,10 @@ export type GradeSide = {
 	open: boolean;
 	// Titles won with the pieces received (seasons, oldest first)
 	titles: number[];
+	// The grade the trade value at the time said it would be (newer trades only)
+	expected?: { g: Grade; share: number };
+	// One leg of a multi-team trade (the first leg's eid)
+	multiId?: number;
 };
 
 export type GradeTrade = {
@@ -609,6 +613,16 @@ export const gradeTrade = (ctx: Ctx, t: VTrade): GradeTrade => {
 			!s.unknown && !o.unknown && (s.items.length > 0 || o.items.length > 0);
 		s.net = known ? r1(s.got.total - o.got.total) : null;
 		s.grade = known ? gradeLetter(s.got.total, o.got.total) : null;
+		const expected = t.expected?.[s.i];
+		if (expected !== undefined) {
+			s.expected = {
+				g: GRADE_CUTS.find(([cut]) => expected >= cut)![1],
+				share: Math.round(expected * 1000) / 1000,
+			};
+		}
+		if (t.multiId !== undefined) {
+			s.multiId = t.multiId;
+		}
 	}
 	return {
 		eid: t.eid,

@@ -103,6 +103,23 @@ export type TeamCapExceptions = {
 	capSpaceSeason?: number;
 	// Disabled player exceptions granted this season (older ones are pruned)
 	disabledPlayer?: DisabledPlayerException[];
+	// Trade Exceptions (League Extras): traded player exceptions, see worker core/trade/tradeExceptions.ts
+	trade?: TradeException[];
+};
+
+// A traded player exception: salary a team over the cap sent out in a trade without taking it back, which it can use for a year
+// to take in a player without matching salaries
+export type TradeException = {
+	id: number;
+	// What's left of it, thousands of dollars
+	amount: number;
+	// When it was created, and when it expires (the same phase a season later)
+	season: number;
+	phase: number;
+	expiresSeason: number;
+	expiresPhase: number;
+	// The trade that created it
+	eid?: number;
 };
 
 export const describeCapException = (type: CapExceptionType) =>

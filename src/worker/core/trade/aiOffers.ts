@@ -10,7 +10,11 @@ import { g, helpers, local, logEvent } from "../../util/index.ts";
 import { league } from "../index.ts";
 import { ValueChangeCalculator } from "../team/ValueChangeCalculator.ts";
 import isUntradable from "./isUntradable.ts";
-import makeItWork, { withStartingProtections } from "./makeItWork.ts";
+import { getRosterLimitProblem, tradeRosterFlows } from "./rosterLimits.ts";
+import makeItWork, {
+	type LookingFor,
+	withStartingProtections,
+} from "./makeItWork.ts";
 import summary from "./summary.ts";
 import { choice } from "../../../common/random.ts";
 import { getAllGmWeights } from "../gm/index.ts";
@@ -111,6 +115,83 @@ export const getOfferReasonText = (
 		return `The contending ${teamName} are looking for help for a playoff push and want ${assetName}.`;
 	}
 	return `The rebuilding ${teamName} are looking for young talent and picks, and want ${assetName}.`;
+};
+
+// The position group a player's position belongs to, for the "why" of an offer (basketball: guards, wings/forwards, bigs)
+export const positionGroup = (pos: string) => {
+	if (__SPORT !== "basketball") {
+		return pos;
+	}
+	if (pos.includes("C")) {
+		return "big man";
+	}
+	if (pos.includes("F")) {
+		return "forward";
+	}
+	return "guard";
+};
+
+// AI calls with reasons: why the team wants this player right now, from its roster. An injured regular at his position, or no
+// depth there, or the race it's in. Pure, undefined when nothing specific stands out
+export const describeOfferNeed = ({
+	group,
+	injured,
+	numAtGroup,
+	strategy,
+	won,
+	lost,
+}: {
+	// Position group of the player it wants
+	group: string;
+	// The team's injured rotation players in that group, longest injury first
+	injured: { name: string; games: number }[];
+	// Healthy rotation players (top 9 by value) it has in that group
+	numAtGroup: number;
+	strategy: "contending" | "rebuilding";
+	won: number;
+	lost: number;
+}) => {
+	const out = injured.find((p) => p.games >= 10);
+	if (out) {
+		return `They need a ${group} with ${out.name} out ${out.games >= 60 ? "for the season" : `about ${out.games} more games`}.`;
+	}
+	if (numAtGroup <= 1) {
+		return `They're thin at ${group}: ${numAtGroup === 0 ? "no" : "only one"} healthy ${group}${numAtGroup === 0 ? "s" : ""} in the rotation.`;
+	}
+	if (strategy === "contending" && won + lost >= 10 && won > lost) {
+		return `At ${won}-${lost}, they want one more piece for a run.`;
+	}
+};
+
+const getOfferNeedText = async (tid: number, pid: number) => {
+	const target = await idb.cache.players.get(pid);
+	const t = await idb.cache.teams.get(tid);
+	if (!target || !t) {
+		return;
+	}
+	const group = positionGroup(target.ratings.at(-1)!.pos);
+	const rotation = (await idb.cache.players.indexGetAll("playersByTid", tid))
+		.toSorted((a, b) => b.value - a.value)
+		.slice(0, 9)
+		.filter((p) => positionGroup(p.ratings.at(-1)!.pos) === group);
+	const ts = await idb.cache.teamSeasons.indexGet("teamSeasonsBySeasonTid", [
+		g.get("season"),
+		tid,
+	]);
+	return describeOfferNeed({
+		group,
+		injured: rotation
+			.filter((p) => p.injury.gamesRemaining > 0)
+			.map((p) => ({
+				name: `${p.firstName} ${p.lastName}`,
+				games: p.injury.gamesRemaining,
+			}))
+			.sort((a, b) => b.games - a.games),
+		numAtGroup: rotation.filter((p) => p.injury.gamesRemaining === 0).length,
+		strategy: t.strategy,
+		won: ts?.won ?? 0,
+		lost: ts?.lost ?? 0,
+	});
 };
 
 // Probability of an offer on a given day of the regular season or free agency. aiTradeOffersFrequency is roughly offers per 10 games
@@ -252,19 +333,36 @@ export const makeAiOfferWork = async (
 	teams0: TradeTeams,
 	valueChangeCalculator: ValueChangeCalculator,
 	maxAssetsToAdd: number,
+	{
+		lookingFor,
+		pickConditions = true,
+	}: {
+		// Trading Block: what the user asked for
+		lookingFor?: LookingFor;
+		// AI pick protections and swaps (draftPickConditions setting). The Trading Block keeps plain picks
+		pickConditions?: boolean;
+	} = {},
 ) => {
 	const run = async (input: TradeTeams) => {
-		const teams = await makeItWork(await withStartingProtections(input), {
-			holdUserConstant: true,
-			maxAssetsToAdd,
-			valueChangeCalculator,
-			aiPickConditions: true,
-		});
+		const teams = await makeItWork(
+			pickConditions ? await withStartingProtections(input) : input,
+			{
+				holdUserConstant: true,
+				lookingFor,
+				maxAssetsToAdd,
+				valueChangeCalculator,
+				aiPickConditions: pickConditions,
+				// The AI team never takes more players than it can roster
+				rosterLimitTids: [input[1].tid],
+			},
+		);
 		if (!teams || teams[1].pids.length + teams[1].dpids.length === 0) {
 			return { teams: undefined, warning: false };
 		}
 		const s = await summary(teams);
-		return { teams, warning: !!s.warning };
+		const flows = await tradeRosterFlows(teams);
+		const rosterProblem = await getRosterLimitProblem([flows[1]]);
+		return { teams, warning: !!s.warning || !!rosterProblem };
 	};
 
 	const first = await run(teams0);
@@ -429,9 +527,18 @@ export const buildAiOffer = async (
 	const teamInfo = g.get("teamInfoCache")[tid];
 	const teamName = teamInfo ? `${teamInfo.region} ${teamInfo.name}` : "???";
 
+	// AI calls with reasons: what about its roster makes it call now
+	let reason = getOfferReasonText(target.reason, teamName, assetName);
+	if (target.candidate.kind === "player") {
+		const need = await getOfferNeedText(tid, target.candidate.id);
+		if (need) {
+			reason = `${reason} ${need}`;
+		}
+	}
+
 	return {
 		teams,
-		reason: getOfferReasonText(target.reason, teamName, assetName),
+		reason,
 		source:
 			target.reason === "tradingBlock"
 				? ("tradingBlock" as const)
@@ -731,7 +838,7 @@ export const acceptAiOffer = async (id: number) => {
 	}
 
 	await create(helpers.deepCopy(offer.teams));
-	const result = await propose(false);
+	const result = await propose(false, { fromAiOffer: true });
 	if (result.accepted) {
 		await dismissAiOffer(id);
 		await pruneAiOffers();

@@ -1124,6 +1124,72 @@ export const NATIVE_FEATURES = [
 		default: true,
 	},
 	{
+		id: "tradeRestrictions",
+		college: false,
+		key: "featureTradeRestrictions",
+		name: "Trade Restrictions",
+		description:
+			"NBA-style limits on flipping players: a player traded during the season can't be traded again for about 6 games (7% of the season), and one traded in the offseason not until the next phase; a team can't reacquire a player it traded away within the past year; and free agents can't be traded for about 27 games after signing (33% of the season, 40% for a re-signing with a raise of more than 20%). When off, the stock rule: signed players are untradable for 14 games, traded players right away.",
+		default: false,
+		defaultNewLeague: true,
+	},
+	{
+		id: "tradeNegotiation",
+		college: false,
+		key: "featureTradeNegotiation",
+		name: "Trade Negotiation",
+		description:
+			"When an AI team turns down your trade, it answers with up to two concrete counter-offers (what it would want added, or what it would give back less of). Each AI GM has patience: repeated lowball offers use it up and the team stops taking your calls for a few days. Patience is shown on the Trade page.",
+		default: true,
+	},
+	{
+		id: "tradeDeadlineDay",
+		college: false,
+		key: "featureTradeDeadlineDay",
+		name: "Trade Deadline Day",
+		description:
+			"The trade deadline is an event: a news feed recap of every deal made in deadline week, with the biggest winners and losers by the AI's own trade values, and a notification when the deadline passes.",
+		default: true,
+	},
+	{
+		id: "signAndTrade",
+		college: false,
+		key: "featureSignAndTrade",
+		name: "Sign-and-Trade",
+		description:
+			"In the re-signing phase and free agency, re-sign one of your own free agents at a contract he accepts and trade him right away. For salary matching his outgoing salary counts as the larger of his previous salary and half his new one (base year compensation).",
+		default: true,
+	},
+	{
+		id: "tradeValueChart",
+		college: false,
+		key: "featureTradeValueChart",
+		name: "Trade Value Chart",
+		description:
+			"A league page ranking every player and draft pick by the trade value a chosen AI team puts on it, with the same terms as the Why? explanations.",
+		default: true,
+	},
+	{
+		id: "tradeExceptions",
+		college: false,
+		key: "featureTradeExceptions",
+		name: "Trade Exceptions",
+		description:
+			"With a soft cap, a team that sends out more salary than it takes back in a trade keeps a traded player exception for the difference, good for one year: later it can take in a player whose salary fits the exception without matching salaries. AI teams use them too.",
+		default: false,
+		defaultNewLeague: true,
+	},
+	{
+		id: "aiUntouchables",
+		college: false,
+		key: "featureAiUntouchables",
+		name: "AI Untouchables",
+		description:
+			"Each AI team marks up to two franchise players as untouchable, with a reason (a young star, the best player on a contender): it only trades them when overwhelmed, asking about twice their usual trade value. Shown on the Trade page, Trade Market and Trade Value Chart.",
+		default: false,
+		defaultNewLeague: true,
+	},
+	{
 		id: "draftPickConditions",
 		college: false,
 		key: "featureDraftPickConditions",
