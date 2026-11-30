@@ -3,6 +3,7 @@
 // working.
 export const CONSOLIDATED_PAGES = [
 	{ path: "trade_market", home: "trading_block", moreLinks: "trade" },
+	{ path: "trade_value_chart", home: "trading_block", moreLinks: "trade" },
 	{ path: "trade_grader", home: "transactions", moreLinks: "trade" },
 	{ path: "contract_value", home: "league_finances", moreLinks: "finances" },
 	{ path: "coaches", home: "history_all", moreLinks: "league" },

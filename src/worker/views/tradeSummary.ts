@@ -686,8 +686,25 @@ export default defineView({
 				}
 			}
 
+			// Multi-team trades: the other legs of the same deal
+			let legs: number[] | undefined;
+			if (event.multiId !== undefined) {
+				legs = (
+					await idb.merged.events.getAll(
+						{ season: event.season },
+						{
+							filter: (e) => e.type === "trade" && e.multiId === event.multiId,
+						},
+					)
+				)
+					.map((e) => e.eid)
+					.filter((eid2) => eid2 !== event.eid);
+			}
+
 			return {
 				teams,
+				legs,
+				note: event.note,
 				season: event.season,
 				phase: event.phase,
 				stat: bySport({

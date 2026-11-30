@@ -57,6 +57,8 @@ export const routeInfos = {
 	"/l/:lid/trade_offers": "tradeOffers",
 	"/l/:lid/trade_proposals": "tradeProposals",
 	"/l/:lid/trade_market": "tradeMarket",
+	"/l/:lid/trade_value_chart": "tradeValueChart",
+	"/l/:lid/trade_value_chart/:team": "tradeValueChart",
 	"/l/:lid/rumors": "rumors",
 	"/l/:lid/trade_three": "tradeThree",
 	"/l/:lid/trade_three/:tids": "tradeThree",

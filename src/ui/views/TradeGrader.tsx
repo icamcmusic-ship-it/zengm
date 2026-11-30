@@ -229,6 +229,14 @@ const SidesTable = ({
 			desc: "Win shares what they traded away produced for the other team",
 		}),
 		col("Net", { sortType: "number" }),
+		col("Expected", {
+			sortType: "number",
+			desc: "The grade the trade value at the time said it would get (the AI's own math, from both teams' points of view). Only trades made since this was added",
+		}),
+		col("vs Exp", {
+			sortType: "number",
+			desc: "How much better (or worse) it turned out than expected, in points of share of the deal: luck and player development",
+		}),
 	];
 	const rows = sides.map((s) => ({
 		key: `${s.eid}-${s.i}`,
@@ -247,16 +255,27 @@ const SidesTable = ({
 					]),
 			{
 				value: (
-					<a
-						href={helpers.leagueUrl(["trade_summary", s.eid])}
-						title={
-							s.phase > PHASE.PLAYOFFS
-								? `Offseason trade: win shares counted from ${s.season + 1}`
-								: "In-season trade"
-						}
-					>
-						{seasonLabel(s.season, s.phase)}
-					</a>
+					<>
+						<a
+							href={helpers.leagueUrl(["trade_summary", s.eid])}
+							title={
+								s.phase > PHASE.PLAYOFFS
+									? `Offseason trade: win shares counted from ${s.season + 1}`
+									: "In-season trade"
+							}
+						>
+							{seasonLabel(s.season, s.phase)}
+						</a>
+						{s.multiId !== undefined ? (
+							<a
+								className="badge bg-secondary ms-1"
+								href={helpers.leagueUrl(["trade_summary", s.multiId])}
+								title="One leg of a multi-team trade: the other legs are on its Trade Summary"
+							>
+								multi
+							</a>
+						) : null}
+					</>
 				),
 				sortValue: s.eid,
 			},
@@ -280,6 +299,29 @@ const SidesTable = ({
 			{
 				value: <span className={netClass(s.net)}>{sgn(s.net)}</span>,
 				sortValue: s.net,
+			},
+			{
+				value: s.expected ? (
+					<TradeGradeBadge
+						grade={s.expected.g}
+						title={`${Math.round(s.expected.share * 100)}% of the trade value at the time`}
+					/>
+				) : (
+					"–"
+				),
+				sortValue: s.expected ? s.expected.share : -1,
+			},
+			{
+				value:
+					s.expected && s.grade ? (
+						<span className={netClass(s.grade.share - s.expected.share)}>
+							{sgn(Math.round(100 * (s.grade.share - s.expected.share)))}
+						</span>
+					) : (
+						"–"
+					),
+				sortValue:
+					s.expected && s.grade ? s.grade.share - s.expected.share : null,
 			},
 		],
 	}));

@@ -262,6 +262,16 @@ export const SummaryTeam = ({
 										{pick.conditionText}
 									</span>
 								) : null}
+								{"aiValueShare" in pick &&
+								typeof pick.aiValueShare === "number" ? (
+									<div
+										className="ms-2 small text-body-secondary"
+										title="How much the other team values this pick with the condition, compared to the same pick without it. Protections on your own picks are priced as if you might tank, since your record decides where they land."
+									>
+										Worth {Math.round(100 * pick.aiValueShare)}% of the
+										unconditional pick to them
+									</div>
+								) : null}
 								{handleCondition &&
 								(pick.canHaveCondition || pick.condition) ? (
 									<PickConditionEditor
@@ -298,6 +308,13 @@ export const SummaryTeam = ({
 				<div className="mt-1">
 					<MissingAssets missingAssets={missingAssets} />
 				</div>
+			) : null}
+			{"notes" in t && t.notes && t.notes.length > 0 ? (
+				<ul className="list-unstyled mt-1 mb-0 small text-warning-emphasis trade-notes">
+					{t.notes.map((note, i) => (
+						<li key={i}>{note}</li>
+					))}
+				</ul>
 			) : null}
 			{!hideFinanceInfo || !hideTeamOvr ? (
 				<ul className="list-unstyled mt-1">

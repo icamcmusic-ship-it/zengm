@@ -128,6 +128,7 @@ export { default as tradeOffers } from "./tradeOffers.ts";
 export { default as rumors } from "./rumors.ts";
 export { default as tradeProposals } from "./tradeProposals.ts";
 export { default as tradeMarket } from "./tradeMarket.ts";
+export { default as tradeValueChart } from "./tradeValueChart.ts";
 export { default as tradeThree } from "./tradeThree.ts";
 export { default as tradeSummary } from "./tradeSummary.ts";
 export { default as tradingBlock } from "./tradingBlock.ts";

@@ -707,6 +707,15 @@ const menuItemsRaw: (MenuItemLink | MenuItemHeader)[] = [
 			},
 			{
 				type: "link",
+				active: (pageID) => pageID === "tradeValueChart",
+				league: true,
+				commandPalette: true,
+				feature: "tradeValueChart",
+				path: ["trade_value_chart"],
+				text: "Trade Value Chart",
+			},
+			{
+				type: "link",
 				active: (pageID) => pageID === "savedTrades",
 				league: true,
 				commandPalette: true,
