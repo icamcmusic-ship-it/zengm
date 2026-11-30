@@ -31,6 +31,7 @@ import {
 	exPlayerGmTraitShift,
 	gmCandidateChance,
 	GM_MAX_AGE,
+	GM_MAX_VACANCY_CHANCE,
 	GM_MAX_YEARS_RETIRED,
 	GM_MIN_YEARS_RETIRED,
 	HOMETOWN_SEASONS,
@@ -1249,8 +1250,15 @@ export const pickExPlayerGm = (
 	tid: number,
 	random: () => number = Math.random,
 ) => {
+	// However many great former players there are, at most GM_MAX_VACANCY_CHANCE of a vacancy goes to one
+	const total = candidates.reduce(
+		(sum, x) => sum + gmCandidateChance(x.career, tid),
+		0,
+	);
+	const scale =
+		total > GM_MAX_VACANCY_CHANCE ? GM_MAX_VACANCY_CHANCE / total : 1;
 	for (const x of candidates) {
-		if (random() < gmCandidateChance(x.career, tid)) {
+		if (random() < scale * gmCandidateChance(x.career, tid)) {
 			return x;
 		}
 	}

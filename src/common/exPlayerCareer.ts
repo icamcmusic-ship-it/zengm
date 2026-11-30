@@ -186,6 +186,8 @@ export const GM_MAX_AGE = 62;
 // HOMETOWN_FACTOR times as likely (more if he's loyal)
 export const GM_BASE_CHANCE = 0.004;
 export const HOMETOWN_FACTOR = 8;
+// Cap on the chance a vacancy goes to any former player (a mature league has dozens of candidates)
+export const GM_MAX_VACANCY_CHANCE = 0.06;
 export const gmCandidateChance = (c: ExPlayerCareer, tid: number) => {
 	let p =
 		GM_BASE_CHANCE * (c.hof ? 1.5 : 1) * (1 + 0.1 * Math.min(5, c.titles));

@@ -3,7 +3,14 @@
 //
 //   EXP_RUN=1 EXP_SEASONS=15 node_modules/.bin/vitest run --project basketball src/worker/core/staffDepth/exPlayers.script.test.ts
 import "fake-indexeddb/auto";
+// @ts-expect-error node types are not in the web tsconfig
+import { appendFileSync } from "node:fs";
 import { assert, describe, test } from "vitest";
+const out = (s: string) =>
+	appendFileSync(
+		(globalThis as any).process.env.EXP_OUT ?? "/dev/stdout",
+		s + "\n",
+	);
 import { LEAGUE_DATABASE_VERSION, PHASE } from "../../../common/constants.ts";
 import { defaultGameAttributes } from "../../../common/defaultGameAttributes.ts";
 import { HOMETOWN_SEASONS } from "../../../common/exPlayerCareer.ts";
@@ -112,7 +119,7 @@ describe.skipIf(!env.EXP_RUN)("ex-player staff measurement", () => {
 			}
 			const gms = teams.filter((t) => t.gm);
 			const cands = await exPlayerGmCandidates(teams, g.get("season"));
-			console.log(
+			out(
 				JSON.stringify({
 					season: g.get("season"),
 					heads: `${heads.filter((c) => c.tree?.exPlayer !== undefined).length}/${heads.length}`,
@@ -144,7 +151,7 @@ describe.skipIf(!env.EXP_RUN)("ex-player staff measurement", () => {
 			}
 		}
 		rng = makeSeededRandom(8);
-		console.log(
+		out(
 			JSON.stringify({
 				candidates: cands.length,
 				hometownCandidates: cands.filter((c) =>
