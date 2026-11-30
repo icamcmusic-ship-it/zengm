@@ -266,7 +266,7 @@ const suggestHiresFor = async (tid: number) => {
  * Former players who start coaching (common/exPlayerCareer.ts): each retiree is decided once, seeded by league and pid: whether he ever
  * coaches (basketball IQ, position, years played, All-Star games, titles, leadership, age at retirement), how many years after retiring
  * he starts (0-5) and his first job (an assistant role his game points to; a rare star straight into the head coach pool). At most
- * max(3, teams/8) a season, and no more once former players are half the free agent pool. His ratings and systems lean on how he played.
+ * max(6, teams/4) a season, and no more once former players are half the free agent pool. His ratings and systems lean on how he played.
  */
 export const exPlayerCoaches = async (): Promise<CoachWithoutKey[]> => {
 	const season = g.get("season");
@@ -276,7 +276,7 @@ export const exPlayerCoaches = async (): Promise<CoachWithoutKey[]> => {
 		(c) => c.tid === COACH_FREE_AGENT && c.tree?.exPlayer !== undefined,
 	).length;
 	const max = Math.min(
-		Math.max(3, Math.ceil(numTeams / 8)),
+		Math.max(6, Math.ceil(numTeams / 4)),
 		Math.ceil(numTeams / 2) - poolExPlayers,
 	);
 	if (max <= 0) {

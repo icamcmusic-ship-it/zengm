@@ -111,7 +111,7 @@ export const coachChance = (c: ExPlayerCareer) => {
 		return 0;
 	}
 	const iq = (c.oiq + c.diq) / 2;
-	let p = 0.07 + 0.006 * (iq - 55);
+	let p = 0.18 + 0.008 * (iq - 55);
 	if (c.pos.includes("PG")) {
 		p += 0.05;
 	} else if (c.pos === "G") {
@@ -126,7 +126,7 @@ export const coachChance = (c: ExPlayerCareer) => {
 	if (c.ageAtRetire >= 38) {
 		p -= 0.03;
 	}
-	return clamp(p, 0.02, 0.35);
+	return clamp(p, 0.05, 0.55);
 };
 
 // Years between retiring and his first coaching job (0-5, most within two)

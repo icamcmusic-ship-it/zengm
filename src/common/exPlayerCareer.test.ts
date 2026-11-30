@@ -68,7 +68,7 @@ describe("exPlayerCareer", () => {
 		const pg = coachChance(exPlayerCareer(makePlayer({ pos: "PG" }))!);
 		expect(smart).toBeGreaterThan(base);
 		expect(pg).toBeGreaterThan(base);
-		expect(smart).toBeLessThanOrEqual(0.35);
+		expect(smart).toBeLessThanOrEqual(0.55);
 	});
 
 	test("delay 0-5, most within two years", () => {
