@@ -11,6 +11,7 @@ const RACE_LABELS: Record<string, string> = {
 	ROY: "Rookie of the Year",
 	SMOY: "Sixth Man of the Year",
 	MIP: "Most Improved Player",
+	CPOY: "Clutch Player of the Year",
 };
 
 // "▲2", "▼1", "new", "–", or "" without an earlier snapshot
@@ -30,7 +31,17 @@ export const moveText = (rank: number, prev: number | undefined) => {
 	return "–";
 };
 
-const raceLine = (key: string, p: NPPlayer | undefined) => {
+const raceLine = (
+	key: string,
+	p: NPPlayer | undefined,
+	row?: NPAwardRace["rows"][number],
+) => {
+	if (key === "CPOY") {
+		const cl = row?.clutch;
+		return cl
+			? `${Math.round(cl.pts)} pts, ${cl.pm > 0 ? "+" : ""}${Math.round(cl.pm)}, ${cl.gw} GW`
+			: "";
+	}
 	if (!p) {
 		return "";
 	}
@@ -99,7 +110,11 @@ export const awardTrackerColumn = (c: Ctx): Article | undefined => {
 					"",
 					"Player",
 					"Team",
-					race.key === "DPOY" ? "STL/BLK/REB" : "PTS/REB/AST",
+					race.key === "DPOY"
+						? "STL/BLK/REB"
+						: race.key === "CPOY"
+							? "Clutch PTS, +/-, game-winners"
+							: "PTS/REB/AST",
 					"Move",
 				],
 				numCols: [0],
@@ -107,7 +122,7 @@ export const awardTrackerColumn = (c: Ctx): Article | undefined => {
 					[String(i + 1)],
 					[c.pl(row.pid, row.name)],
 					[c.tl(row.tid, c.team(row.tid)?.abbrev)],
-					[raceLine(race.key, c.player(row.pid))],
+					[raceLine(race.key, c.player(row.pid), row)],
 					[moveText(i + 1, row.prev)],
 				]),
 			},

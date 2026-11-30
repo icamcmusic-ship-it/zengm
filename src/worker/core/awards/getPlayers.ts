@@ -30,6 +30,11 @@ import type { FormulaEvaluators } from "./processAwards.ts";
 import { advDefScore } from "./perimeterDefense.ts";
 import { ADV_STAT_KEYS } from "../../../common/advStats.ts";
 import {
+	CLUTCH_SHOTS_VAR,
+	clutchShotCounts,
+	clutchShotsFor,
+} from "./clutchPoy.ts";
+import {
 	TRACKING_AWARD_VARS,
 	TRACKING_PLAYOFFS_VARS,
 	addDerived,
@@ -87,7 +92,7 @@ const AWARD_STATS_SPECIAL = [
 	"numWonConsecutive",
 ];
 if (__SPORT === "basketball") {
-	AWARD_STATS_SPECIAL.push("teamWs", "advDef");
+	AWARD_STATS_SPECIAL.push("teamWs", "advDef", CLUTCH_SHOTS_VAR);
 	// Advanced Tracking Stats: derived scores and the playoff variants (trackingAwards.ts)
 	for (const key of TRACKING_AWARD_VARS) {
 		if (!ADV_STAT_KEYS.includes(key as any)) {
@@ -705,6 +710,22 @@ export const getPlayers = async (
 						cs as Record<string, number | undefined>,
 						league,
 					);
+				}
+			}
+		}
+	}
+
+	// Clutch Player of the Year: game-winning and game-tying shots (and shots forcing overtime), counted from the season's clutch play
+	// events (only events tagged with their game type, so older seasons and the All-Star Game count 0)
+	if (
+		__SPORT === "basketball" &&
+		(!variables || variables.normal.has(CLUTCH_SHOTS_VAR))
+	) {
+		const counts = await clutchShotCounts(season);
+		for (const p of players) {
+			for (const [statRange, row] of Object.entries(p.currentStats)) {
+				if (row && Number.isNaN(Number(statRange))) {
+					row[CLUTCH_SHOTS_VAR] = clutchShotsFor(counts.get(p.pid), statRange);
 				}
 			}
 		}

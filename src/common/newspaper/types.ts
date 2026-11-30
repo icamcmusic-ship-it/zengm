@@ -145,6 +145,8 @@ export type NPAward = {
 	// pids in vote order, winner first
 	order: number[];
 	group?: string; // conference name for conf awards
+	// Clutch Player of the Year: the winner's clutch line (last 5 minutes, margin within 5) and game-winning/tying shots
+	clutch?: { pts: number; pm: number; min: number; fgp?: number; gw: number };
 };
 
 export type NPTeamAward = {
@@ -299,7 +301,14 @@ export type NPAwardRace = {
 	key: string;
 	name: string;
 	sinceGp?: number;
-	rows: { pid: number; name: string; tid: number; prev?: number }[];
+	rows: {
+		pid: number;
+		name: string;
+		tid: number;
+		prev?: number;
+		// Clutch Player of the Year race: clutch points, plus/minus, minutes and game-winning/tying shots
+		clutch?: { pts: number; pm: number; min: number; gw: number };
+	}[];
 };
 
 // Medical desk: who is back, who keeps getting hurt, who never does

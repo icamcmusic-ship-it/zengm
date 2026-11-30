@@ -668,7 +668,7 @@ addPage(
 
 // ---- Awards coverage -----------------------------------------------------------
 
-const AWARD_ORDER = ["MVP", "DPOY", "ROY", "SMOY", "MIP"];
+const AWARD_ORDER = ["MVP", "DPOY", "ROY", "SMOY", "MIP", "CPOY"];
 
 addPage(
 	arcPage<{ ballots: { key: string; name: string; order: NPPlayer[] }[] }>({

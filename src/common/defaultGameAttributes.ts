@@ -386,6 +386,13 @@ export const defaultAwardsBaseball = {
 	} as AwardSettingIndividual,
 };
 
+// Clutch Player of the Year. CPOY_FORMULA_V1 is the first default (leagues created with it are scored with the current one while
+// they keep it unedited, see worker/core/awards/trackingAwards.ts)
+export const CPOY_FORMULA_V1 =
+	"min(1, clMin / 40)^2 * (clPts / 15 + clPm / 25 + 6 * (clFg + 15) / (clFga + 30) + clUsgp / 8)";
+export const CPOY_FORMULA =
+	"min(1, clMin / 60) * (clPts / 12 + clPm / 20 + 3 * min(1, clFga / 50) * max(-1, min(1, (clTsp - 55) / 15)) + 0.75 * clGw + clUsgp / 10 - clTov / 6 + 3 * winp) + 0 / min(1, max(0, clGp - 20 * seasonFraction + 0.001)) + 0 / min(1, max(0, gp - 0.79 * teamGp + 0.001))";
+
 export const defaultAwardsBasketball = {
 	def: {
 		shortName: "DEF",
@@ -426,12 +433,15 @@ export const defaultAwardsBasketball = {
 		bench: true,
 	} as AwardSettingIndividual,
 
-	// Advanced Tracking Stats: only given with that setting on. Clutch points, plus/minus, efficiency and usage, gated by clutch minutes
+	// Advanced Tracking Stats: only given with that setting on. NBA clutch time (last 5 minutes, margin within 5): clutch points,
+	// plus/minus, true shooting (shrunk below 50 attempts), game-winning/tying shots (clGw), usage, turnovers and some team success,
+	// full weight from 60 clutch minutes. Eligibility: 20+ clutch games (scaled by seasonFraction during the season) and, like the NBA's
+	// 65-game rule (which covers Clutch Player of the Year), 79% of his team's games (65 of 82); below either, a 0 / 0 term makes the score
+	// NaN and he is left out (no winner when nobody qualifies)
 	cpoy: {
 		shortName: "CPOY",
 		name: "Clutch Player of the Year",
-		formula:
-			"min(1, clMin / 40)^2 * (clPts / 15 + clPm / 25 + 6 * (clFg + 15) / (clFga + 30) + clUsgp / 8)",
+		formula: CPOY_FORMULA,
 		showStats: "offense",
 		advStats: true,
 	} as AwardSettingIndividual,

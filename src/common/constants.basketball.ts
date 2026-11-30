@@ -548,6 +548,7 @@ export const PLAYER_STATS_TABLES = {
 			"clFgp",
 			"clTpp",
 			"clFtp",
+			"clTsp",
 			"clTov",
 			"clPm",
 			"clUsgp",

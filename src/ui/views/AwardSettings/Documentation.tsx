@@ -21,6 +21,9 @@ const myGetCol = (stat: string) => {
 	if (stat === "advDef") {
 		return "Advanced Tracking Stats: defended FG% and rim protection vs the league, -1 to 1 (0 without tracking stats; the default defense formulas now use trkDef)";
 	}
+	if (stat === "clGw") {
+		return "Game-winning and game-tying shots (including shots that force overtime), regular season or playoffs by the award's stat range; counted since this was added, the All-Star Game excluded (Clutch Player of the Year)";
+	}
 	if (stat === "won") {
 		return "1 for winning team, 0 for losing team";
 	}

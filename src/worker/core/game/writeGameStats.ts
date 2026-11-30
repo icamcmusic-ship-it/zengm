@@ -791,6 +791,10 @@ const writeGameStats = async (
 			{
 				type: "playerFeat",
 				...clutchPlay,
+				// Clutch Player of the Year counts game-winning and game-tying shots of real games (not the All-Star Game) by this
+				...(allStarGame
+					? {}
+					: { gameType: playoffs ? "playoffs" : "regularSeason" }),
 				score: eventScore,
 			},
 			conditions,

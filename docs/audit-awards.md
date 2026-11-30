@@ -146,7 +146,7 @@ below are evidence of tendencies, not rates.
 - **Definition.** NBA clutch time: last 5 minutes of the 4th quarter or overtime, margin within 5 (the sim's `advTracking` clutch
   fields).
 - **Formula** (`CPOY_FORMULA` in `src/common/defaultGameAttributes.ts`):
-  `min(1, clMin / 60) * (clPts / 12 + clPm / 20 + 4 * min(1, clFga / 50) * (clTsp - 55) / 10 + 0.75 * clGw + clUsgp / 10 - clTov / 6
+  `min(1, clMin / 60) * (clPts / 12 + clPm / 20 + 3 * min(1, clFga / 50) * max(-1, min(1, (clTsp - 55) / 15)) + 0.75 * clGw + clUsgp / 10 - clTov / 6
   - 3 * winp) + 0 / min(1, max(0, clGp - 20 * seasonFraction + 0.001)) + 0 / min(1, max(0, gp - 0.79 * teamGp + 0.001))`
     — volume, clutch plus/minus, clutch TS% over 55 (shrunk below 50 attempts), game-winning/game-tying/OT-forcing shots, usage,
     turnovers, team win%; eligible with 20+ clutch games (scaled during the season) and 79% of the team's games (65 of 82).
@@ -156,4 +156,10 @@ below are evidence of tendencies, not rates.
   CPOY existed gets Award Settings → Actions → _Add Clutch Player of the Year_. Old seasons simply have no winner.
 - **Surfaces.** Award Races (with GW and TS% key stats), Award Vote, Award History, season History, player pages, the newspaper award
   tracker (clutch points, +/-, game-winners) and a final-edition story, the GOAT formula variable `cpoy`, the Fork Manual.
-- **Results:** see the report / commit message (seed 2 league).
+- **Results** (seed 2 league, 3 seasons, final formula; in brackets the winner under a draft of this formula without the TS cap):
+  - 2025: G on a 56-26 team, 126 clutch points in 144 clutch minutes, FG 33/102 (TS 51%), +74, 5 game-winning/tying shots
+    [draft: an FC with 84 points in 79 minutes at TS 75%, +55, no game-winners].
+  - 2026: F on a 72-10 team, 101 points in 94 minutes, TS 62%, +91, 3 game-winners [a PG with 99 points at TS 92%, now 2nd: the TS term
+    is capped at ±3].
+  - 2027: PG on a 63-19 team, 91 points in 75 minutes, TS 78%, +42, 3 game-winners (same winner as the draft).
+  - 130–150 players clear both eligibility bars each season; the 79%-of-games rule removed a 62-game winner of the first default (seed 1, 2028).
