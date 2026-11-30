@@ -1840,6 +1840,27 @@ export function missText(rng: any, e: any, ctx: any) {
 		w(0.4, n + "'s turnaround from the wing is short"),
 		w(0.4, n + "'s mid-range try catches the front of the rim"),
 		w(r.drb >= 55 ? 0.5 : 0.15, n + "'s step-back from the elbow rattles out"),
+		// content5
+		w(0.6, n + "'s 16-footer rims in and out"),
+		w(0.6, n + " misses a jumper from the right elbow"),
+		w(0.6, n + "'s pull-up from the left wing is short"),
+		w(0.5, n + "'s jumper from the baseline hits the side of the rim"),
+		w(0.5, n + " misses a contested two from the wing"),
+		w(0.5, n + "'s jumper bounces high off the rim"),
+		w(0.5, n + "'s face-up jumper is just long"),
+		w(0.5, n + "'s mid-range try is flat and short"),
+		w(0.5, n + " can't connect from the elbow"),
+		w(0.5, n + "'s 14-footer catches the back iron"),
+		w(0.5, n + "'s jumper from the left baseline won't drop"),
+		w(0.4, n + "'s two-point jumper is off target"),
+		w(0.4, n + " rises over his man from 16 feet, but it's long"),
+		w(0.4, n + "'s jumper from just inside the arc is off"),
+		w(r.fg >= 65 ? 0.5 : 0.2, n + " misses a jumper he usually makes"),
+		w(r.drb >= 60 ? 0.4 : 0.1, n + "'s hesitation pull-up is short"),
+		w(
+			r.hgt >= 62 ? 0.4 : 0.1,
+			n + "'s turnaround over the smaller defender is long",
+		),
 	];
 	if (z === "rim") {
 		return pickW(rng, rim)[1];

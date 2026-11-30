@@ -8,7 +8,11 @@ import { idb } from "../db/index.ts";
 import g from "./g.ts";
 
 // pbpGame, on the home team: for the home team and then the away team, [won, lost, streak (+ wins, - losses; 0 in the playoffs), rank by
-// winning percentage (1 = best, tied teams share a rank), number of teams, neutral site (1)]. Never reorder: stored games use it (store.ts)
+// winning percentage (1 = best, tied teams share a rank), number of teams, neutral site (1)]. Never reorder: stored games use it (store.ts).
+// Then, when there is any, PBP_STAKES_MARKER and the stakes (common/pbpFlavor/story.ts parseStakes): [home series wins, away series wins, wins
+// needed (0: not a playoff series), home wins over the away team this regular season, away wins over the home team, a rematch of last
+// season's playoffs (0 none, 1 a series, 2 the finals)]
+export const PBP_STAKES_MARKER = 9102;
 
 export const setPbpGameContext = async (
 	schedule: readonly {
@@ -45,6 +49,7 @@ export const setPbpGameContext = async (
 		return gp > 0 ? (r.won + 0.5 * (r.tied ?? 0)) / gp : 0.5;
 	};
 	const byTid = new Map(rows.map((r) => [r.tid, r]));
+	const stakes = await loadStakes(season, playoffs);
 	const active = rows;
 	const contextOf = (tid: number, neutral: boolean): number[] | undefined => {
 		const r = byTid.get(tid);
@@ -78,6 +83,10 @@ export const setPbpGameContext = async (
 		const b = contextOf(matchup.awayTid, neutral);
 		if (a && b) {
 			home.pbpGame = [...a, ...b];
+			const st = stakes(matchup.homeTid, matchup.awayTid);
+			if (st) {
+				home.pbpGame.push(PBP_STAKES_MARKER, ...st);
+			}
 		}
 		// Who has played for the other team (loadTeams: pbpTids, the other teams of his regular season stats rows)
 		for (const [t, other] of [
@@ -95,4 +104,64 @@ export const setPbpGameContext = async (
 			}
 		}
 	}
+};
+
+// The stakes of each matchup: the playoff series score, the regular season series and a rematch of last season's playoffs. Read once per
+// day of games; nothing here is worth stopping a game for
+const loadStakes = async (season: number, playoffs: boolean) => {
+	const key = (a: number, b: number) => `${a},${b}`;
+	const series = new Map<string, [number, number, number]>();
+	const h2h = new Map<string, number>();
+	const rematch = new Map<string, number>();
+	try {
+		if (playoffs) {
+			const ps = await idb.cache.playoffSeries.get(season);
+			const numGames = g.get("numGamesPlayoffSeries", season);
+			const round = ps?.currentRound ?? -1;
+			const toWin = Math.ceil((numGames[round] ?? 7) / 2);
+			for (const m of ps?.series[round] ?? []) {
+				if (m.away && toWin > 1) {
+					series.set(key(m.home.tid, m.away.tid), [
+						m.home.won,
+						m.away.won,
+						toWin,
+					]);
+					series.set(key(m.away.tid, m.home.tid), [
+						m.away.won,
+						m.home.won,
+						toWin,
+					]);
+				}
+			}
+		}
+		const last = await idb.merged.playoffSeries.get(season - 1);
+		const rounds = last?.series ?? [];
+		for (const [round, matchups] of rounds.entries()) {
+			for (const m of matchups) {
+				if (m.away) {
+					const v = round === rounds.length - 1 ? 2 : 1;
+					rematch.set(key(m.home.tid, m.away.tid), v);
+					rematch.set(key(m.away.tid, m.home.tid), v);
+				}
+			}
+		}
+		for (const gm of await idb.cache.games.getAll()) {
+			if (gm.season === season && !gm.playoffs && gm.won.pts !== gm.lost.pts) {
+				const k = key(gm.won.tid, gm.lost.tid);
+				h2h.set(k, (h2h.get(k) ?? 0) + 1);
+			}
+		}
+	} catch (error) {
+		console.error(error);
+	}
+	return (home: number, away: number): number[] | undefined => {
+		const s = series.get(key(home, away));
+		const w0 = h2h.get(key(home, away)) ?? 0;
+		const w1 = h2h.get(key(away, home)) ?? 0;
+		const r = rematch.get(key(home, away)) ?? 0;
+		if (!s && w0 + w1 === 0 && r === 0) {
+			return undefined;
+		}
+		return [s?.[0] ?? 0, s?.[1] ?? 0, s?.[2] ?? 0, w0, w1, r];
+	};
 };

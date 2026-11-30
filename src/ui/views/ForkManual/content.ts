@@ -842,6 +842,7 @@ export const MANUAL_SECTIONS: ManualSection[] = [
 				],
 				how: [
 					"Saved play-by-play costs about 7 KB per game and is deleted with its box score; it feeds Best Games' top plays and the box score's Play-by-Play tab.",
+					"The stakes are called too: the playoff series score at the tip (Game 7, elimination and closeout games), where the series stands at the final horn, the season series, a rematch of last season's playoffs, and clutch time in a close finish.",
 					'Hotheads (low temper) talk trash after dunks and blocks and jaw with opponents after fouls, more in the playoffs, in rivalries and in close games late. Bench players who get hot get their own lines ("X is feeling it off the bench").',
 					'Named sets (Chicago, floppy, zipper, the Iverson cut, drag screens, resets, the defense\'s pick-and-roll coverage, inbound and after-timeout plays), transition reads (the trailer, the hit-ahead pass, nobody back), stops in a row, "third chance on the trip", free-throw streaks and pressure free throws, careless stretches, cold-shooter returns, quarter highs, 20-20s, halftime numbers, the closing five and comeback finals: all read off the plays the sim logged.',
 				],

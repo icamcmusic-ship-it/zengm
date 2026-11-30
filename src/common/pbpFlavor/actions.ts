@@ -937,20 +937,51 @@ export const setPlay = (
 			if (!o.made && (!handler || o.zone === "three" || o.zone === "mid")) {
 				if (guard && guard.pid !== p.pid) {
 					add(
-						o.zone === "rim" ? 0.3 : 0.8,
+						o.zone === "rim" ? 0.1 : 0.3,
 						`${guard.name} drives and kicks it out to ${n}.`,
 						"drive-and-kick",
 					);
+					// content5: the same sets, worded more ways (these go before a miss only, so the share of made baskets is untouched)
 					add(
-						0.5,
+						o.zone === "rim" ? 0.1 : 0.25,
+						`${guard.name} gets into the lane and sprays it out to ${n}.`,
+						"drive-and-kick",
+					);
+					add(
+						o.zone === "rim" ? 0.1 : 0.25,
+						`${guard.name} draws the help and kicks to ${n}.`,
+						"drive-and-kick",
+					);
+					add(
+						0.2,
 						`${guard.name} and ${n} work a dribble hand-off.`,
+						"handoff",
+					);
+					add(
+						0.15,
+						`${guard.name} hands it off to ${n} on the move.`,
+						"handoff",
+					);
+					add(
+						0.15,
+						`${n} takes the hand-off from ${guard.name} and turns the corner.`,
 						"handoff",
 					);
 				}
 				if (screener && screener.pid !== p.pid) {
 					add(
-						0.6,
+						0.3,
 						`${n} comes off a pin-down from ${screener.name}.`,
+						"off-ball-screen",
+					);
+					add(
+						0.15,
+						`${screener.name} screens down, and ${n} curls to the ball.`,
+						"off-ball-screen",
+					);
+					add(
+						0.15,
+						`${n} runs his man into a screen from ${screener.name}.`,
 						"off-ball-screen",
 					);
 				}
@@ -1202,9 +1233,59 @@ const isoSet = (
 			"isolation",
 		],
 		[0.6, `${Off} spread the floor for ${n}.`, "isolation"],
+		// content5: more ways to set up the same clear-out (every one says isolation, one-on-one or a clear-out)
+		[0.7, `${Off} get out of the way: one-on-one for ${n}.`, "isolation"],
+		[0.7, `It's an isolation for ${n} on the left wing.`, "isolation"],
+		[
+			0.6,
+			`${n} isolates on the right side as the floor clears out.`,
+			"isolation",
+		],
+		[0.6, `${Off} run nothing fancy: an isolation for ${n}.`, "isolation"],
+		[
+			0.5,
+			`${Off} give ${n} the whole side of the floor to isolate.`,
+			"isolation",
+		],
+		[
+			0.5,
+			`${n} isolates, and the other four stand in the corners.`,
+			"isolation",
+		],
+		[0.5, `${n} waves his teammates through and isolates up top.`, "isolation"],
 	];
+	// (a handler who lives on his dribble, a shooter who lives on his jumper)
+	if (o.p.R.drb >= 65) {
+		rows.push([
+			0.6,
+			`${n} isolates and goes through his whole dribble package.`,
+			"isolation",
+		]);
+	}
+	if (jumper && o.p.R.fg >= 65) {
+		rows.push([
+			0.5,
+			`${n} isolates at the top, hunting his spot for the jumper.`,
+			"isolation",
+		]);
+	}
+	if (!jumper && o.p.R.spd >= 65) {
+		rows.push([
+			0.5,
+			`${n} isolates up top, looking for a lane to the rim.`,
+			"isolation",
+		]);
+	}
 	if (D) {
 		rows.push(
+			[0.7, `${n} takes ${D.name} one-on-one on the wing.`, "isolation"],
+			[
+				0.6,
+				`Nobody comes to help: ${n} isolates against ${D.name}.`,
+				"isolation",
+			],
+			[0.5, `${n} gets ${D.name} one-on-one and takes his time.`, "isolation"],
+			[0.5, `${n} isolates on ${D.name}, a matchup he likes.`, "isolation"],
 			[1, `${n} sizes up ${D.name} at the top of the key.`, "isolation"],
 			[
 				0.9,
