@@ -28,6 +28,34 @@ import {
 	staffViewEnabled,
 } from "./staffShared.ts";
 
+// Career wins per 82 games over the preseason expectations (coaching systems' expectedPct on his head coach seasons), with at least 41
+// such games. Undefined without
+export const coachImpact = (c: {
+	stats: {
+		role: string;
+		won: number;
+		lost: number;
+		tied?: number;
+		otl?: number;
+		expectedPct?: number;
+	}[];
+}) => {
+	let over = 0;
+	let gp = 0;
+	for (const r of c.stats) {
+		if (r.role !== "head" || r.expectedPct === undefined) {
+			continue;
+		}
+		const n = r.won + r.lost + (r.tied ?? 0) + (r.otl ?? 0);
+		if (n === 0) {
+			continue;
+		}
+		over += r.won + 0.5 * (r.tied ?? 0) - r.expectedPct * n;
+		gp += n;
+	}
+	return gp >= 41 ? Math.round((820 * over) / gp) / 10 : undefined;
+};
+
 export default defineView({
 	id: "coaches",
 	processInputs: (params: RouteParams<"coaches">) => ({
@@ -71,6 +99,8 @@ export default defineView({
 				install: number | undefined;
 				hotSeatText: string;
 				hotSeat: number | undefined;
+				// Coaching audit (new feature 5, coach scouting report): career wins per 82 over the preseason expectation as a head coach
+				impact: number | undefined;
 			};
 			const rows: Row[] = [];
 
@@ -151,6 +181,7 @@ export default defineView({
 						install,
 						hotSeat,
 						hotSeatText,
+						impact: systemsOn ? coachImpact(c) : undefined,
 					});
 				}
 			} else {
@@ -177,6 +208,7 @@ export default defineView({
 							install: undefined,
 							hotSeat: undefined,
 							hotSeatText: "",
+							impact: systemsOn ? coachImpact(c) : undefined,
 						});
 					}
 				}

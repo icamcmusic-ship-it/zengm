@@ -78,7 +78,9 @@ import {
 	ensureProfiles,
 	getTeamHiringContext,
 	headCoachFitBonus,
+	hotSeat,
 	hotSeatFireProb,
+	hotSeatNow,
 	onHeadCoachHired,
 	profileForNewCoach,
 	type HiringContext,
@@ -964,10 +966,18 @@ export const runOffseason = async () => {
 			c.tid === COACH_FREE_AGENT &&
 			(lastJob === undefined || lastJob < season - 2) &&
 			c.stats.length > 0;
+		// Coaching audit S2: with coaching systems, a head coach who is winning (a cool hot seat) retires later: the age curve starts up to
+		// 4 years later and the hard stop moves from 75 to 79 for the most successful
+		const success =
+			systems && c.role === "head" && c.tid >= 0
+				? Math.max(0, 0.5 - hotSeat(c)) * 2
+				: 0;
+		const retireAge = 61 + 4 * success;
+		const maxAge = 75 + 4 * success;
 		const retireProb =
-			(a >= 62 ? (a - 61) * 0.07 : 0) +
+			(a > retireAge ? (a - retireAge) * 0.07 : 0) +
 			(unemployedLong ? 0.35 : 0) +
-			(a > 75 ? 1 : 0);
+			(a > maxAge ? 1 : 0);
 		if (Math.random() < retireProb) {
 			await retire(c);
 			continue;
@@ -991,6 +1001,10 @@ export const runOffseason = async () => {
 			} else if (userControlsTeam(c.tid)) {
 				// User extends on the staff page before this, otherwise they leave
 				reSign = false;
+			} else if (c.role === "head" && systems) {
+				// Coaching audit S2: the hot seat (results against expectations over 3 seasons, playoffs, reputation) decides, as for
+				// coaches still under contract, instead of one season's win% or his ovr
+				reSign = Math.random() < Math.max(0.05, 0.9 - hotSeat(c));
 			} else if (c.role === "head") {
 				reSign =
 					pct >= 0.45 || ovr >= 62 ? Math.random() < 0.8 : Math.random() < 0.25;
@@ -1215,6 +1229,82 @@ export const userHire = async ({
 	// The league's average staff changed too, so every team's level is relative to the new average
 	await syncAllBudgets();
 	return {};
+};
+
+// Coaching audit S1: AI teams fire head coaches during the season too. After each day's games, for teams reaching the All-Star break's
+// share of their schedule (55% without an All-Star Game), with coaching systems and the coach market on: the hot seat including the season so far, at a quarter of
+// its offseason firing probability, only for teams at least MIDSEASON_BELOW under their preseason expectation. Never the user's team,
+// never an interim or a coach in his first season with the team. The heir or an interim takes over (afterHeadFired)
+const MIDSEASON_FIRE_SCALE = 0.25;
+const MIDSEASON_BELOW = 0.15;
+export const midseasonHotSeat = async () => {
+	if (
+		!staffEnabled() ||
+		!coachSystemsEnabled() ||
+		!coachMarketOn() ||
+		isCollege() ||
+		g.get("phase") !== PHASE.REGULAR_SEASON
+	) {
+		return 0;
+	}
+	const season = g.get("season");
+	const gms = await getAllGmWeights();
+	const heads = (await idb.cache.coaches.getAll())
+		.filter((c) => c.tid >= 0 && c.role === "head")
+		.sort((a, b) => a.cid - b.cid);
+	let fired = 0;
+	for (const c of heads) {
+		if (
+			userControlsTeam(c.tid) ||
+			c.succession?.interim ||
+			headTenure(c) < 1 ||
+			c.profile?.expect?.season !== season ||
+			c.profile.expect.tid !== c.tid
+		) {
+			continue;
+		}
+		const ts = await idb.cache.teamSeasons.indexGet("teamSeasonsBySeasonTid", [
+			season,
+			c.tid,
+		]);
+		// (each team once a season, when it reaches the checkpoint: the All-Star break's share of the season, 55% without one)
+		const checkpoint = Math.round(
+			(g.get("allStarGame") ?? 0.55) * g.get("numGames"),
+		);
+		if (
+			!ts ||
+			checkpoint < 20 ||
+			ts.won + ts.lost + (ts.tied ?? 0) + (ts.otl ?? 0) !== checkpoint
+		) {
+			continue;
+		}
+		const pct = winPct({
+			won: ts.won,
+			lost: ts.lost,
+			tied: ts.tied ?? 0,
+			otl: ts.otl ?? 0,
+		});
+		if (c.profile.expect.pct - pct < MIDSEASON_BELOW) {
+			continue;
+		}
+		const heat = await hotSeatNow(c);
+		let prob =
+			MIDSEASON_FIRE_SCALE *
+			(heat > 0.5 ? Math.min(0.75, 1.5 * (heat - 0.5)) : 0);
+		const gm = gms.get(c.tid);
+		if (gm) {
+			prob *= gm.coachFireFactor;
+		}
+		if (Math.random() < prob) {
+			await fire(c);
+			fired += 1;
+		}
+	}
+	if (fired > 0) {
+		clearCoachSystemsCache();
+		await syncAllBudgets();
+	}
+	return fired;
 };
 
 export const userFire = async ({ cid, tid }: { cid: number; tid: number }) => {

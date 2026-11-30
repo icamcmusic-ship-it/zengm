@@ -172,6 +172,14 @@ const Coaches = ({
 				]
 			: []),
 		numberCol("Ovr", `Overall at his job. ${COACH_TERMS.ovr.text}`),
+		...(coachSystems
+			? [
+					numberCol(
+						"Impact",
+						"Scouting report: career wins per 82 games above (or below) his teams' preseason expectations as a head coach (41+ games)",
+					),
+				]
+			: []),
 		{
 			title: "Career",
 			desc: "Career record as a head coach",
@@ -294,6 +302,18 @@ const Coaches = ({
 					]
 				: []),
 			c.ovr,
+			...(coachSystems
+				? [
+						{
+							value:
+								c.impact !== undefined
+									? `${c.impact > 0 ? "+" : ""}${c.impact.toFixed(1)}`
+									: "",
+							sortValue: c.impact ?? null,
+							searchValue: c.impact ?? "",
+						},
+					]
+				: []),
 			c.headSeasons > 0 ? `${c.headWon}-${c.headLost}` : "",
 			c.titles,
 			c.numAwards,

@@ -16,7 +16,10 @@ import {
 	trade,
 } from "../index.ts";
 import * as staff from "../staff/index.ts";
-import { applyCoachDecisions } from "../staff/coachDecisions.ts";
+import {
+	applyCoachDecisions,
+	applyRebuildYouth,
+} from "../staff/coachDecisions.ts";
 import * as college from "../college/index.ts";
 import loadTeams from "./loadTeams.ts";
 import { getPbpRivalryLevels, pbpRivalryLevel } from "../../util/pbpRivalry.ts";
@@ -315,6 +318,11 @@ const play = async (
 		// College mode: results log, weekly poll, conference tournament brackets
 		if (college.isCollege()) {
 			await college.afterGames(results, dayOver);
+		}
+
+		// Coaching audit S1: AI in-season head coach firings at the All-Star break checkpoint (staff/index.ts midseasonHotSeat)
+		if (__SPORT === "basketball" && g.get("phase") === PHASE.REGULAR_SEASON) {
+			await staff.midseasonHotSeat();
 		}
 
 		if (g.get("phase") === PHASE.PLAYOFFS) {
@@ -1002,6 +1010,8 @@ const play = async (
 				await staff.applyCoachSystems(schedule, teams);
 				// Coach Decisions: each head coach's calls for the game (starters, rotation, minutes, matchups, rest nights)
 				await applyCoachDecisions(schedule, teams);
+				// Coaching audit A3: rebuilding AI teams play their young players more
+				await applyRebuildYouth(teams);
 				// Offensive Emphasis: each team's play-type dials for the sim
 				await applyOffEmphasis(schedule, teams);
 			}

@@ -27,6 +27,7 @@ import {
 	type TeamRead,
 } from "../../../common/coachDecisions.ts";
 import { PHASE } from "../../../common/constants.ts";
+import { nativeFeatureEnabled } from "../../../common/nativeFeatures.ts";
 import { coachAgeOffset } from "../../../common/staff.ts";
 import type {
 	CoachProfile,
@@ -629,6 +630,35 @@ export const recordCoachDecisionGame = (
 		promise.g += 1;
 		if (promise.role === "starter" ? s.gs > 0 : s.min >= 15) {
 			promise.ok += 1;
+		}
+	}
+};
+
+// Coaching audit A3: an AI team in "rebuilding" mode plays its young players more in the regular season (NBA lottery teams give rookies
+// ~25 minutes): age REBUILD_YOUTH_AGE or younger, his place in the minutes plan's order × REBUILD_YOUTH_KEY. Realistic Rotations only (the
+// key is only read by its minutes plan). No random numbers
+export const REBUILD_YOUTH_AGE = 22;
+export const REBUILD_YOUTH_KEY = 1.15;
+export const applyRebuildYouth = async (teams: Record<number, any>) => {
+	if (
+		g.get("phase") !== PHASE.REGULAR_SEASON ||
+		!nativeFeatureEnabled("realisticRotations", (key) => g.get(key as any))
+	) {
+		return;
+	}
+	for (const [key, t] of Object.entries(teams)) {
+		const tid = Number(key);
+		if (tid < 0 || !t || isUserRun(tid)) {
+			continue;
+		}
+		const team = await idb.cache.teams.get(tid);
+		if (team?.strategy !== "rebuilding") {
+			continue;
+		}
+		for (const p of t.player) {
+			if (typeof p.age === "number" && p.age <= REBUILD_YOUTH_AGE) {
+				p.coachKeyMult = (p.coachKeyMult ?? 1) * REBUILD_YOUTH_KEY;
+			}
 		}
 	}
 };
