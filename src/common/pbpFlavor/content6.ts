@@ -34,7 +34,7 @@ export type DefenseKind =
 export type DefenseEnv = {
 	idx: number;
 	ev: any;
-	res: { note?: string };
+	res: { text?: string; note?: string };
 	pl: (pid: number) => FPlayer;
 	female: boolean;
 };
@@ -141,7 +141,13 @@ export class DefenseNotes {
 		// help at the rim
 		if (blk && typeof ev.pid === "number" && defPid !== undefined) {
 			if (ev.pid !== defPid) {
-				if (this.room(env.idx, "helpBlock", 3) && rng.random() < 0.35) {
+				if (
+					this.room(env.idx, "helpBlock", 3) &&
+					!/help|weak side|rotat|comes across|back line/.test(
+						env.res.text ?? "",
+					) &&
+					rng.random() < 0.2
+				) {
 					const b = env.pl(ev.pid);
 					const d = env.pl(defPid);
 					const s = env.pl(shooter);
@@ -239,7 +245,7 @@ export class DefenseNotes {
 
 		const [att, mk] = pr;
 		// held to: misses
-		if ((miss || blk) && att >= 5 && mk / att <= 0.2) {
+		if ((miss || blk) && att >= 6 && mk / att <= 0.2) {
 			const k = `held${key}${att >= 9 ? "b" : ""}`;
 			if (!this.said.has(k) && this.room(env.idx, "heldTo", 3)) {
 				this.said.add(k);
@@ -263,7 +269,7 @@ export class DefenseNotes {
 		}
 
 		// beaten: makes
-		if (made && mk >= 4 && mk / att >= 0.7) {
+		if (made && mk >= 5 && mk / att >= 0.7) {
 			const k = `beat${key}`;
 			if (!this.said.has(k) && this.room(env.idx, "beaten", 2)) {
 				this.said.add(k);
@@ -286,7 +292,7 @@ export class DefenseNotes {
 		}
 
 		// a wall: everyone he has guarded
-		if ((miss || blk) && bd[0] >= 9 && bd[1] / bd[0] <= 0.25) {
+		if ((miss || blk) && bd[0] >= 10 && bd[1] / bd[0] <= 0.2) {
 			const k = `wall${defPid}`;
 			if (!this.said.has(k) && this.room(env.idx, "wall", 2)) {
 				this.said.add(k);
@@ -315,8 +321,8 @@ export class DefenseNotes {
 			isBig(s) &&
 			isGuard(d) &&
 			s.R.hgt - d.R.hgt >= 15 &&
-			this.room(env.idx, "switchBig", 2) &&
-			rng.random() < 0.3
+			this.room(env.idx, "switchBig", 1) &&
+			rng.random() < 0.2
 		) {
 			this.add(
 				env,

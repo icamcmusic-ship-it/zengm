@@ -73,6 +73,7 @@ import {
 	INJURY_BODY_PARTS,
 	injuryBodyPart,
 } from "../../../common/injuryBodyPart.ts";
+import { SEASONS_TO_REVEAL } from "../../../common/playerTraits/scouting.ts";
 import { ALL_STAR_HEALTHY_GAMES } from "../allStar/weekend.ts";
 import { careerAgingOn, oldAgeMinutesCap } from "../player/careerAging.ts";
 import {
@@ -573,7 +574,15 @@ export const processTeam = async (
 				// Temper, for the trash talk in the play-by-play text only (pbpFlavor/trashTalk.ts)
 				(p2 as any).pbpRatings.temper = traitEffects.scores.temper;
 				// and a few more for the wording of the play-by-play (pbpFlavor/story.ts)
-				for (const key of PBP_TRAIT_KEYS) {
+				// (Consistency is a hidden trait: only for the wording once it is revealed, after SEASONS_TO_REVEAL seasons)
+				const revealed =
+					new Set(
+						(p.stats ?? []).filter((r) => !r.playoffs).map((r) => r.season),
+					).size >= SEASONS_TO_REVEAL;
+				for (const key of [
+					...PBP_TRAIT_KEYS,
+					...(revealed ? ["consistency"] : []),
+				]) {
 					const v = (traitEffects.scores as Record<string, number>)[key];
 					if (typeof v === "number") {
 						(p2 as any).pbpRatings[key] = v;

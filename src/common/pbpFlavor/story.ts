@@ -48,6 +48,8 @@ export const EXTRA_KEYS = [
 	"former",
 	"lft",
 	...Object.values(PBP_BADGE_KEYS),
+	// the Consistency trait (low: streaky), for "a streaky shooter, and tonight he's hot"
+	"consistency",
 ] as const;
 type ExtraKey = (typeof EXTRA_KEYS)[number];
 
@@ -268,7 +270,8 @@ export type StoryKind =
 	| "system"
 	| "badge"
 	| "returns"
-	| "returnsScores";
+	| "returnsScores"
+	| "streaky";
 
 export type StoryEnv = {
 	idx: number;
@@ -828,6 +831,34 @@ export class StoryNotes {
 		const close = Math.abs(env.score[0] - env.score[1]) <= 4;
 
 		// (the once-a-game calls first: they skip the spacing)
+		// a streaky shooter (Consistency trait 30 or lower) on a hot night: 15+ points by halftime, or 4+ threes
+		const cons = this.x(pid, "consistency");
+		if (
+			cons !== undefined &&
+			cons <= 30 &&
+			!this.said.has(`streaky${pid}`) &&
+			((pts >= 15 && env.period <= Math.floor(env.numPeriods / 2)) ||
+				(three && (env.stat(pid) as any)?.tp >= 4))
+		) {
+			if (
+				this.record(
+					env,
+					"streaky",
+					pid,
+					this.pick(rng, [
+						`${p.name} can run hot and cold, and tonight ${this.he()}'s hot.`,
+						`When ${p.name} gets going, look out: a streaky shooter on one of ${this.his()} good nights.`,
+						`${p.name} is a streaky scorer, and this is one of the streaks.`,
+						`The streaky ${p.name} has found it tonight.`,
+						`${p.name} is in one of those moods where everything goes in.`,
+						`Hot and cold is ${p.name}'s reputation; tonight it's all hot.`,
+					]),
+					`streaky${pid}`,
+				)
+			) {
+				return;
+			}
+		}
 		// his first basket back from an injury
 		if (
 			this.returnSaid.has(pid) &&

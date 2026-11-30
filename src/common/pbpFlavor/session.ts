@@ -243,6 +243,8 @@ type Attempt = {
 	desperation: boolean;
 	clock: number;
 	pidPass: number | undefined;
+	// the matchup defender (stored version 5; undefined for older games and without Matchup Defense)
+	pidDef?: number;
 };
 
 type ShotMeta = {
@@ -1178,6 +1180,7 @@ export class FlavorSession {
 					desperation: !!ev.desperation,
 					clock: ev.clock,
 					pidPass: ev.pidPass,
+					pidDef: typeof ev.pidDef === "number" ? ev.pidDef : undefined,
 				};
 				// (the ball is theirs: nothing to word until the shot has an outcome)
 				res = "silent";
@@ -2535,6 +2538,11 @@ export class FlavorSession {
 				this.lateInShotClock(att) &&
 				!/shot clock|wide-open/.test(core) &&
 				rng.random() < 0.4;
+			// content6: a block by the shooter's own defender is never worded as help-side, a block by someone else more often is
+			ctx.help =
+				blocked && att?.pidDef !== undefined
+					? att.pidDef !== blocker?.pid
+					: undefined;
 			text =
 				core +
 				(lateClock ? lateClockMiss(rng) : "") +
