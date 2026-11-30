@@ -234,3 +234,76 @@ memory (roughly 2018-2025 seasons) and are approximate.
 - Starters vs alternatives (A1) and closer scoring (L1) were not A/B tested here.
 - Changes to the sim proper (foul rates, close-game frequency) overlap with docs/audit-sim-offense.md and docs/audit-defense-tracking.md;
   the coaching items above are written to sit on top of whatever those change.
+
+## Applied
+
+Re-measured on current master first (`simAudit.script.test.ts` seeds 1 and 2 × 2 seasons with per-seed salt, new per-close-game rates;
+`coachImpact.script.test.ts --silent=false` over **4 leagues**, 120 rosters × 30 games each way). "Before" = master at 9821ab3 in a separate
+worktree with the same audit script; "after" = this branch. Season values are listed seed1-s1 / seed1-s2 / seed2-s1 / seed2-s2.
+
+| item                          | status                    | before                                                                                                            | after                                                                                                                                                         | target                |
+| ----------------------------- | ------------------------- | ----------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------- |
+| 1 C1 coach impact             | done                      | elite − poor **5.01 wins/82 (SE 0.88)**; net rating SD off/on 4.95 / 5.43 (the audit's 2.9 at 1 league was noise) | **7.31 (SE 0.75)**; SD 4.84 / 5.38                                                                                                                            | 5-8, significant      |
+| 2 L1 lineup fit scoring       | measured, **not adopted** | —                                                                                                                 | closers by fit vs value only: −0.02 pts/game (SE 0.06); with 3× weights −0.05 (SE 0.08)                                                                       | keep only if it wins  |
+| 3 L2 playoff rotations        | done                      | starters 32.6/31.5/32.4/33.7; 9th/10th 7.0-8.2 / 4.5-4.8                                                          | starters 33.5/33.2/33.4/32.8; 9th/10th 5.3-5.9 / 2.6-3.0                                                                                                      | ~34-35; 9th/10th rare |
+| 4 E1 late game                | measured, no change kept  | per close game (within 6, ≤60 s): 1.20-1.26 trailing-team fouls, 2.0-2.16 late timeouts; 6.4-7.1 timeouts a game  | unchanged (1.12-1.31, 2.0-2.15)                                                                                                                               | ~0.8-1.0 / ~2-3       |
+| 5 S1 in-season firings        | done                      | none for AI                                                                                                       | hot seat at the All-Star checkpoint, ¼ offseason prob., ≥ .150 under expectation, interim/heir via `afterHeadFired`                                           | 1-3 a season          |
+| 6 A1 starter rule             | measured, current kept    | —                                                                                                                 | top 5 vs auto sort −0.23 pts/game (SE 0.12); fit vs auto sort −0.18 (SE 0.08); fit vs top 5 +0.07 (SE 0.12)                                                   | adopt best            |
+| 7 L3 foul trouble             | done                      | foul-outs 115/105/131/110; 5-foul 0.48/0.45/0.52/0.46                                                             | 105/95/128/103; 0.40/0.36/0.42/0.38                                                                                                                           | ~80-120; fewer 5-foul |
+| 8 L4 heavy minutes, b2b, rest | partial                   | 45+ min games 92/65/99/98; b2b win% 46.2/45.8/44.2/42.5                                                           | 86/69/81/80; 43.4/44.2/42.6/45.2                                                                                                                              | ~40-60; ~43-44%       |
+| 9 S2 re-sign / retirement     | done                      | 80%/25% coin flip; retirement from 62                                                                             | re-sign prob `max(0.05, 0.9 − heat)` with coaching systems; retirement curve starts up to 4 years later (hard stop up to 79) for coaches with a cool hot seat | —                     |
+| 10 R1 invariants              | done                      | opt-in only                                                                                                       | `lineupInvariants.test.ts` in the normal suite; it found and fixed a real bug                                                                                 | —                     |
+
+League averages unchanged within noise (seed 1: ORtg 116.85/116.29 → 116.48/116.76, TS 59.34/59.14 → 59.05/59.36, TOV% 12.1/12.3 →
+12.0/12.3, 3PA rate 41.6/41.0 → 41.3/40.7; seed 2 similar). These are this audit config's values, above the ~113-114 quoted for the
+league defaults, and moved by < 0.5 either way. simBenchmark (`SIM_BENCH=on`, seed 1): regular season 30.17 s → 30.49 s (+1.1%).
+`outcomeInvariance.test.ts` passes (toggles off unchanged).
+
+Details:
+
+1. `STRENGTH_MAKE_FACTOR` 0.0055 → 0.007 (~1.3×, not 1.6×: 5.0 wins were already in range at 4 leagues), `MOTIVATION_MAKE_FACTOR` 0.0025 →
+   0.003, `clutchMake` mgmt weight 0.006 → 0.008, and new `MGMT_SPREAD = 1.4` widens generated game management around 50 (elite/poor
+   63/53 → 68/54; `coachImpact` constants updated). Existing coaches keep stored profiles. Not re-checked: `coachDrift`, COY correlation
+   (C3 diagnostic not added).
+2. Code kept but off: `LineupFit`, `LINEUP_FIT`, `lineupFitBonus`, `pickClosers(…, fitContext)` (rotationPlanner.ts) and
+   `closerFitContext` / `pickFitClosers` (index.ts) only run for a team object with `lineupFit === true`. A/B script:
+   `LINEUP_AB=closers|starters lineupAB.script.test.ts` (rosters swap sides, 60 pairs × 80 games). Fit attributes are cached per player per
+   game, so it is cheap. The fit score changes the closing five in only ~15% of lineups, and that did not show up in the results.
+3. Playoffs only: `UNPLANNED_FACTOR_PLAYOFFS = 0.08`; garbage time needs +4 points (`SIM_FIX_GARBAGE.playoffExtra`) and only in the last 8 minutes
+   (`playoffWindow`). Starters land at ~33.2-33.5, a bit short of 34-35, because #1-#3 are capped by the plan.
+4. Per close game the trailing team already fouls ~1.2 times and coaches take ~2.1 late timeouts, both in the NBA's range. So the foul window
+   was not widened. Lowering the run-stopping timeout trigger to 8-0/10-0 added only ~0.15 timeouts a game and broke the documented 10-0/12-0
+   behavior in `endgame.test.ts`, so it was reverted. Total timeouts stay at ~6.5-7 (low; most of the NBA gap is the timeouts it requires).
+5. `staff.midseasonHotSeat` (called from `game/play.ts` after each day's results): each AI team once a season, when its games played
+   reach `allStarGame × numGames` (55% without an All-Star Game). It needs coaching systems and the coach market (which provides the
+   interim). Skips the user's team, interims and first-season coaches. It wasn't run in a long league here, so the firing count per season is unmeasured.
+6. The auto sort's 2 G / 2 F-C rule beats both alternatives (by 0.18-0.23 pts/game, ~2 SE). It stays the default.
+7. `SIM_FIX_FOULS.at4` 0.4 → 0.3 (4-foul players play more carefully; the 5-foul one was already 0.2). End-of-game defense-only
+   substitutions count a player one foul from fouling out at `ENDGAME.fiveFoulDefense` 0.8 of his value.
+8. `MINUTES_CAP` (regular season, regulation): the top 2 by value stop at 42, others at 40 (× 0.05 substitution value), unless the final
+   period is within 5 with ≤ 6 minutes left. 45+ minute games fell ~10% only (avg 88.5 → 79); most of the remainder are overtime games
+   and close-late exceptions, so this is **partial**. `SIM_FIX_FATIGUE.b2bEnergy` 0.04 → 0.08: b2b win% 44.7 → 43.9 (4 seasons, ~±1.3
+   SE each), now in the NBA band. Planned rest nights already existed (Coach Decisions `restNights`, driven by the coach's `rest` dial
+   and age); new: the box score says **DNP - Rest** for them (`p.ctx.rest`).
+9. Not done: a winning coach's departure isn't relabeled "left for a bigger job".
+10. Every substitution: 5 distinct on court, no fouled-out/ejected player on court while an eligible one sits, minutes = 5 × length,
+    determinism, and 6 healthy players with fouling out at 2. **Bug found:** with too few eligible players the engine let fouled-out
+    players stay on while an eligible one sat on the bench (the stock "whatever" in `getOvrs(true)`). Fixed under Realistic Rotations:
+    fouled-out players are ranked below everyone (`FOULED_OUT_OVR`), so they fill only the spots left over.
+
+Smaller items:
+
+- A2 done: closers rank by `valueNoPot × max(1, ptModifier)` under Realistic Rotations (`closerPt`). "-" and Injury Depth restrictions no
+  longer keep a player out of the closing lineup; "0" still does.
+- A3 done: `applyRebuildYouth` (staff/coachDecisions.ts): AI "rebuilding" teams get × 1.15 on the minutes-plan key for players ≤ 22
+  (regular season, Realistic Rotations). Its minutes and progression effect is not measured here.
+- C3 (COY vs impact diagnostic) and the S3 assistant turnover on a new head coach: **not done**.
+
+New features:
+
+- Lineup lab: **largely already existed** (Lineups page from Advanced Tracking: most-used units with net rating; Coach Decisions'
+  "closing" lineup preset). Nothing new added.
+- Matchup substitutions: **not done** (the closer fit code has the hook: `oppSmall`; it lost the A/B).
+- Load management calendar: per-player toggle **not done**. AI rest nights already existed; "DNP - Rest" in the box score is new.
+- Coach scouting report: **done**. The Coaches page has an **Impact** column (with coaching systems): career wins per 82 above preseason
+  expectation (`coachImpact` in worker/views/coaches.ts, 41+ games).

@@ -968,6 +968,7 @@ export const MANUAL_SECTIONS: ManualSection[] = [
 				],
 				how: [
 					"Offense systems: Motion, Pace & Space, Heliocentric PnR, Post, Isolation, Princeton, Seven Seconds or Less. Defense systems: Switch Everything, Drop Coverage, Blitz, Pack the Paint, Zone, Full-Court Press. They change shot mix, pace, transition, usage, turnovers forced, fouls and the offensive glass. Systems change how a team scores much more than how much.",
+					"Coaches matter: an elite head coach is worth about 6 wins a season over a poor one with the same roster. The Coaches page's Impact column is each head coach's career wins per 82 games above his teams' preseason expectations. AI owners can fire a struggling coach at the All-Star break; an interim takes over.",
 					"Scheme fit (0–100 on the Coaching Staff page) compares each player's shooting, inside game, handling, passing, athleticism, versatility, rim protection, perimeter defense, rebounding, IQ and length with what the system needs; the page names who helps and who hurts.",
 					"Installation: a new system takes part of a season to install (shown as a percentage); a team familiar with it from the coach's mentor installs faster.",
 					"Offensive emphasis dials (each −1 to 1): pick-and-roll, isolation, post-ups, spot-up & movement shooting, transition & pace, inside vs. outside. Presets: Balanced, Five-out, Pace and space, Post-centric, Heliocentric star, Motion. Each dial moves its play type's share by up to about 30%; fitting the roster helps a little, fighting it hurts a little.",
@@ -994,6 +995,8 @@ export const MANUAL_SECTIONS: ManualSection[] = [
 				],
 				how: [
 					"Better game managers (Game Prep, game management) do these more reliably; quick-trigger coaches use their run-stopping timeouts sooner.",
+					"A player one foul from fouling out is subbed out for a defender on defense-only possessions in the last minute and comes back on offense.",
+					'Rotations: in the playoffs the 9th and 10th men barely play outside blowouts; in the regular season nobody but the stars passes about 40 minutes in regulation unless the game is close late. Rebuilding AI teams give their young players more minutes, and a rested player shows as "DNP - Rest" in the box score.',
 				],
 			},
 			{
