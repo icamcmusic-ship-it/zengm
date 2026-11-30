@@ -3,8 +3,10 @@
 import {
 	DEF_FORMULA,
 	DEF_FORMULA_V1,
+	DEF_FORMULA_V2,
 	MVP_FORMULA,
 	MVP_FORMULA_V1,
+	MVP_FORMULA_V2,
 	defaultAwardsBasketball,
 } from "../../../common/defaultGameAttributes.ts";
 import {
@@ -23,12 +25,15 @@ import {
 // on, DWS counts a quarter less, steals (which the setting's sim change leans to on-ball defenders) 1.75x, and blocks double with a
 // small defensive rebounding term, so rim protectors still win most DPOYs while perimeter stoppers reach the All-Defensive teams.
 // Calibrated over 30 simulated seasons per expanded-ratings mode (docs/native-features.md, Perimeter defense).
-// Awards audit: like the default formula (DEF_FORMULA), no team win% term and a defensive box plus/minus term. PERIMETER_DEFENSE_FORMULA_V1
-// was the formula before it
+// Awards audit: the default formula's defense composite (DEF_FORMULA), with steals counting 1.75x in the steals + blocks part (mean 2.6,
+// sd 0.9 per 36 minutes) and that part weighted 0.4. PERIMETER_DEFENSE_FORMULA_V1 was the formula before the audit, _V2 the first audit
+// version
 export const PERIMETER_DEFENSE_FORMULA_V1 =
 	"0.75 * dws/3.1 + seasonFraction * winp + gp / 82 * (2 * blk / 4.1 + 1.75 * stl / 1.8 + 0.15 * drb)";
-export const PERIMETER_DEFENSE_FORMULA =
+export const PERIMETER_DEFENSE_FORMULA_V2 =
 	"0.75 * dws/3.1 + gp / 82 * (2 * blk / 4.1 + 1.75 * stl / 1.8 + 0.15 * drb) + min(1, gp * min / 1500) * dbpm / 2.5";
+export const PERIMETER_DEFENSE_FORMULA =
+	"min(1, gp * min / 2000) * (min(2.5, dbpm / 1.5) + 0.25 * min(2.5, (48 * dws / max(gp * min, 1) - 0.05) / 0.023) + 0.4 * min(2.5, (36 * (1.75 * stl + blk) / max(min, 1) - 2.6) / 0.9)) - 0.08 * max(0, usgp - 28)";
 
 type AwardLike = {
 	formula: string;
@@ -40,14 +45,19 @@ type AwardLike = {
 	teamSelection?: TeamSelection;
 };
 
-// The default formula and the one before the awards audit (DEF_FORMULA_V1, scored with the current one)
+// The default formula and the ones before it (DEF_FORMULA_V1 and _V2, scored with the current one)
+const LEGACY_DEF_FORMULAS = new Set([DEF_FORMULA_V1, DEF_FORMULA_V2]);
 const STOCK_FORMULAS = new Set([
 	defaultAwardsBasketball.dpoy.formula,
 	defaultAwardsBasketball.def.formula,
-	DEF_FORMULA_V1,
+	...LEGACY_DEF_FORMULAS,
 ]);
 
-const STOCK_ALL_LEAGUE_FORMULAS = new Set([MVP_FORMULA, MVP_FORMULA_V1]);
+const STOCK_ALL_LEAGUE_FORMULAS = new Set([
+	MVP_FORMULA,
+	MVP_FORMULA_V1,
+	MVP_FORMULA_V2,
+]);
 
 const enabled = () =>
 	__SPORT === "basketball" &&
@@ -63,8 +73,8 @@ export const perimeterDefenseFormula = (award: AwardLike) =>
 		: undefined;
 
 // Advanced Tracking Stats: with that setting on, the default defense formula (or the Perimeter Defense one) also counts the tracking
-// defense score (trkDef in trackingAwards.ts, -1 to 1: defended FG% vs expected, rim protection, shots deterred, contests, defensive
-// on/off): at most ±TRACKING_WEIGHTS.def on a score of about 3-4 for a DPOY candidate. (It replaced a smaller advDef term; advDef stays
+// defense score (trkDef in trackingAwards.ts, -1 to 1: defended FG% vs expected, matchup difficulty, rim protection, shots deterred,
+// contests, defensive on/off) as one more capped z-score part (trkDef / 0.27, at most 2.5), weight TRACKING_WEIGHTS.def. (It replaced a smaller advDef term; advDef stays
 // as a variable for custom formulas.)
 
 // The formula the default defense awards are scored with, if a League extra replaces it
@@ -84,7 +94,7 @@ export const defenseAwardFormula = (award: AwardLike) => {
 		__SPORT === "basketball" &&
 		award.statRange === undefined &&
 		award.formulaByPos === undefined &&
-		award.formula === DEF_FORMULA_V1
+		LEGACY_DEF_FORMULAS.has(award.formula)
 	) {
 		return DEF_FORMULA;
 	}
@@ -116,6 +126,8 @@ const TRUE_GUARDS = new Set(["PG", "SG", "G"]);
 const GUARDS = new Set(["PG", "SG", "G", "GF"]);
 const FORWARDS = new Set(["GF", "SF", "F", "PF", "FC"]);
 const CENTERS = new Set(["FC", "C"]);
+// "balanced": per team at most this many true guards (PG, SG, G) and bigs (FC, C), and at least one of each
+const BALANCED_MAX = 3;
 
 // An All-Defensive award: the default defense formula (as before) or, since an imported or edited All-Defensive award usually has
 // its own formula, the default abbrev or a defense team award
@@ -144,9 +156,9 @@ export const allDefensiveFormat = (award: AwardLike): AllDefensiveFormat => {
 		!isAllDefensive(award) &&
 		STOCK_ALL_LEAGUE_FORMULAS.has(award.formula)
 	) {
-		// Awards audit: an All-League award with the default formula (old leagues too) and no teamSelection of its own is filled 2
-		// guards, 2 forwards and a center per team (positionless it went to point guards)
-		return "gfc";
+		// Awards audit: an All-League award with the default formula (old leagues too) and no teamSelection of its own is filled
+		// by value with at most 3 true guards and 3 bigs a team (positionless it made 4-guard and big-less teams; "gfc" cost value)
+		return "balanced";
 	}
 	if (award.statRange !== undefined || !isAllDefensive(award) || !enabled()) {
 		return "none";
@@ -168,7 +180,9 @@ export const legacyAllDefensiveFormat = (): AllDefensiveFormat => {
 
 // Fill numTeams teams of 5 from players sorted best first. "oneGuard": every team has at least one guard (the best guard left takes
 // the team's last slot if none made it on score). "gfc": 2 guards, 2 forwards and a center per team (a GF can fill a guard or forward
-// slot, an FC a forward or center slot, each player the first open one of his slots). Teams are ranked by the order players are taken,
+// slot, an FC a forward or center slot, each player the first open one of his slots). "balanced": best scores first, skipping a
+// player who would make a 4th true guard or 4th big (FC, C) or leave too few slots for the team's first guard or big. Teams are
+// ranked by the order players are taken,
 // so the best scores make the 1st team. Returns fewer players when there aren't enough.
 export const fillAllDefensive = <T extends { pos: string }>(
 	sortedPlayers: T[],
@@ -202,6 +216,44 @@ export const fillAllDefensive = <T extends { pos: string }>(
 					team.push(p);
 					used.add(p);
 				}
+			}
+			// Not enough players at some position: the best players left
+			for (const p of sortedPlayers) {
+				if (team.length >= perTeam) {
+					break;
+				}
+				if (!used.has(p)) {
+					team.push(p);
+					used.add(p);
+				}
+			}
+		} else if (format === "balanced" && perTeam === 5) {
+			for (const p of sortedPlayers) {
+				if (team.length >= perTeam) {
+					break;
+				}
+				if (used.has(p)) {
+					continue;
+				}
+				const isGuard = TRUE_GUARDS.has(p.pos);
+				const isBig = CENTERS.has(p.pos);
+				const guards = team.filter((p2) => TRUE_GUARDS.has(p2.pos)).length;
+				const bigs = team.filter((p2) => CENTERS.has(p2.pos)).length;
+				if (
+					(isGuard && guards >= BALANCED_MAX) ||
+					(isBig && bigs >= BALANCED_MAX)
+				) {
+					continue;
+				}
+				const slotsLeft = perTeam - team.length - 1;
+				const needed =
+					(guards + (isGuard ? 1 : 0) > 0 ? 0 : 1) +
+					(bigs + (isBig ? 1 : 0) > 0 ? 0 : 1);
+				if (needed > slotsLeft) {
+					continue;
+				}
+				team.push(p);
+				used.add(p);
 			}
 			// Not enough players at some position: the best players left
 			for (const p of sortedPlayers) {

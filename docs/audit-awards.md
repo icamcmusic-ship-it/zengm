@@ -175,16 +175,17 @@ and `upgradedAwardFormula` in `trackingAwards.ts`, the same mechanism as Clutch 
 league with new-league defaults, 4 seasons × 2 seeds (2025–2028; MIP has 3 seasons per seed since nobody qualifies in a new
 league's first season). Every season is scored twice on the same simulated data: the
 pre-audit defaults (old formulas incl. their tracking terms, no games rule, positionless All-League) and the new ones; award races at
-60% and 85% of the schedule. 8 award-seasons per award (6 for MIP). Small sample: tendencies, not rates.
+60% and 85% of the schedule. 8 award-seasons per award (6 for MIP). Small sample: tendencies, not rates. Items 4-6 were redone in a
+second pass (below the table), measured on 6 seasons x 3 seeds; the table keeps the first pass's numbers for the other items.
 
 | #   | Item                              | Status                  | Measured (old → new)                                                                                                                                                      |
 | --- | --------------------------------- | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 1   | Games-played minimum              | Done                    | Slots held by players under 79% of team games: All-League 28/120 → 0, All-Defensive 9/80 → 0; no MVP/DPOY winner was below it in either version                           |
 | 2   | MIP measures improvement          | Done                    | Winner changed 4/6; mean ΔWS +4.9 → +6.4, ΔBPM +6.0 → +8.3, ΔMPG +5.3 → +2.5 (old winners included +12.4 and +8.9 MPG jumps)                                              |
 | 3   | ROY less volume / bad-team biased | Done                    | Winner changed 2/8; mean VORP 1.58 → 1.87, rank by VORP among rookies 5 and 2 → 1 and 1 in those seasons; mean BPM 1.0 → 1.6                                              |
-| 4   | DPOY / All-Defensive              | Done, partial           | DPOY changed 3/8; mean DBPM rank of the winner 11.0 → 6.5 (median 7 → 3.5); All-Defensive slots' mean DBPM rank 22.4 → 14.9; see below                                    |
-| 5   | MVP team-success term halved      | Done, no visible effect | Same MVP 8/8 (winners' WS/48, BPM, VORP ranks 1.9 / 3.6 / 1.8 in both); the change only matters in close races, none occurred in the sample                               |
-| 6   | All-League positions              | Done, partial           | PG 47/120 slots (39%) → 33 (28%); SF 8 → 14, GF 7 → 13, FC 17 → 24; SG still 0; slots' mean VORP rank 10.7 → 15.2 (the price of the position rule)                        |
+| 4   | DPOY / All-Defensive              | Done (second pass)      | 18 seasons, pre-audit → first pass → now: winner's DBPM rank worst 28 → 20 → 9, trkDef rank worst 44 → 44 → 6 (mean 5.7 → 5.1 → 2.2); DPOY = MVP 3 → 7 → 4 of 18          |
+| 5   | MVP formula                       | Done (second pass)      | Winner in the top 3 by WS + BPM + VORP 17 → 16 → 18 of 18 (1st 12 → 11 → 13); never a sub-.500 team; winners' team win% .785 → .778 → .754                                |
+| 6   | All-League positions              | Done (second pass)      | "Balanced" (1-3 guards, 1-3 bigs): slots' mean VORP rank 10.8 (positionless) → 15.2 (first pass "gfc") → 12.1; 4-guard teams 7 → 0 → 0, big-less 10 → 0 → 0 of 54         |
 | 7   | Clutch POY                        | Done earlier            | Unchanged here                                                                                                                                                            |
 | 8   | Tie-breaks                        | Done                    | Equal scores: better team win%, then more WS, then lower pid (was: load order); documented. No exact ties occurred in the sample                                          |
 | 9   | Race snapshots                    | No change (as proposed) | Race leader = final winner (MVP, DPOY, ROY, 6MOY, MIP): 50/76 → 51/76 checks at 60%+85% of the season, 29/38 at 85% in both; the games rule scales with team games so far |
@@ -201,20 +202,90 @@ pre-audit defaults (old formulas incl. their tracking terms, no games rule, posi
    scoring and minutes floors.
 3. ROY / All-Rookie: `ewa / 3 + vorp + ws / 3 + min(1, gp * min / 2000) * bpm / 3 + gp / 82 * pts / 3` (was `ewa / 2.1 + vorp + gp / 82
    - pts / 2`). The 2027 seed-1 winner (FC on a 17-65 team, VORP 0.5) is unchanged: no rookie that season was clearly better.
-4. DPOY / All-Defensive: `dws/3.1 + gp / 82 * (blk / 4.1 + stl / 1.8) + min(1, gp * min / 1500) * dbpm / 2.5` (win% term removed, DBPM
+4. (First pass, superseded by the second pass below.) DPOY / All-Defensive: `dws/3.1 + gp / 82 * (blk / 4.1 + stl / 1.8) + min(1, gp * min / 1500) * dbpm / 2.5` (win% term removed, DBPM
    added); Perimeter Defense's variant (on in new leagues) the same way; the tracking term `trkDef` weight 1 → 2. The DBPM weight was
    picked offline on the dumped seasons: /2 gave DBPM rank 1 in 6/8 seasons but handed DPOY to the MVP point guard twice; /2.5 keeps
    the tracked defenders (trkDef ranks of the winners 2, 4, 2, 1, 6, 12, 1, 2). Partial: in seed 2, 2025 the MVP point guard (DBPM 1st,
    trkDef 6th) still wins DPOY, and in seed 1, 2028 an FC ranked 31st in DBPM but 1st in tracking defense wins under both versions.
-   `trackingAwards.calibration.test.ts` was not re-run at weight 2.
-5. MVP / All-League: `... + 0.5 * seasonFraction * winp` (was `1 *`).
-6. All-League with the default formula and no team selection of its own is filled "Guards, forwards, center" (new leagues store
+   `trackingAwards.calibration.test.ts` was not re-run at weight 2 (it was in the second pass).
+5. (First pass, superseded below.) MVP / All-League: `... + 0.5 * seasonFraction * winp` (was `1 *`).
+6. (First pass, superseded below.) All-League with the default formula and no team selection of its own is filled "Guards, forwards, center" (new leagues store
    `teamSelection: "gfc"`). Partial: guard slots still go to PG/G, so pure SGs got no slot in 8 seasons; a softer positionless rule was
    not tried. Positionless is one click in Award Settings.
 7. `processAwards` sorts by score, then the player's team win%, then WS, then pid.
 8. `DEFAULT_COY_FORMULA` / `DEFAULT_EOY_FORMULA` lose their `playoffRoundsWon` term (college Coach of the Year keeps its national
    tournament term on purpose); a league that saved the old default text is scored with the new one (`upgradeCoachExecFormula`).
    The variable stays for custom formulas, so "playoffs count" is a setting.
+
+**Second pass (items 4-6).** The first pass left these partial (DPOY to an MVP point guard and to an FC 31st in DBPM; pure SGs never
+on All-League and its slots' VORP rank 10.7 → 15.2; halving MVP's win% changed nothing). Measured with `awardsAudit.script.test.ts`
+on 6 seasons × 3 seeds (2025-2030, 18 seasons), each season scored three times on the same data: pre-audit defaults ("old"), the
+first pass ("v2": `MVP_FORMULA_V2`, `DEF_FORMULA_V2` or its Perimeter Defense twin with `2 * trkDef`, All-League "gfc") and the
+current defaults ("now"). The dump now also has usage, charges, the tracking defense parts and each player's ratings, with a defense
+composite `(hgt + stre + spd + jmp/2 + 2 diq) / 5.5` (the game's own `defense` composite weights) to check the defense metrics
+against. The formulas were tuned offline on 27 other dumped seasons, then measured here. Old leagues: the V1 and V2 default texts
+are scored with the current defaults (`LEGACY_DEFAULT_AWARD_FORMULAS`; the Perimeter Defense variant follows the stored stock formula
+as before); edited formulas are untouched. Rank pools: 1000+ minutes (DBPM, trkDef, ratings), 1500+ minutes (z-sum of WS + BPM +
+VORP), all players (VORP, All-League).
+
+| 18 seasons                                 | old (pre-audit)           | v2 (first pass)           | now                       |
+| ------------------------------------------ | ------------------------- | ------------------------- | ------------------------- |
+| DPOY: DBPM rank, mean / median / worst     | 6.4 / 2 / 28              | 3.9 / 2 / 20              | 3.4 / 2.5 / 9             |
+| DPOY: trkDef rank, mean / median / worst   | 5.7 / 1.5 / 44            | 5.1 / 2 / 44              | 2.2 / 2 / 6               |
+| DPOY: defense-ratings rank, mean / median  | 2.6 / 1.5                 | 2.3 / 1.5                 | 4.4 / 2                   |
+| DPOY is also the MVP                       | 3                         | 7                         | 4                         |
+| DPOY in the top 3 by WS + BPM + VORP       | 10                        | 10                        | 6                         |
+| DPOY usage %, mean                         | 34.8                      | 35.2                      | 33.4                      |
+| All-Defensive slots: DBPM / trkDef rank    | 28.0 / 26.5               | 19.1 / 23.2               | 16.6 / 15.3               |
+| MVP: rank by WS + BPM + VORP, mean         | 1.61                      | 1.83                      | 1.39                      |
+| MVP in that top 3 / 1st                    | 17 / 12                   | 16 / 11                   | 18 / 13                   |
+| MVP: WS / BPM / VORP rank, mean            | 1.5 / 1.9 / 1.7           | 1.8 / 2.4 / 2.2           | 1.6 / 1.9 / 1.7           |
+| MVP's team win%, mean / lowest             | .785 / .610               | .778 / .610               | .754 / .610               |
+| All-League slots' VORP rank, mean / median | 10.8 / 9                  | 15.2 / 10.5               | 12.1 / 10                 |
+| All-League teams with 4+ true guards       | 7                         | 0                         | 0                         |
+| ... with 3+ PG / no guard / no big         | 15 / 3 / 10               | 0 / 1 / 0                 | 12 / 0 / 0                |
+| All-League slots PG/SG/G/GF/SF/F/PF/FC/C   | 103/6/20/33/15/14/8/43/28 | 75/6/15/36/15/17/14/59/33 | 97/6/20/31/15/18/11/47/25 |
+
+4. **DPOY / All-Defensive.** `DEF_FORMULA` is a defense composite: each part about a z-score among rotation players, capped at 2.5 so
+   no single stat decides it, scaled by defensive minutes (in full from 2000), minus a usage penalty:
+   `min(1, gp * min / 2000) * (min(2.5, dbpm / 1.5) + 0.25 * min(2.5, (48 * dws / max(gp * min, 1) - 0.05) / 0.023) + 0.25 * min(2.5, (36 * (stl + blk) / max(min, 1) - 1.8) / 0.7)) - 0.08 * max(0, usgp - 28)`;
+   with Advanced Tracking Stats `+ seasonFraction * min(2.5, trkDef / 0.27)` (`TRACKING_WEIGHTS.def` 2 → 1, now on the capped
+   z-score). Perimeter Defense's variant: steals count 1.75× in the steals + blocks part, weighted 0.4. Charges and matchup difficulty
+   are not separate terms: charges are a tracking stat (NaN without tracking data, which would drop the player), and matchup
+   difficulty is part of trkDef.
+   - **Tracking defense checked.** Against the ratings composite (13 seasons with ratings, 1500+ minutes): trkDef r = 0.51-0.56, DWS
+     0.60, DBPM 0.47. Of its parts, matchup difficulty tracks the ratings best (r 0.69; coaches put their best defenders on the best
+     scorers, so it partly echoes the ratings rather than measuring results), contests 0.69, FG% allowed vs expected 0.36, on-off 0.35,
+     rim FG% allowed vs expected 0.11 (noise). The rim and difficulty weights were swapped (0.2 / 0.1 → 0.1 / 0.2, `trackingAwards.ts`):
+     r 0.56 → 0.62 on a recomputation, the top 5 by trkDef rank 17 → 16 by ratings on average. The FC from the first pass (31st in
+     DBPM, 1st in trkDef) is not reproducible (the sim has changed since), but the pattern is: the top of trkDef is driven by on-off and
+     matchup difficulty, which favor starters who guard stars, so a 1st place there is real but not proof of the best defender. With the
+     cap and DBPM at full weight, trkDef alone no longer wins it: worst trkDef rank of a winner 6, worst DBPM rank 9.
+   - **Not fully solved: stars.** In this sim the high-usage stars also lead DBPM, DWS and the on-court tracking terms, and most are good
+     defenders by their ratings. The usage penalty keeps them out unless they lead the defense measures too: the 4 MVPs who still won
+     DPOY were 1st in DBPM, top 4 in trkDef and 1st by ratings that season. Stronger penalties (0.1-0.12 a point over 25%) made DPOY =
+     MVP 0 of 27 offline, but the winners' DBPM rank fell to a median of 9-15, no longer clearly elite, so they were not used. The price
+     of the chosen one: winners' ratings rank 2.3 → 4.4 on average (median 1.5 → 2); one winner (a C, 7th in DBPM, 6th in trkDef) was
+     29th by ratings.
+5. **MVP.** `ewa / 44 + vorp / 32 + ws / 60 + min(1, gp * min / 2000) * bpm / 50 + 0.4 * seasonFraction * winp`. Halving win% changed
+   no winner because EWA (PER volume, / 22) and the share of team WS dominated the old formula. Now EWA counts half, WS and BPM enter
+   directly, and win% is worth 0.4 (a .700 team over a .500 one ≈ 2.5 VORP or 5 WS): the winner was in the top 3 by WS + BPM + VORP
+   18/18 (13 times 1st); the 5 others were 2nd or 3rd on a better team. No winner on a sub-.500 team in any version (lowest .610); the
+   sample has no star on a losing team close enough to test that edge. All-League uses the same formula.
+6. **All-League.** A new team selection `"balanced"` (Award Settings: _Balanced (1-3 guards, 1-3 bigs)_): by score, skipping a player
+   who would be a team's 4th true guard (PG, SG, G) or 4th big (FC, C), or would leave too few slots for its first guard or big. It is
+   the default for an All-League award with the default formula and no team selection of its own (old leagues) and is stored on new
+   leagues. Leagues created after the first pass stored `"gfc"` and keep it (it is a setting there now). Compared offline (17 seasons,
+   current MVP formula): positionless VORP rank 11.4 with 7 four-guard and 13 big-less teams; "gfc" 14.5; balanced 11.8; "at most 2
+   guards" variants 14.2. The NBA's positionless rule was not made the default because of those teams. Balanced still allows 3 PGs on a
+   team (12 of 54): the sim's most valuable players are PGs (44% of the top 30 by VORP). **Why no pure SGs:** not the selection. SG is
+   the label of the low-assist guards (2.2 assists a game; PG 6.7, G 3.4), who are lower-value players: SGs are 9% of 1500-minute
+   players but 3% of the top 30 by VORP, so they get 6 of 270 slots in every version. The good shooting guards are labeled G or PG
+   (position labels are not part of this audit).
+
+`trackingAwards.calibration.test.ts` was re-run (2 seeds × 3 seasons, Advanced Tracking Stats on vs off on the same data): same
+winner MVP 6/6, DPOY 4/6 (both changes to a big with trkDef 0.56 / 0.74; the earlier calibration at weight 1 had 19/24), ROY 6/6,
+Sixth Man 5/6, Finals MVP 6/6, MIP 4/4.
 
 Not done: Sixth Man (no finding), Finals/Semifinals MVP (unchanged), a final race snapshot when the regular season ends (item 9's
 optional idea).
