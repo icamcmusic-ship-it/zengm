@@ -349,6 +349,13 @@ export type DraftLotteryResult<Completed = true> = {
 		| "dummy";
 	rigged?: GameAttributesLeague["riggedLottery"];
 	result: DraftLotteryResultArray<Completed>;
+	// A lottery winner moves up at most this many spots (NHL 2021, custom lottery setting). The pick it can't reach goes to the
+	// best-placed team left in the draw, by record
+	maxJump?: number;
+	// Indexes of the result array that could not win a draw (NHL 2022: at most two lottery wins in five years)
+	ineligible?: number[];
+	// Indexes of the result array whose ball was drawn (the lottery winners), for the two-wins-in-five-years cap
+	winners?: number[];
 } & (
 	| {
 			draftType: "nba2027";
@@ -530,6 +537,15 @@ export type EventBBGMWithoutKey =
 
 			// Why the AI made this trade, or that it was one leg of a three-team trade. Appended to the event text
 			note?: string;
+
+			// Draft-night trade (draftNightTrades.ts): the pick each team moved to and the prospect it wanted, for the Why of the pick
+			// (stored so a reload in the middle of the draft keeps it)
+			draftNightMoves?: {
+				dpid: number;
+				kind: "up" | "down";
+				overall: number;
+				target: number;
+			}[];
 	  }
 	| {
 			type: "freeAgent" | "reSigned";
@@ -920,6 +936,8 @@ export type GameAttributesLeague = NativeFeatureGameAttributes & {
 	draftType: DraftType;
 	draftLotteryCustomChances: number[];
 	draftLotteryCustomNumPicks: number;
+	// Custom lottery: a winner moves up at most this many spots (0 = no cap), see getLotteryMaxJump
+	draftLotteryCustomMaxJump: number;
 	elam: boolean;
 	elamASG: boolean;
 	elamMinutes: number;
@@ -1607,6 +1625,9 @@ export type ContractOption = {
 	type: ContractOptionType;
 	season: number;
 	decision?: "exercised" | "declined";
+	// Rookie scale (contract/rookieScale.ts): when this option is exercised, the contract gets this many more seasons, one at a time,
+	// each with a new option of the same type (first round: team options on years 3 and 4)
+	chain?: number;
 };
 
 export type ContractExtension = {
@@ -1995,6 +2016,9 @@ export type PlayerWithoutKey<PlayerRatings = MinimalPlayerRatings> = {
 	// Frozen Pre-draft Ranks setting: his ranks in his class when the draft started (s: draft year, r: your scouts' list, v: the consensus
 	// board by value, n: class size), so they don't move as players are picked. See worker/core/draft/preDraftRanks.ts
 	preDraftRank?: PreDraftRank;
+	// Mock Draft accuracy: his slot in the consensus mock run when his draft started (s: draft year, o: overall pick). See
+	// worker/core/draft/mockAccuracy.ts
+	mockPick?: { s: number; o: number };
 	// Big boards (media outlets): each outlet's final rank of him when the draft started (r, OUTLETS order; 0 = off its board), the
 	// consensus rank (c) and your board's rank (y). See worker/core/draftOutlets
 	outletRanks?: { s: number; r: number[]; c: number; y?: number };

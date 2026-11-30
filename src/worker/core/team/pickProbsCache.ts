@@ -57,6 +57,7 @@ const getSettingsKey = (season: number) => {
 		g.get("confs", season).length,
 		g.get("draftLotteryCustomChances"),
 		g.get("draftLotteryCustomNumPicks"),
+		g.get("draftLotteryCustomMaxJump"),
 	];
 };
 

@@ -126,6 +126,7 @@ export type Key =
 	| "dh"
 	| "draftLotteryCustomNumPicks"
 	| "draftLotteryCustomChances"
+	| "draftLotteryCustomMaxJump"
 	| "assistFactor"
 	| "foulFactor"
 	| "groundFactor"

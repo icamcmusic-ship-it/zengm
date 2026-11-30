@@ -2,7 +2,7 @@ import resolvePickConditions from "./pickConditions.ts";
 import genPicks from "./genPicks.ts";
 import logLotteryChances from "./logLotteryChances.ts";
 import logLotteryWinners from "./logLotteryWinners.ts";
-import { logLotteryNightNews } from "../draftCombine/index.ts";
+import { logLotteryNightNews, lotteryNightOn } from "../draftCombine/index.ts";
 import divideChancesOverTiedTeams from "./divideChancesOverTiedTeams.ts";
 import { idb } from "../../db/index.ts";
 import { g, helpers } from "../../util/index.ts";
@@ -22,7 +22,13 @@ import getNumPlayoffTeams from "../season/getNumPlayoffTeams.ts";
 import { getNumColaLotteryTeams, updateColaAfterLottery } from "./cola.ts";
 import { bySport } from "../../../common/sportFunctions.ts";
 import { shuffle } from "../../../common/random.ts";
-import { simLottery } from "./draftLottery.ts";
+import {
+	getLotteryMaxJump,
+	hasLotteryRules,
+	simLottery,
+	simLotteryWithRules,
+	type LotteryRuleOptions,
+} from "./draftLottery.ts";
 import { RESTRICTED_5_PICK, updateNba2027AfterLottery } from "./nba2027.ts";
 import { orderBy, range, assertDefined } from "../../../common/utils.ts";
 
@@ -83,8 +89,14 @@ export const getLotteryInfo = (
 	}
 
 	if (draftType === "nba1990") {
+		// The 1990-93 NBA lottery: the 11 non-playoff teams of a 27-team league, weighted 11..1 (66 combinations, 16.7% for the worst
+		// team), 3 picks drawn. With fewer non-playoff teams, n..1; with more, only the 11 worst are in the lottery (NBA1990_LOTTERY_TEAMS)
 		const chances = [];
-		for (let i = numNonPlayoffTeams; i > 0; i--) {
+		for (
+			let i = Math.min(numNonPlayoffTeams, NBA1990_LOTTERY_TEAMS);
+			i > 0;
+			i--
+		) {
 			chances.push(i);
 		}
 
@@ -187,6 +199,9 @@ export const getLotteryInfo = (
 	throw new Error(`Unsupported draft type "${draftType}"`);
 };
 
+// The 1990-93 lottery had 11 teams (27-team league, 16 in the playoffs)
+export const NBA1990_LOTTERY_TEAMS = 11;
+
 export const draftHasLottery = (
 	draftType: any,
 ): draftType is (typeof LOTTERY_DRAFT_TYPES)[number] => {
@@ -288,7 +303,11 @@ export const getLotteryChances = async ({
 		numLotteryTeams = helpers.bound(
 			firstRoundTeams.length - numPlayoffTeams,
 			numToPick,
-			draftType === "coinFlip" ? numToPick : firstRoundTeams.length,
+			draftType === "coinFlip"
+				? numToPick
+				: draftType === "nba1990"
+					? Math.max(numToPick, NBA1990_LOTTERY_TEAMS)
+					: firstRoundTeams.length,
 		);
 	}
 
@@ -370,6 +389,42 @@ const DIVIDE_CHANCES_OVER_TIED_TEAMS = bySport({
 	hockey: false,
 });
 
+// NHL since 2022: a team can win the draw at most twice in five years. Indexes of the lottery teams (worst first) that already won twice
+// in the four previous lotteries. Wins are the stored winners (older results: the picks drawn, the first numToPick of the order)
+export const TWO_IN_FIVE_WINDOW = 5;
+export const getTwoInFiveIneligible = async (
+	lotteryTeams: Pick<Team, "tid">[],
+	numLotteryTeams: number,
+	season: number = g.get("season"),
+) => {
+	const wins = new Map<number, number>();
+	for (let s = season - (TWO_IN_FIVE_WINDOW - 1); s < season; s++) {
+		const result = await idb.merged.draftLotteryResults.get(s);
+		if (!result) {
+			continue;
+		}
+		const winnerRows =
+			result.winners?.map((i) => result.result[i]) ??
+			result.result.filter(
+				(row) =>
+					row.pick !== undefined &&
+					row.pick <= (result.draftType === "nhl2021" ? 2 : 0),
+			);
+		for (const row of winnerRows) {
+			if (row) {
+				wins.set(row.originalTid, (wins.get(row.originalTid) ?? 0) + 1);
+			}
+		}
+	}
+	const out: number[] = [];
+	for (const [i, t] of lotteryTeams.slice(0, numLotteryTeams).entries()) {
+		if ((wins.get(t.tid) ?? 0) >= 2) {
+			out.push(i);
+		}
+	}
+	return out;
+};
+
 export class NotEnoughTeamsError extends Error {
 	constructor(numFirstRoundTeams: number, draftType: DraftType) {
 		super(
@@ -419,6 +474,8 @@ const genOrder = async (
 	let numLotteryTeams = 0;
 	let chances: number[] = [];
 	let nba2027Restrictions: DraftLotteryResult["nba2027"];
+	let lotteryRules: LotteryRuleOptions | undefined;
+	let lotteryWinners: number[] | undefined;
 	if (draftHasLottery(draftType)) {
 		const lotteryChances = await getLotteryChances({
 			draftType,
@@ -462,14 +519,38 @@ const genOrder = async (
 				})
 			: undefined;
 
+		// NHL 2021: a winner moves up at most 10 spots (custom lottery: setting); NHL 2022: at most two wins in five years
+		lotteryRules = {
+			maxJump: getLotteryMaxJump(draftType),
+			ineligible:
+				draftType === "nhl2021"
+					? await getTwoInFiveIneligible(firstRoundTeams, chances.length)
+					: undefined,
+		};
+		if (!hasLotteryRules(lotteryRules)) {
+			lotteryRules = undefined;
+		}
+
 		// Pick first N picks based on chancesCumsum
-		firstN = simLottery(
-			draftType,
-			chances,
-			numToPick,
-			nba2027Restrictions,
-			riggedLotteryIndexes,
-		);
+		if (lotteryRules && draftType !== "nba2027") {
+			const out = simLotteryWithRules(
+				chances,
+				numToPick,
+				lotteryRules,
+				riggedLotteryIndexes,
+			);
+			firstN = out.order;
+			lotteryWinners = out.winners;
+		} else {
+			firstN = simLottery(
+				draftType,
+				chances,
+				numToPick,
+				nba2027Restrictions,
+				riggedLotteryIndexes,
+			);
+			lotteryWinners = firstN.slice(0, numToPick);
+		}
 
 		if (!mock) {
 			logLotteryChances(
@@ -576,16 +657,27 @@ const genOrder = async (
 				}),
 		};
 
+		const rulesInfo = {
+			...(lotteryRules?.maxJump !== undefined
+				? { maxJump: lotteryRules.maxJump }
+				: {}),
+			...(lotteryRules?.ineligible?.length
+				? { ineligible: [...lotteryRules.ineligible] }
+				: {}),
+			...(lotteryWinners ? { winners: lotteryWinners } : {}),
+		};
 		if (draftType === "nba2027") {
 			assertDefined(nba2027Restrictions);
 			draftLotteryResult = {
 				...common,
+				...rulesInfo,
 				draftType,
 				nba2027: nba2027Restrictions,
 			};
 		} else {
 			draftLotteryResult = {
 				...common,
+				...rulesInfo,
 				draftType,
 			};
 		}
@@ -675,7 +767,10 @@ const genOrder = async (
 
 	if (!mock) {
 		// Protections and swaps, now that pick numbers are known
-		await resolvePickConditions(draftPicks as DraftPick[]);
+		const numUserConditionNews = await resolvePickConditions(
+			draftPicks as DraftPick[],
+			{ quiet: draftLotteryResult !== undefined && lotteryNightOn() },
+		);
 		if (draftLotteryResult) {
 			let lotteryChanged = false;
 			for (const row of draftLotteryResult.result) {
@@ -689,7 +784,7 @@ const genOrder = async (
 				await idb.cache.draftLotteryResults.put(draftLotteryResult);
 			}
 			// Draft Lottery Night & Combine setting: winners and losers news (no-op when off)
-			logLotteryNightNews(draftLotteryResult, conditions);
+			logLotteryNightNews(draftLotteryResult, conditions, numUserConditionNews);
 		}
 
 		for (const dp of draftPicks) {

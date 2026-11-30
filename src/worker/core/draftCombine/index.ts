@@ -606,6 +606,8 @@ export const afterNewPhase = async (phase: number, conditions?: Conditions) => {
 export const logLotteryNightNews = (
 	draftLotteryResult: DraftLotteryResult<boolean>,
 	conditions?: Conditions,
+	// Pick protection/swap news for the user's teams, logged quietly so the reveal isn't spoiled: pointed to here instead
+	numUserConditionNews = 0,
 ) => {
 	if (!lotteryNightOn()) {
 		return;
@@ -632,7 +634,7 @@ export const logLotteryNightNews = (
 	logEvent(
 		{
 			type: "draftLottery",
-			text: `<a href="${helpers.leagueUrl(["draft_lottery", g.get("season")])}">Lottery winners and losers:</a> ${recap.summary}`,
+			text: `<a href="${helpers.leagueUrl(["draft_lottery", g.get("season")])}">Lottery winners and losers:</a> ${recap.summary}${numUserConditionNews > 0 ? ` Pick protections and swaps resolved tonight: ${numUserConditionNews} involving your team, see the news feed.` : ""}`,
 			// Don't spoil the reveal
 			showNotification: false,
 			pids: [],

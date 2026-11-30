@@ -2,12 +2,16 @@
 // simLottery and prints P(#1), P(top N), expected pick and worst-case pick per seed. Skipped unless LOTTERY_ODDS is set:
 //   LOTTERY_ODDS=1 node_modules/.bin/vitest run --project basketball src/worker/core/draft/lotteryOdds.script.test.ts
 import { test } from "vitest";
-import { simLottery } from "./draftLottery.ts";
+import { getLotteryMaxJump, simLottery } from "./draftLottery.ts";
+import { getLotteryInfo } from "./genOrder.ts";
 
 const env = (globalThis as any).process.env;
 const N = Number(env.LOTTERY_ODDS_N ?? 100000);
 
-const TABLES: Record<string, { numToPick: number; chances: number[] }> = {
+const TABLES: Record<
+	string,
+	{ numToPick: number; chances: number[]; maxJump?: number }
+> = {
 	nba1994: {
 		numToPick: 3,
 		chances: [250, 199, 156, 119, 88, 63, 43, 28, 17, 11, 8, 7, 6, 5],
@@ -27,14 +31,18 @@ const TABLES: Record<string, { numToPick: number; chances: number[] }> = {
 			62, 48, 36, 23,
 		],
 	},
-	nba1990: {
-		numToPick: 3,
-		chances: [14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1],
+	// The game's table (11 lottery teams in a 30-team league with 14 non-playoff teams since the 1990 fix)
+	nba1990: getLotteryInfo("nba1990", 14, 0),
+	nhl2021: {
+		...getLotteryInfo("nhl2021", 16, 0),
+		maxJump: getLotteryMaxJump("nhl2021"),
 	},
 };
 
 test.skipIf(!env.LOTTERY_ODDS)("lottery odds", () => {
-	for (const [type, { numToPick, chances }] of Object.entries(TABLES)) {
+	for (const [type, { numToPick, chances, maxJump }] of Object.entries(
+		TABLES,
+	)) {
 		const n = chances.length;
 		const first = new Array(n).fill(0);
 		const topK = new Array(n).fill(0);
@@ -48,6 +56,7 @@ test.skipIf(!env.LOTTERY_ODDS)("lottery odds", () => {
 				numToPick,
 				undefined,
 				undefined,
+				maxJump ? { maxJump } : undefined,
 			);
 			order.forEach((idx, pick) => {
 				if (pick === 0) first[idx]++;
