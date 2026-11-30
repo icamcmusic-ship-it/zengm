@@ -148,8 +148,8 @@ export const GAP_EDGE = 0.35;
 export const TWO_WAY_BAR = 0.8;
 // archaudit 2059: 2-Way also needs real defense, perimeter or interior D itself at this standing (steals, help, post or
 // switch D alone gave the prefix to players whose best perimeter/interior D sat near the league median). Ratings audit 2 A1:
-// 0.70 -> 0.80 (2-Way was on 26% of players)
-export const TWO_WAY_CORE = 0.8;
+// 0.70 -> 0.90 (2-Way was on 26% of players; at the proposed 0.80 still on 20%, at 0.90 on 11.6%: audit2.script, 4 leagues)
+export const TWO_WAY_CORE = 0.9;
 // Ratings audit 2 A1: the defensive side of 2-Way reads only the perimeter-D and rim-protection families (perimeter D, steals; rim
 // D), not post D, help D or switchability (strong or tall players passed through post D without being defenders)
 const TWO_WAY_DEF: readonly NounKey[] = ["perimD", "steal", "rimD"];
