@@ -3,7 +3,9 @@ import {
 	NOT_REAL_POSITIONS,
 	PLAYER,
 	POSITIONS,
+	RATINGS,
 } from "../../../common/constants.ts";
+import { withRandom } from "../../../common/random.ts";
 import {
 	developSeason,
 	developSeasonSync,
@@ -71,9 +73,75 @@ export const potRatesForPlayer = (p: {
 		? potRatesOf(p.genVar)
 		: undefined;
 
-const NUM_SIMULATIONS = 20; // Higher is more accurate, but slower. Low accuracy is fine, though!
+// Pot range (basketball, the 25th-75th percentile of the simulated peaks) is stored and shown up to this age
+export const POT_RANGE_MAX_AGE = 22;
 
-// Repeatedly simulate aging up to 29, and pick the 75th percentile max
+let warnedMissingRatings = false;
+
+/**
+ * Replace a non-finite or missing base rating with the mean of his other ones (40 if none), in place. Returns the keys it filled. Warns
+ * once per session.
+ */
+export const fillMissingRatings = (ratings: MinimalPlayerRatings): string[] => {
+	const r = ratings as unknown as Record<string, unknown>;
+	const bad: string[] = [];
+	let sum = 0;
+	let n = 0;
+	for (const key of RATINGS) {
+		const x = r[key];
+		if (typeof x === "number" && Number.isFinite(x)) {
+			sum += x;
+			n += 1;
+		} else {
+			bad.push(key);
+		}
+	}
+	if (bad.length === 0) {
+		return bad;
+	}
+	const fill = n > 0 ? Math.round(sum / n) : 40;
+	for (const key of bad) {
+		r[key] = helpers.bound(fill, 0, 100);
+	}
+	if (!warnedMissingRatings) {
+		warnedMissingRatings = true;
+		console.warn(
+			`Missing or invalid ratings (${bad.join(", ")}) filled with ${fill}`,
+		);
+	}
+	return bad;
+};
+
+// Higher is more accurate, but slower. 20 gave a noisy percentile (pot moved +-2 between calls for the same ratings); the sims now run
+// on their own seeded stream (below), so the same ratings always give the same pot, and 30 keeps the season-to-season jitter small
+export const NUM_SIMULATIONS = 30;
+
+// Pot is this percentile of the simulated peak ovrs. Tuned with the progression audit (docs/audit-progression.md item 4) so a young
+// player's realized peak is at least his pot about a quarter of the time
+export const POT_PERCENTILE = 0.75;
+
+// The seed of a pot estimate: his ratings, age and development rates. The sims never touch the game's random stream (Math.random), so
+// asking for pot (more sims, an extra refresh after an edit) can't change anything else in a league, and the same ratings give the same pot
+const potSeed = (
+	ratings: MinimalPlayerRatings,
+	age: number,
+	srID: string | undefined,
+	pos: string | undefined,
+	rates: DevRates | undefined,
+) => {
+	let key = `pot|${age}|${srID ?? ""}|${pos ?? ""}`;
+	for (const rating of RATINGS) {
+		key += `|${(ratings as any)[rating]}`;
+	}
+	if (rates) {
+		for (const [k, v] of Object.entries(rates)) {
+			key += `|${k}${v}`;
+		}
+	}
+	return key;
+};
+
+// Repeatedly simulate aging up to 29, and pick the POT_PERCENTILE max
 export const monteCarloPot = async ({
 	ratings,
 	age,
@@ -81,6 +149,7 @@ export const monteCarloPot = async ({
 	pos,
 	usePotEstimator,
 	rates,
+	range,
 }: {
 	ratings: MinimalPlayerRatings;
 	age: number;
@@ -89,6 +158,8 @@ export const monteCarloPot = async ({
 	usePotEstimator?: boolean;
 	// Basketball prospect variety: what potential reads of his development (potRatesOf)
 	rates?: DevRates;
+	// Filled with the 25th-75th percentile of the simulated peaks (the pot range shown for young players), when the sims run
+	range?: { lo: number; hi: number };
 }): Promise<number> => {
 	if (age >= 29) {
 		return pos ? getRatingByPos(ratings.ovrs, pos) : ratings.ovr;
@@ -129,40 +200,52 @@ export const monteCarloPot = async ({
 		return helpers.bound(Math.round(pot), 0, 100);
 	}
 
-	const maxOvrs = [];
-
 	// Only do the async part once, rather than in every iteration of the loop
 	const realPlayerDeterminismInfo = await getRealPlayerDeterminismInfo(
 		srID,
 		true,
 	);
 
-	for (let i = 0; i < NUM_SIMULATIONS; i++) {
-		// Shallow copy is sufficient because developSeason (only basketball gets here) only modifies top level numeric ratings
-		const copiedRatings = { ...ratings };
-		let maxOvr = pos ? getRatingByPos(ratings.ovrs, pos) : ratings.ovr;
+	const startOvr = pos ? getRatingByPos(ratings.ovrs, pos) : ratings.ovr;
+	const rng = new Rng(potSeed(ratings, age, srID, pos, rates));
+	const maxOvrs = withRandom(
+		() => rng.random(),
+		() => {
+			const out: number[] = [];
+			for (let i = 0; i < NUM_SIMULATIONS; i++) {
+				// Shallow copy is sufficient because developSeason (only basketball gets here) only modifies top level numeric ratings
+				const copiedRatings = { ...ratings };
+				let maxOvr = startOvr;
 
-		for (let ageTemp = age + 1; ageTemp < 30; ageTemp++) {
-			developSeasonSync(
-				copiedRatings,
-				ageTemp,
-				DEFAULT_LEVEL,
-				realPlayerDeterminismInfo,
-				undefined,
-				rates,
-			);
+				for (let ageTemp = age + 1; ageTemp < 30; ageTemp++) {
+					developSeasonSync(
+						copiedRatings,
+						ageTemp,
+						DEFAULT_LEVEL,
+						realPlayerDeterminismInfo,
+						undefined,
+						rates,
+					);
 
-			const currentOvr = ovr(copiedRatings, pos);
+					const currentOvr = ovr(copiedRatings, pos);
 
-			if (currentOvr > maxOvr) {
-				maxOvr = currentOvr;
+					if (currentOvr > maxOvr) {
+						maxOvr = currentOvr;
+					}
+				}
+
+				out.push(maxOvr);
 			}
-		}
+			return out;
+		},
+	);
 
-		maxOvrs.push(maxOvr);
+	maxOvrs.sort((a, b) => a - b);
+	if (range) {
+		range.lo = maxOvrs[Math.floor(0.25 * NUM_SIMULATIONS)]!;
+		range.hi = maxOvrs[Math.floor(0.75 * NUM_SIMULATIONS)]!;
 	}
-
-	return maxOvrs.sort((a, b) => a - b)[Math.floor(0.75 * NUM_SIMULATIONS)]!;
+	return maxOvrs[Math.floor(POT_PERCENTILE * NUM_SIMULATIONS)]!;
 };
 
 /**
@@ -210,6 +293,10 @@ const develop = async (
 	if (__SPORT === "basketball") {
 		ensureExpandedRatings(p);
 	}
+
+	// A missing or broken base rating (an imported or custom player, a hand-edited file) would develop to NaN for good and take ovr with
+	// it: filled in first (stored ratings rows are otherwise left alone)
+	fillMissingRatings(last(p.ratings));
 
 	// Sub-ratings: filled in if missing (generated players get their shape now), then developed with the bases. Off: nothing.
 	const subsOn = __SPORT === "basketball" && subRatingsOn();
@@ -313,12 +400,27 @@ const develop = async (
 			ratings.ovr = ovr(ratings);
 
 			if (!skipPot) {
+				const range = { lo: NaN, hi: NaN };
 				ratings.pot = await monteCarloPot({
 					ratings,
 					age,
 					srID: p.srID,
 					rates: potRatesForPlayer(p as { genVar?: GenVariety; srID?: string }),
+					range,
 				});
+				// Pot range (shown for players POT_RANGE_MAX_AGE and younger): the middle half of his simulated peaks
+				if (
+					age <= POT_RANGE_MAX_AGE &&
+					Number.isFinite(range.lo) &&
+					Number.isFinite(range.hi)
+				) {
+					(ratings as any).potRange = [
+						Math.min(range.lo, ratings.pot),
+						Math.max(range.hi, ratings.pot),
+					];
+				} else {
+					delete (ratings as any).potRange;
+				}
 			}
 
 			if (typeof p.pos === "string") {

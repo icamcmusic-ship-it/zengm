@@ -9,6 +9,7 @@ import { uniform, realGauss } from "../../../common/random.ts";
 import type { TraitDevelopment } from "../../../common/playerTraits/development.ts";
 import { realisticAgingOn } from "./ratingsModelSwitch.ts";
 import {
+	RATING_SCALE_MEAN,
 	REALISTIC_AGING_TARGETS,
 	STOCK_UNTIL,
 } from "./realisticAging.basketball.ts";
@@ -184,43 +185,6 @@ const ratingsFormulas: Record<Exclude<RatingKey, "hgt">, RatingFormula> = {
 // Cached for performance, since developSeason is called a lot in monteCarloPot
 const ratingsFormulasEntries = helpers.entries(ratingsFormulas);
 
-// Realistic Aging (realisticAging setting): every rating's age modifier is its target yearly change (realisticAging.basketball.ts) minus
-// the shared base change's age part, so the base change (with its noise, coaching, work ethic and the secret aging curve of Player
-// Traits) still moves every rating together on top. Same random numbers as the stock formulas.
-const realisticAgeModifier = (
-	key: Exclude<RatingKey, "hgt">,
-	formula: RatingFormula,
-	age: number,
-	hgt: number,
-) => {
-	const target = REALISTIC_AGING_TARGETS[key];
-	if (age <= (target.stockUntil ?? STOCK_UNTIL)) {
-		return formula.ageModifier(age);
-	}
-	const a = helpers.bound(Math.round(age), 19, 40);
-	let mod =
-		target.byAge[a - 19]! - baseChangeByAge(age) + (VETERAN_EASE[a] ?? 0);
-	if (target.bigExtra !== undefined && age >= 31) {
-		// Big men's athleticism declines a little faster after 30, scaled from a wing's height (55) to a center's (70)
-		mod += target.bigExtra * helpers.bound((hgt - 55) / 15, 0, 1);
-	}
-	if (age > 40) {
-		// Past the table, the decline keeps getting steeper like the stock base change's (-5 at 41-43, -6 after). This used to have the opposite
-		// sign, so 41+ year olds declined 1-2 points a year less than at 40 and a few kept playing well into their mid 40s
-		mod += baseChangeByAge(age) - baseChangeByAge(40);
-	}
-	return mod;
-};
-
-// Realistic Aging: a little less decline at 35-38 (added to every rating's target), so useful veterans stay at a role player's level a
-// few seasons longer, like the NBA's 36-39 year olds
-const VETERAN_EASE: Record<number, number> = {
-	35: 0.8,
-	36: 1,
-	37: 1,
-	38: 0.6,
-};
-
 // The age part of calcBaseChange (before noise, traits and coaching)
 const baseChangeByAge = (age: number) => {
 	if (age <= 21) {
@@ -243,6 +207,55 @@ const baseChangeByAge = (age: number) => {
 	return -6;
 };
 
+// Mean of calcBaseChange's noise by age (before traits and coaching, which are centered on the league): realGauss(0, 5) bounded to
+// [-4, 20] / [-4, 10] while young (prospectVariety's YOUNG_NOISE_MEAN), realGauss(0, 3) bounded to [-2, 4] from 26
+export const baseNoiseMean = (age: number) =>
+	age <= 23
+		? YOUNG_NOISE_MEAN.upTo23
+		: age <= 25
+			? YOUNG_NOISE_MEAN.upTo25
+			: 0.326;
+
+// Realistic Aging (realisticAging setting): every rating's age modifier makes its mean change at that age its target
+// (realisticAging.basketball.ts, a realized yearly change): (base change + modifier) * scale has mean (target / scale mean) * scale mean,
+// with the base change's age part and noise mean taken out. The base change (with its noise, coaching, work ethic and the secret aging
+// curve of Player Traits) still moves every rating together on top. Same random numbers as the stock formulas, plus the stochastic
+// rounding below.
+const realisticPre = (key: Exclude<RatingKey, "hgt">, age: number) => {
+	const a = helpers.bound(Math.round(age), 19, 40);
+	return (
+		REALISTIC_AGING_TARGETS[key].byAge[a - 19]! / RATING_SCALE_MEAN -
+		baseNoiseMean(age) -
+		baseChangeByAge(age)
+	);
+};
+const realisticBig = (key: Exclude<RatingKey, "hgt">, age: number) => {
+	const big = REALISTIC_AGING_TARGETS[key].bigExtra;
+	// Big men's athleticism declines a little faster after 30, scaled from a wing's height (55) to a center's (70)
+	return big !== undefined && age >= 31 ? big / RATING_SCALE_MEAN : undefined;
+};
+// Past the table, the decline keeps getting steeper like the stock base change's (-5 at 41-43, -6 after)
+const realisticPost = (age: number) =>
+	age > 40 ? baseChangeByAge(age) - baseChangeByAge(40) : undefined;
+
+const realisticAgeModifier = (
+	key: Exclude<RatingKey, "hgt">,
+	formula: RatingFormula,
+	age: number,
+	hgt: number,
+) => {
+	if (age <= STOCK_UNTIL) {
+		return formula.ageModifier(age);
+	}
+	let mod = realisticPre(key, age);
+	const big = realisticBig(key, age);
+	if (big !== undefined) {
+		mod += big * helpers.bound((hgt - 55) / 15, 0, 1);
+	}
+	mod += realisticPost(age) ?? 0;
+	return mod;
+};
+
 // Speed (monteCarloPot runs developSeason ~200 times per young player): the parts of a rating's age modifier and change limits that only
 // depend on the (whole number) age and the Realistic Aging setting, worked out once per age. The same arithmetic in the same order as
 // realisticAgeModifier / the stock formulas, so the results are identical; endurance's random modifier (23 and under, stock formula) is
@@ -256,68 +269,72 @@ type AgeRow = {
 	post: number | undefined;
 	lo: number;
 	hi: number;
+	// Realistic Aging target ages: stochastic rounding instead of the floor
+	stochastic: boolean;
 };
 const ageRowsCache = [new Map<number, AgeRow[]>(), new Map<number, AgeRow[]>()];
+
+// Scripts that change the target tables at runtime (Object.assign on the constants) must call this, or stale rows are used
+export const resetAgeRowsCache = () => {
+	for (const cache of ageRowsCache) {
+		cache.clear();
+	}
+};
+
 const ageRowsFor = (age: number, realistic: boolean): AgeRow[] => {
 	const cache = ageRowsCache[realistic ? 1 : 0]!;
 	let rows = cache.get(age);
 	if (rows) {
 		return rows;
 	}
-	rows = ratingsFormulasEntries.map(([key, formula]) => {
+	rows = ratingsFormulasEntries.map(([key, formula]): AgeRow => {
 		const [lo, hi] = formula.changeLimits(age);
 		const randomStock = key === "endu" && age <= 23;
-		if (!realistic) {
+		if (!realistic || age <= STOCK_UNTIL) {
 			return {
 				pre: randomStock ? undefined : formula.ageModifier(age),
 				big: undefined,
 				post: undefined,
 				lo,
 				hi,
+				stochastic: false,
 			};
 		}
-		const target = REALISTIC_AGING_TARGETS[key];
-		if (age <= (target.stockUntil ?? STOCK_UNTIL)) {
-			return {
-				pre: randomStock ? undefined : formula.ageModifier(age),
-				big: undefined,
-				post: undefined,
-				lo,
-				hi,
-			};
-		}
-		const a = helpers.bound(Math.round(age), 19, 40);
 		return {
-			pre:
-				target.byAge[a - 19]! - baseChangeByAge(age) + (VETERAN_EASE[a] ?? 0),
-			big:
-				target.bigExtra !== undefined && age >= 31
-					? target.bigExtra
-					: undefined,
-			post: age > 40 ? baseChangeByAge(age) - baseChangeByAge(40) : undefined,
+			pre: realisticPre(key, age),
+			big: realisticBig(key, age),
+			post: realisticPost(age),
 			lo,
 			hi,
+			stochastic: true,
 		};
 	});
 	cache.set(age, rows);
 	return rows;
 };
 
-// Prospect variety (players generated since it exists): a real bust tail. Young players' yearly noise is bounded at -4; the part of the same
-// draw between -4 and -7 is added back to every rating after its limits (so it can't be clipped away), minus its mean (0.418), so the
-// league's development is unchanged on average for every rating
-let bustTail = 0;
-
-// The development breakdown (devParts): this season's base change without traits and coaching, and with traits but without coaching (set
-// by calcBaseChange, like bustTail)
-let baseNoTraits = 0;
-let baseNoCoach = 0;
+// Realistic Aging: round a developed rating up with probability equal to its fraction, so the expected rating is the unrounded one (the
+// stock floor costs ~0.5 a rating a year, progression audit item 2). Stock ages and leagues without Realistic Aging keep the floor (and
+// draw nothing extra), so they develop exactly as before
+export const limitRatingStochastic = (rating: number): number =>
+	limitRating(rating + Math.random());
 
 // Rating points of one season's change per rating, by part (develop.ts turns them into ovr points). Only filled when asked for
 export type DevPartsRatings = Record<
 	"traits" | "coach" | "aging" | "minutes",
 	Record<string, number>
 >;
+
+type BaseChange = {
+	val: number;
+	// Prospect variety (players generated since it exists): a real bust tail. Young players' yearly noise is bounded at -4; the part of the
+	// same draw between -4 and -7 is added back to every rating after its limits (so it can't be clipped away), minus its mean (0.418), so
+	// the league's development is unchanged on average for every rating
+	bustTail: number;
+	// The development breakdown (devParts): this season's base change without traits and coaching, and with traits but without coaching
+	baseNoTraits: number;
+	baseNoCoach: number;
+};
 
 const calcBaseChange = (
 	age: number,
@@ -326,12 +343,12 @@ const calcBaseChange = (
 	wideYoung?: boolean,
 	// Development reliability (version 2 players): young noise's deviation from its mean is scaled by this
 	noiseScale?: number,
-): number => {
+): BaseChange => {
 	let val = baseChangeByAge(age);
 
 	// Noise
 	let noise;
-	bustTail = 0;
+	let bustTail = 0;
 	if (age <= 23) {
 		const draw = realGauss(0, 5);
 		noise = helpers.bound(draw, -4, 20);
@@ -358,7 +375,7 @@ const calcBaseChange = (
 		noise = helpers.bound(realGauss(0, 3), -2, 4);
 	}
 
-	baseNoTraits = val + noise;
+	const baseNoTraits = val + noise;
 
 	// Player traits (work ethic, aging curve), only in the preseason with the setting on. Same random numbers as without them
 	if (traitDev) {
@@ -368,11 +385,11 @@ const calcBaseChange = (
 		val += traitDev.baseChangeDelta;
 	}
 	val += noise;
-	baseNoCoach = val;
+	const baseNoCoach = val;
 
 	val *= 1 + (val > 0 ? 1 : -1) * coachingEffect(coachingLevel);
 
-	return val;
+	return { val, bustTail, baseNoTraits, baseNoCoach };
 };
 
 const developSeason = (
@@ -400,7 +417,12 @@ const developSeason = (
 		}
 	}
 
-	const baseChange = calcBaseChange(
+	const {
+		val: baseChange,
+		bustTail,
+		baseNoTraits,
+		baseNoCoach,
+	} = calcBaseChange(
 		age,
 		coachingLevel,
 		traitDev,
@@ -421,6 +443,7 @@ const developSeason = (
 		let ageModifier: number;
 		let lo: number;
 		let hi: number;
+		let stochastic: boolean;
 		const row = ageRows?.[i];
 		if (row) {
 			if (row.pre === undefined) {
@@ -436,11 +459,13 @@ const developSeason = (
 			}
 			lo = row.lo;
 			hi = row.hi;
+			stochastic = row.stochastic;
 		} else {
 			ageModifier = realistic
 				? realisticAgeModifier(key, formula, age, hgt)
 				: formula.ageModifier(age);
 			[lo, hi] = formula.changeLimits(age);
+			stochastic = realistic && age > STOCK_UNTIL;
 		}
 
 		const u = uniform(0.4, 1.4);
@@ -470,9 +495,11 @@ const developSeason = (
 			parts.aging[key] = aging;
 			parts.minutes[key] = minutes;
 		}
-		ratings[key] = limitRating(
-			ratings[key] + (delta === undefined ? change : change + delta),
-		);
+		// A missing or broken rating (an import, a hand-edited file) would stay NaN for good: develop() fills them in first, this is the
+		// last guard
+		const before = Number.isFinite(ratings[key]) ? ratings[key] : 0;
+		const next = before + (delta === undefined ? change : change + delta);
+		ratings[key] = stochastic ? limitRatingStochastic(next) : limitRating(next);
 	}
 };
 

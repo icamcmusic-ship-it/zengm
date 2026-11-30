@@ -112,6 +112,8 @@ export type PlayerRatings = {
 	// Development breakdown (worker/core/player/devParts.ts): the parts of this season's ovr change, in ovr points. Missing on rows from
 	// before it and on rows that didn't develop
 	devParts?: DevParts;
+	// Pot range (players 22 and younger, set with pot in player.develop): the 25th-75th percentile of his simulated peak ovrs
+	potRange?: [number, number];
 };
 
 export type DevParts = {
