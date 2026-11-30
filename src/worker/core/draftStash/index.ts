@@ -3,6 +3,8 @@
 import { PHASE, PLAYER } from "../../../common/constants.ts";
 import {
 	aiShouldBringOver,
+	AI_MAX_STASH_PER_DRAFT,
+	AI_STASH_LEAN,
 	aiShouldStash,
 	bringOverBlockedReason,
 	getOverseasLeague,
@@ -25,9 +27,13 @@ import logEvent from "../../util/logEvent.ts";
 import toUI from "../../util/toUI.ts";
 import { featureOn } from "../../util/nativeFeatures.ts";
 import { recomputeLocalUITeamOvrs } from "../../util/recomputeLocalUITeamOvrs.ts";
-import { addContract, createContract } from "../contract/index.ts";
+import {
+	addContract,
+	createContract,
+	getContractSummary,
+} from "../contract/index.ts";
 import getRookieContractLength from "../draft/getRookieContractLength.ts";
-import getRookieSalaries from "../draft/getRookieSalaries.ts";
+import { getRookieSalary } from "../draft/getRookieSalaries.ts";
 import { toCollegeProspect } from "../draft/generateCollegeStats.ts";
 import { makeBlankPreDraftStatsRow } from "../player/normalizePreDraft.ts";
 import { getNumPlayersTradedAwayNormalizedAll } from "../player/getNumPlayersTradedAwayNormalized.ts";
@@ -42,6 +48,8 @@ import { DEFAULT_LEVEL } from "../../../common/budgetLevels.ts";
 import getPayroll from "../team/getPayroll.ts";
 import rosterAutoSort from "../team/rosterAutoSort.ts";
 import { userRunsTeam } from "../../util/userRunsTeam.ts";
+import { Rng } from "../../../common/ratingsBuilds/rng.ts";
+import { leagueSeed } from "../scoutingReports/input.ts";
 
 export const stashOn = () =>
 	__SPORT === "basketball" && featureOn("draftStash");
@@ -115,8 +123,7 @@ export const getBringOverTerms = (
 	const season = g.get("season");
 	let rookieAmount: number | undefined;
 	if (g.get("draftPickAutoContract") && p.draft.round > 0 && p.draft.pick > 0) {
-		const i = p.draft.pick - 1 + g.get("numActiveTeams") * (p.draft.round - 1);
-		rookieAmount = getRookieSalaries()[i];
+		rookieAmount = getRookieSalary(p.draft.round, p.draft.pick);
 	}
 	const contract = getStashContract({
 		season,
@@ -404,9 +411,21 @@ export const aiStashAfterDraft = async () => {
 			continue;
 		}
 		const roster = await idb.cache.players.indexGetAll("playersByTid", tid);
-		let size = roster.length;
+		// Next season's roster: contracts running past this season (expiring ones may leave), and this draft's picks
+		let size = roster.filter(
+			(p2) =>
+				p2.draft.year === season ||
+				(getContractSummary(p2)?.exp ?? season) > season,
+		).length;
 		const bar = await teamRotationOvr(tid, roster);
+		let stashed = 0;
+		const leansToStash = new Rng(
+			`aiStashLean|${leagueSeed()}|${season}|${tid}`,
+		).chance(AI_STASH_LEAN);
 		for (const p of eligible) {
+			if (stashed >= AI_MAX_STASH_PER_DRAFT) {
+				break;
+			}
 			if (
 				aiShouldStash({
 					pickNum: pickNumOf(p),
@@ -415,11 +434,14 @@ export const aiStashAfterDraft = async () => {
 					rosterSize: size,
 					maxRosterSize: g.get("maxRosterSize"),
 					picksPerRound: g.get("numActiveTeams"),
+					age: season - p.born.year,
+					leansToStash,
 				})
 			) {
 				const error = await stashPlayer(p, { silent: true });
 				if (error === undefined) {
 					size -= 1;
+					stashed += 1;
 				}
 			}
 		}

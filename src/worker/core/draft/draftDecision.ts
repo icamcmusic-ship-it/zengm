@@ -2,7 +2,7 @@
  * AI draft decision (basketball): how an AI team scores each prospect still on the board, and the "Why" behind the pick it makes.
  * Pure, shared by the real draft (runPicks.ts), the Mock Draft (mockDraft.ts) and draft-night trade boards (draftNightTrades.ts).
  *
- * A prospect's score is his value (the true value the AI drafts by, as always) plus bounded adjustments in value points. Two kinds:
+ * A prospect's score is his value on the team's board (its own scouts' read of the true value, aiScouting.ts) plus bounded adjustments in value points. Two kinds:
  *
  * - Fit (scaled by the pick: 0.3 at No. 1, full from about pick 19, 1.15 in later rounds, so the best player available dominates the top of
  *   the draft and needs matter more later): positional need, archetype/skill need, roster crowding, timeline (contender floor / rebuilder
@@ -33,7 +33,7 @@ import {
 
 export type ProspectFacts = {
 	pid: number;
-	// True value (the AI's board, as always)
+	// Value on the deciding team's board: true value in the class facts, the team's scouted read once aiScouting.ts fogged them
 	value: number;
 	age: number;
 	ovr: number;
@@ -131,7 +131,7 @@ export const FACTOR_WEIGHTS = {
 	// Per standard deviation of fit to the head coach's systems
 	schemePer: 0.25,
 	schemeMax: 0.5,
-	// Draft-and-stash pick (after No. 10) for a full roster or a contender; frugal GMs like the cheap rights more
+	// Draft-and-stash pick (second round) for a full roster or a contender; frugal GMs like the cheap rights more
 	stash: 0.5,
 	stashFrugal: 0.25,
 	// Development-first front office: per point of ceiling above the pool's average
@@ -260,9 +260,10 @@ export const decideDraft = ({
 					scale * (others === 0 ? W.scarcity1 : others === 1 ? W.scarcity2 : 0);
 			}
 
+			// (second round only: the AI stashes only second-rounders, see aiShouldStash)
 			if (
 				f.stashable &&
-				overall > 10 &&
+				overall > numTeams &&
 				(team.rosterSize >= team.maxRosterSize ||
 					team.strategy === "contending")
 			) {

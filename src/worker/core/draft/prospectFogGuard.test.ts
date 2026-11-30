@@ -217,6 +217,26 @@ const ALLOW: Allow[] = [
 	},
 	{
 		file: "worker/core/draft/mockDraftData.ts",
+		line: "perceived.map((p) => [p.pid, p.value])",
+		why: "consensusValues: the caller passes perceivedProspect (valueFuzz)",
+	},
+	{
+		file: "worker/core/draft/mockDraftData.ts",
+		line: "perceived.map((p) => p.value)",
+		why: "consensusValues: the caller passes perceivedProspect (valueFuzz)",
+	},
+	{
+		file: "worker/core/draft/mockDraftData.ts",
+		line: "ra - rb || b.value - a.value",
+		why: "consensusValues: the caller passes perceivedProspect (valueFuzz)",
+	},
+	{
+		file: "worker/core/draft/mockDraftData.ts",
+		line: "consensusValue.get(p.pid) ?? p.value",
+		why: "withConsensus: only ever given perceivedProspect (valueFuzz)",
+	},
+	{
+		file: "worker/core/draft/mockDraftData.ts",
 		line: "ovr: ratings.ovr as number",
 		why: "formatAll with fuzz: true",
 	},

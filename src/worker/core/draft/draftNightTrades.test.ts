@@ -17,6 +17,8 @@ import {
 	maybeAiDraftNightTrade,
 	mostWithinBudget,
 	tradeUpUrgency,
+	forgetDraftNightMovesForTest,
+	getDraftNightMove,
 } from "./draftNightTrades.ts";
 import { loadTeamSeasons } from "./testHelpers.ts";
 
@@ -187,7 +189,22 @@ describe("in a draft", () => {
 		const undrafted = (
 			await idb.cache.players.indexGetAll("playersByTid", PLAYER.UNDRAFTED)
 		).filter((p) => p.draft.year === g.get("season"));
-		assert.strictEqual(undrafted.length, 10);
+		assert.strictEqual(undrafted.length, 30);
 		assert((await countDraftNightTrades()) <= MAX_AI_TRADES_PER_DRAFT);
+
+		// The moves survive a reload: they are read back from the trade events
+		const withMoves = (await idb.cache.events.getAll()).filter(
+			(e) => e.type === "trade" && e.draftNightMoves,
+		);
+		if (withMoves.length > 0) {
+			const m = (withMoves[0] as any).draftNightMoves[0];
+			forgetDraftNightMovesForTest();
+			const restored = await getDraftNightMove(m.dpid);
+			assert.deepEqual(restored, {
+				kind: m.kind,
+				overall: m.overall,
+				target: m.target,
+			});
+		}
 	});
 });

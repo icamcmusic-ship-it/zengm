@@ -180,7 +180,7 @@ describe("AI draft decision", () => {
 				schemeFit: { off: { paceSpace: 2 }, def: { switch: 1 } },
 			}),
 		];
-		const decisions = decideDraft({ pool, team: t, overall: 22, numTeams: 30 });
+		const decisions = decideDraft({ pool, team: t, overall: 42, numTeams: 30 });
 		assert.strictEqual(best(decisions).facts.pid, 2);
 		const why = explainPick({ decisions, chosenPid: 2, team: t });
 		assert.isAtMost(why.length, 4);

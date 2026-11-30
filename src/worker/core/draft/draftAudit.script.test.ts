@@ -18,7 +18,10 @@ import { g, helpers } from "../../util/index.ts";
 import { getDefaultSettings } from "../../views/newLeague.ts";
 import { getContractSummary } from "../contract/index.ts";
 import { afterNewPhase as combineAfterNewPhase } from "../draftCombine/index.ts";
-import { afterNewPhase as outletsAfterNewPhase } from "../draftOutlets/index.ts";
+import {
+	afterNewPhase as outletsAfterNewPhase,
+	getClassBoards,
+} from "../draftOutlets/index.ts";
 
 const env = (globalThis as any).process.env;
 
@@ -72,6 +75,7 @@ test.skipIf(!env.DRAFT_AUDIT)(
 			const ages = pool.map((p) => season - p.born.year);
 			const vals = pool.map((p) => p.value).sort((a, b) => b - a);
 			const pots = pool.map((p) => p.ratings.at(-1)!.pot).sort((a, b) => b - a);
+			const consensus = (await getClassBoards(season))?.consensus;
 			const picksBefore = (await idb.cache.draftPicks.getAll()).filter(
 				(dp) => dp.season === season,
 			).length;
@@ -144,6 +148,67 @@ test.skipIf(!env.DRAFT_AUDIT)(
 				...pool
 					.filter((p) => !drafted.some((d) => d.pid === p.pid))
 					.map((p) => valueRank.get(p.pid)!),
+			);
+			// Consensus (outlets) deviation in round 1, top-10 consensus sliding past 12, top-10 picks that are 8+ consensus reaches
+			let devSum = 0;
+			let devN = 0;
+			let consSlides = 0;
+			let consReaches = 0;
+			for (const p of drafted) {
+				const overall = (p.draft.round - 1) * numTeams + p.draft.pick;
+				const c = consensus?.get(p.pid)?.rank;
+				if (c === undefined) {
+					continue;
+				}
+				if (overall <= numTeams) {
+					devSum += Math.abs(overall - c);
+					devN++;
+				}
+				if (c <= 10 && overall > 12) {
+					consSlides++;
+				}
+				if (overall <= 10 && c - overall >= 8) {
+					consReaches++;
+				}
+			}
+			// The same against true value (how far the AI strays from the truth)
+			let valDevSum = 0;
+			let valSlides = 0;
+			let valReaches = 0;
+			for (const p of drafted) {
+				const overall = (p.draft.round - 1) * numTeams + p.draft.pick;
+				const r = valueRank.get(p.pid)!;
+				if (overall <= numTeams) {
+					valDevSum += Math.abs(overall - r);
+				}
+				if (r <= 10 && overall > 12) {
+					valSlides++;
+				}
+				if (overall <= 10 && r - overall >= 8) {
+					valReaches++;
+				}
+			}
+			const stashed = all.filter(
+				(p) => p.draft.year === season && p.tid === PLAYER.STASHED,
+			).length;
+			const undraftedPool = pool.filter(
+				(p) => !drafted.some((d) => d.pid === p.pid),
+			);
+			const undraftedTop = undraftedPool
+				.map((p) => p.value)
+				.sort((a, b) => b - a)
+				.slice(0, 5)
+				.map((v) => v.toFixed(1))
+				.join(",");
+			const salTable = [1, 5, 10, 14, 20, 25, 30, 31, 45, 60]
+				.map((k) => `#${k} ${sal[k - 1] ?? "-"}`)
+				.join(" ");
+			console.log(
+				`DRAFT_AUDIT2 seed ${seed}: stashed ${stashed} (R1 ${all.filter((p) => p.draft.year === season && p.tid === PLAYER.STASHED && p.draft.round === 1).length}); ` +
+					`R1 mean |pick-consensus| ${(devSum / Math.max(1, devN)).toFixed(2)} (n ${devN}); top-10 consensus past 12: ${consSlides}; top-10 picks reaching 8+: ${consReaches} | ` +
+					`vs value: R1 mean |pick-value rank| ${(valDevSum / numTeams).toFixed(2)}; top-10 value past 12: ${valSlides}; top-10 picks reaching 8+: ${valReaches} | ` +
+					`salaries ${salTable} (min ${g.get("minContract")}) | R1 exp years ${exps[0]} R2 ${exps[numTeams]} | ` +
+					`undrafted ${undraftedPool.length}, top values ${undraftedTop}`,
 			);
 			console.log(
 				`DRAFT_AUDIT seed ${seed}: pool ${pool.length} (age<=19 ${ages.filter((a) => a <= 19).length}, 20-21 ${ages.filter((a) => a >= 20 && a <= 21).length}, 22+ ${ages.filter((a) => a >= 22).length}) ` +

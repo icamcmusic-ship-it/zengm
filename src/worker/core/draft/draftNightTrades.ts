@@ -36,6 +36,7 @@ import processTrade from "../trade/processTrade.ts";
 import propose from "../trade/propose.ts";
 import summary from "../trade/summary.ts";
 import { decideDraft } from "./draftDecision.ts";
+import { getTeamFacts } from "./aiScouting.ts";
 import {
 	buildTeamDraftContext,
 	getClassFactsCached,
@@ -104,7 +105,12 @@ const getBoard = async (tid: number, prospects: Player[], overall = 1) => {
 	const teamPlayers = await idb.cache.players.indexGetAll("playersByTid", tid);
 	const top = prospects.slice(0, 30);
 	// The same scoring as its pick (draftDecision.ts), so a team trades up for the player it would actually take
-	const facts = await getClassFactsCached(prospects, g.get("season"));
+	// (on the team's own scouts' read, aiScouting.ts)
+	const facts = await getTeamFacts(
+		await getClassFactsCached(prospects, g.get("season")),
+		tid,
+		g.get("season"),
+	);
 	const team = await buildTeamDraftContext({
 		tid,
 		teamPlayers,
@@ -130,7 +136,42 @@ const getBoard = async (tid: number, prospects: Player[], overall = 1) => {
 type DraftNightMove = { kind: "up" | "down"; overall: number; target: number };
 const moves = new Map<string, DraftNightMove>();
 const moveKey = (dpid: number) => `${g.get("lid")}|${g.get("season")}|${dpid}`;
-export const getDraftNightMove = (dpid: number) => moves.get(moveKey(dpid));
+// The moves are also stored on the trade events, so after a reload in the middle of the draft they are read back from there
+const restoredFor = new Set<string>();
+// Tests: forget the in-memory moves, like a reload
+export const forgetDraftNightMovesForTest = () => {
+	moves.clear();
+	restoredFor.clear();
+};
+export const getDraftNightMove = async (dpid: number) => {
+	const key = moveKey(dpid);
+	const inMemory = moves.get(key);
+	if (inMemory) {
+		return inMemory;
+	}
+	const draftKey = `${g.get("lid")}|${g.get("season")}`;
+	if (!restoredFor.has(draftKey)) {
+		restoredFor.add(draftKey);
+		const season = g.get("season");
+		for (const e of await idb.cache.events.getAll()) {
+			if (
+				e.type === "trade" &&
+				e.season === season &&
+				e.phase === PHASE.DRAFT &&
+				e.draftNightMoves
+			) {
+				for (const m of e.draftNightMoves) {
+					moves.set(moveKey(m.dpid), {
+						kind: m.kind,
+						overall: m.overall,
+						target: m.target,
+					});
+				}
+			}
+		}
+	}
+	return moves.get(key);
+};
 
 // Wants to move up from its pick at index own (in the remaining order) to the pick at index slot: its top prospect is
 // probably gone before its own pick (consensus rank < own) but should still be there at slot. Returns the urgency, or 0
@@ -466,15 +507,21 @@ export const maybeAiDraftNightTrade = async (
 	}
 
 	const overall = overallPick(dp);
-	await processTrade(teams, undefined, {
-		note: `${DRAFT_NIGHT_NOTE_PREFIX}the ${teamName(buyer.tid)} traded up to No. ${overall} with the ${teamName(sellerTid)}.`,
-	});
-	moves.set(moveKey(dp.dpid), { kind: "up", overall, target: buyer.target });
-	moves.set(moveKey(buyer.own.dpid), {
-		kind: "down",
+	const upMove = { kind: "up" as const, overall, target: buyer.target };
+	const downMove = {
+		kind: "down" as const,
 		overall: overallPick(buyer.own),
 		target: sellerTarget.p.pid,
+	};
+	await processTrade(teams, undefined, {
+		note: `${DRAFT_NIGHT_NOTE_PREFIX}the ${teamName(buyer.tid)} traded up to No. ${overall} with the ${teamName(sellerTid)}.`,
+		draftNightMoves: [
+			{ dpid: dp.dpid, ...upMove },
+			{ dpid: buyer.own.dpid, ...downMove },
+		],
 	});
+	moves.set(moveKey(dp.dpid), upMove);
+	moves.set(moveKey(buyer.own.dpid), downMove);
 	return true;
 };
 

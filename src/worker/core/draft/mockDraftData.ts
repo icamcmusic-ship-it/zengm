@@ -154,6 +154,34 @@ export const perceivedProspect = (p: Player): Player => {
 	};
 };
 
+/**
+ * The scouts' consensus value of every prospect of a class, for the Mock Draft: the media's consensus big board (outlets) mapped onto
+ * the class's value scale as the user's scouts see it (the k-th best scouted value goes to consensus No. k), so the mock's order is the
+ * consensus order and its score gaps stay on the value scale the AI factors are tuned for. Prospects off every board follow, by scouted
+ * value. Without the outlets (Scouting Reports off), the user's scouts' read alone. Never the true value.
+ */
+export const consensusValues = async (
+	perceived: Player[],
+	season: number,
+): Promise<Map<number, number>> => {
+	const out = new Map(perceived.map((p) => [p.pid, p.value]));
+	const boards = await getClassBoards(season).catch(() => undefined);
+	const consensus = boards?.consensus;
+	if (!consensus || consensus.size === 0) {
+		return out;
+	}
+	const scale = perceived.map((p) => p.value).sort((a, b) => b - a);
+	const order = [...perceived].sort((a, b) => {
+		const ra = consensus.get(a.pid)?.rank ?? Infinity;
+		const rb = consensus.get(b.pid)?.rank ?? Infinity;
+		return ra - rb || b.value - a.value || a.pid - b.pid;
+	});
+	for (const [i, p] of order.entries()) {
+		out.set(p.pid, scale[i]!);
+	}
+	return out;
+};
+
 export const getMockDraft = async () => {
 	const season = getMockDraftSeason();
 	if (season === undefined) {
@@ -174,8 +202,18 @@ export const getMockDraft = async () => {
 	}
 
 	const players = await getProspects(season);
-	// The mock drafts the prospects as the user's scouts see them (perceivedProspect), not by true value
-	const perceived = players.map(perceivedProspect);
+	// The mock drafts the prospects by the scouts' consensus (consensusValues: the outlets' consensus board on the scale of the user's
+	// scouts' read), with their ratings as the user's scouts see them (perceivedProspect): never by true value, and not by the AI teams'
+	// own boards either (aiScouting.ts), which nobody outside a front office sees
+	const wholeClass = (await wholeClassOf(players, season)).map(
+		perceivedProspect,
+	);
+	const consensusValue = await consensusValues(wholeClass, season);
+	const withConsensus = (p: Player): Player => ({
+		...p,
+		value: consensusValue.get(p.pid) ?? p.value,
+	});
+	const perceived = players.map((p) => withConsensus(perceivedProspect(p)));
 	const { slots, source } = await getSlots(season);
 
 	const useNeeds = !DRAFT_BY_TEAM_OVR && featureOn("aiDraftNeeds");
@@ -244,7 +282,7 @@ export const getMockDraft = async () => {
 	// What the AI reads of every prospect (combine, medicals, production, big boards, ...), as in runPicks, but over the class as the
 	// user's scouts see it (drafted players included, see wholeClassOf)
 	const facts = await buildClassFacts(
-		(await wholeClassOf(players, season)).map(perceivedProspect),
+		wholeClass.map(withConsensus),
 		season,
 		true,
 	);
