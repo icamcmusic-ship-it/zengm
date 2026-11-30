@@ -41,8 +41,8 @@ const steps = (...pieces: [number, number][]) => {
 // 35-38 include the veteran ease (a little less decline, so useful veterans stay at a role player's level a few seasons longer, like the
 // NBA's 36-39 year olds)
 const shooting = steps(
-	[24, 0.5],
-	[25, 0.4],
+	[24, 0.4],
+	[25, 0.3],
 	[28, 0.4],
 	[31, -0.65],
 	[33, -1.85],
@@ -53,9 +53,9 @@ const shooting = steps(
 	[40, -2.9],
 );
 const iq = steps(
-	[23, 1.6],
-	[24, 0.9],
-	[25, 0.5],
+	[23, 1.3],
+	[24, 0.7],
+	[25, 0.4],
 	[26, 0.3],
 	[27, 0.15],
 	[28, 0.1],
@@ -69,8 +69,8 @@ const iq = steps(
 	[40, -2.9],
 );
 const skill = steps(
-	[24, 0.5],
-	[25, 0.4],
+	[24, 0.4],
+	[25, 0.3],
 	[28, 0.4],
 	[31, -1],
 	[33, -1.85],
@@ -87,7 +87,7 @@ export const REALISTIC_AGING_TARGETS: Record<
 > = {
 	stre: {
 		byAge: steps(
-			[25, 0.4],
+			[25, 0.3],
 			[26, 0.2],
 			[27, 0],
 			[28, -0.4],
@@ -102,10 +102,10 @@ export const REALISTIC_AGING_TARGETS: Record<
 		),
 	},
 	// Speed and jumping: their change limits ([-12, 2]) clip young players' big gains but not their drops, so their 23-25 entries sit
-	// ~0.8 above the realized change (about 0 at 23-25)
+	// ~0.6-0.8 above the realized change (about 0 at 23-25)
 	spd: {
 		byAge: steps(
-			[25, 0.8],
+			[25, 0.6],
 			[26, -0.2],
 			[27, -0.5],
 			[28, -1.3],
@@ -122,8 +122,8 @@ export const REALISTIC_AGING_TARGETS: Record<
 	},
 	jmp: {
 		byAge: steps(
-			[24, 0.8],
-			[25, 0.5],
+			[24, 0.6],
+			[25, 0.3],
 			[26, -0.5],
 			[27, -1],
 			[28, -1.6],
@@ -141,9 +141,9 @@ export const REALISTIC_AGING_TARGETS: Record<
 	endu: {
 		// Endurance's young growth (stock: +4.5 a year to 23) tapers off over 23-26 instead of stopping at 24
 		byAge: steps(
-			[23, 2.6],
-			[24, 1.2],
-			[25, 0.4],
+			[23, 2.3],
+			[24, 1],
+			[25, 0.3],
 			[26, 0.2],
 			[27, 0],
 			[28, -0.2],
@@ -160,8 +160,8 @@ export const REALISTIC_AGING_TARGETS: Record<
 	ins: { byAge: shooting },
 	dnk: {
 		byAge: steps(
-			[24, 0.5],
-			[25, 0.4],
+			[24, 0.4],
+			[25, 0.3],
 			[26, 0.3],
 			[27, 0.2],
 			[28, 0],
@@ -177,8 +177,8 @@ export const REALISTIC_AGING_TARGETS: Record<
 	},
 	ft: {
 		byAge: steps(
-			[24, 0.5],
-			[25, 0.4],
+			[24, 0.4],
+			[25, 0.3],
 			[26, 0.4],
 			[28, 0.3],
 			[29, -0.1],
@@ -198,9 +198,9 @@ export const REALISTIC_AGING_TARGETS: Record<
 	pss: { byAge: skill },
 	reb: {
 		byAge: steps(
-			[23, 0.5],
-			[24, 0.4],
-			[25, 0.3],
+			[23, 0.4],
+			[24, 0.3],
+			[25, 0.2],
 			[26, 0.2],
 			[27, 0],
 			[28, -0.1],

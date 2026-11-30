@@ -13,6 +13,7 @@ import type {
 import { g } from "../../../util/index.ts";
 import { shuffle } from "../../../../common/random.ts";
 import { pastInjuryLoss } from "../../player/pastInjuries.ts";
+import { calibrateTopTail } from "./calibrateTopTail.ts";
 
 export const getNumPlayersPerTeam = () => {
 	// 13 for basketball
@@ -162,6 +163,12 @@ const createRandomPlayers = async ({
 
 			keptPlayers.push(p);
 		}
+	}
+
+	// Basketball: the best players matched to a long-running league's, so stars don't fade for the first 10-15 seasons (calibrateTopTail.ts).
+	// Not for a free agents only pool (real players leagues), whose best players are far below these ranks anyway
+	if (!onlyFreeAgents) {
+		await calibrateTopTail(keptPlayers);
 	}
 
 	// (g.get("maxRosterSize") + 1) for wiggle room (need min contract FAs sometimes)
