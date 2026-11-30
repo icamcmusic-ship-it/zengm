@@ -4,6 +4,7 @@
 //   FA_AUDIT=1 FA_AUDIT_SEASONS=6 FA_AUDIT_SEED=1 \
 //     node_modules/.bin/vitest run --project basketball src/test/freeAgency/faAudit.script.test.ts
 import "fake-indexeddb/auto";
+// @ts-expect-error node types are not in the web tsconfig, but tests run in node
 import fs from "node:fs";
 import { describe, test } from "vitest";
 import {
