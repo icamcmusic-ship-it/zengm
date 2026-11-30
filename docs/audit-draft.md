@@ -4,7 +4,8 @@ Scope: the draft lottery (`draft/genOrder.ts`, `draft/draftLottery.ts`, `getTeam
 pick protections and swaps (`draft/pickConditions.ts`), draft picks (`genPicks.ts`), the AI draft (`runPicks.ts`, `draftDecision*.ts`,
 `draftNightTrades.ts`, `mockDraft.ts`), contracts at the draft (`selectPlayer.ts`, `getRookieSalaries.ts`), draft-and-stash
 (`draftStash/index.ts`, `common/draftStash.ts`), and the draft UI (`ui/views/Draft/*`, `DraftLottery*.tsx`, `DraftHistory*.tsx`,
-`MockDraft.tsx`). Audit only: no game code was changed.
+`MockDraft.tsx`). The audit itself changed no game code; its recommendations were applied afterwards, see [Applied](#applied-2026-11-30)
+at the end (status per item, before/after numbers, partials).
 
 NBA/NHL/MLB reference numbers are approximate, from memory.
 
@@ -235,3 +236,133 @@ only changes after the HoF induction). Not measured in a 100-season league here:
 6. **Pick protections on 2nd-rounders** ("protected 31-45") and "most favorable of" picks (best of two teams' picks), both common in
    real trades.
 7. **Draft grades** the morning after (outlets grade each team's haul vs consensus), revisited 3 years later with a "re-draft" page.
+
+## Applied (2026-11-30)
+
+Everything below is in the code (branch `claude/affectionate-brown-brd8cd` worktree), checked with `npx tsc --build`, the draft, draft
+stash, combine, outlets, pick conditions, trade, phase, league and contract tests, and the two measurement scripts (3 seeds, run with
+`--disableConsoleIntercept`). "Before" is the audit commit (f117123) measured with the same extended `draftAudit.script.test.ts`
+(it now also prints stashes, deviation from the consensus and from true value, the salary table and the undrafted pool). Seeded
+leagues draw a different class after the change (the class is bigger, so the random stream moves), so class-level numbers like
+value #1 are not comparable one to one; the rates are.
+
+| #   | Item                                           | Status                             | Where                                                                                                            |
+| --- | ---------------------------------------------- | ---------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| 1   | AI fog of war, consensus mock, user auto       | Done                               | `draft/aiScouting.ts`, `runPicks.ts`, `draftNightTrades.ts` boards, `mockDraftData.ts consensusValues`           |
+| 2   | AI stash: ≤ 1 per team, round 2 only           | Done (5/6/4 a draft)               | `common/draftStash.ts aiShouldStash`, `draftStash/index.ts aiStashAfterDraft`, `draftDecision.ts` stash factor   |
+| 3   | Protections before swaps                       | Done, with tests                   | `draft/pickConditions.ts`, `pickConditions.test.ts`                                                              |
+| 4   | NHL 2021 max jump, two-in-five, custom jump    | Done                               | `draftLottery.ts simLotteryWithRules`, `genOrder.ts getTwoInFiveIneligible`, setting `draftLotteryCustomMaxJump` |
+| 5   | More draft variance                            | Partial (see numbers)              | from item 1, plus a larger error at the top of a class (`aiScouting.ts topFactor`)                               |
+| 6   | Rookie scale + team options                    | Done                               | `getRookieSalaries.ts`, `contract/rookieScale.ts`, `selectPlayer.ts`, `contract/options.ts`                      |
+| 7   | Clamp rookie salary and pick number            | Done                               | `getRookieSalary`, `selectPlayer.ts` news pick number, `draftStash` bring-over, `createRandomPlayers`            |
+| 8   | ~90 prospects per class                        | Done                               | `genPlayersWithoutSaving.ts CLASS_SIZE_PER_PICK` (linked college classes keep 7/6, see below)                    |
+| 9   | Rollover not silently cancelled, true news     | Done, with tests                   | `pickConditions.ts findFuture`, `ValueChangeCalculator.getFallbackDeliveredProb`                                 |
+| 10  | Draft-night state across reloads               | Done (moves); cap was already safe | trade events carry `draftNightMoves`, `getDraftNightMove` reads them back; test in `draftNightTrades.test.ts`    |
+| B5  | Contraction / fewer rounds delete traded picks | News, no compensation              | `genPicks.ts logLostTradedPick`                                                                                  |
+| I6  | Pick-condition news during the lottery reveal  | Done                               | `resolvePickConditions({ quiet })`, recap count in `logLotteryNightNews`                                         |
+| I7  | HoF by slot re-reads every class               | Done                               | `util/draftSlotHof.ts` memo per league/season/phase                                                              |
+| I8  | nba1990 as the real format                     | Done                               | `genOrder.ts getLotteryInfo` + `NBA1990_LOTTERY_TEAMS`                                                           |
+
+### Measured
+
+**Lottery** (`LOTTERY_ODDS=1`, 100,000 lotteries each):
+
+| type    | before                                                                          | after                                                                                                          | official                         |
+| ------- | ------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- | -------------------------------- |
+| nba1990 | seed 1 P(#1) 13.2%, top 3 37.8% (14 teams 14..1)                                | seed 1 16.75%, top 3 46.4% (11 teams 11..1)                                                                    | 1990-93: 11 teams, 11/66 = 16.7% |
+| nhl2021 | seed 1 P(#1) 18.5%; seeds 12-16 can win No. 1 (seed 16 0.5%)                    | seed 1 25.3%, seed 1 never below 3rd; seeds 12-16 0% at No. 1, seeds 13-16 0% in the top 2, seed 12 2.7% top 2 | 25.5% for the last-place team    |
+| others  | nba1994/nba2019/nhl2017/mlb2022 unchanged (within ±0.3 pp of the audit's table) |                                                                                                                |                                  |
+
+The two-wins-in-five-years cap reads the last four lottery results (stored winners; older results: the picks drawn) and makes a team
+with two wins ineligible to win a draw (it can still move down when others jump). Odds with either rule are by simulation
+(`getDraftLotteryProbs` → `monteCarloLotteryProbs` with the rules; the exact method assumes every winner keeps the pick it drew).
+
+**Full AI draft** (`DRAFT_AUDIT=1`, 3 seeded 30-team leagues):
+
+|                                            | before (seeds 1/2/3)                | after (seeds 1/2/3)                                                | target / NBA (approx.)         |
+| ------------------------------------------ | ----------------------------------- | ------------------------------------------------------------------ | ------------------------------ |
+| R1 mean \|pick − true value rank\|         | 2.30 / 3.43 / 1.77                  | 5.53 / 4.67 / 6.13                                                 | (more variance, by design)     |
+| R1 mean \|pick − consensus rank\|          | 5.77 / 5.53 / 3.93                  | 4.47 / 4.47 / 4.23                                                 | ~3-4                           |
+| top-10 consensus sliding past 12           | 1 / 0 / 1                           | 0 / 0 / 0                                                          | ~1 a draft                     |
+| top-10 picks reaching 8+ consensus spots   | 0 / 1 / 0                           | 1 / 0 / 0                                                          | ~2 a draft                     |
+| top-10 true value sliding past 12          | 0 / 1 / 0                           | 1 / 0 / 1                                                          |                                |
+| max R1 reach (true value rank − pick)      | 5 / 11 / 5                          | 20 / 19 / 24                                                       |                                |
+| top-10 picks' true value ranks (seed 1)    | 1,2,6,4,3,10,9,8,7,5                | 1,3,5,7,4,2,11,10,14,16                                            |                                |
+| stashed after the draft (first-rounders)   | 20 (8) / 22 (3) / 29 (10)           | 5 (0) / 6 (0) / 4 (0)                                              | 3-6, nearly never round 1      |
+| salary #1/#5/#10/#14/#20/#30/#31 (k$)      | 12500/9990/6850/5770/4160/1470/1200 | 12500/9490/6830/5340/3800/2400/1200                                | #30 ≈ 2× min (2400 = 2 × 1200) |
+| R1 contract                                | 3 seasons, no option                | 3 seasons with a team option on year 3, chained to a year 4 option | 2 + 2 team options             |
+| class size / undrafted                     | 70 / 10                             | 90 / 30                                                            | ~100+ serious prospects        |
+| best undrafted (true value rank)           | 58 / 61 / 60                        | 52 / 59 / 60                                                       |                                |
+| runPicks per pick (ms, machine under load) | 29 / 36 / 17                        | 39 / 21 / 38                                                       | flat                           |
+
+Invariants held in every run after the change (every slot used once, nobody drafted twice, every non-stashed draftee on his team with
+a rookie contract, no leftover current picks, 240 future picks). The script's "problems" lines are only stashed draftees (tid −9, by
+design).
+
+### Honest partials and notes
+
+- **Item 5 (variance):** deviation from the true order roughly doubled and the big reaches are real now (a value-rank 21 prospect at
+  No. 10), and the picks track the consensus better than before (4.2-4.5 vs 3.9-5.8). But slides of a top-10 consensus prospect past
+  No. 12 are still rare (0 in 3 drafts; the NBA has about 1 a draft) and 8+ consensus reaches in the top 10 are 0-1 (NBA ~2): the
+  value gaps at the top of a class are wide, half of every team's error is the shared media perception, and the adjustment cap stays
+  small at the top. The score temperature (`** 69`) and `adjustmentCap` are unchanged. `draftDecision.league.test.ts`
+  (`RUN_DRAFT_DECISION=1`) was not re-run for its 8-seed measurement.
+- **Item 1:** the fog is value and pot only (the error moves both); the AI's cone, combine, medicals and production inputs still read
+  the prospect's true ratings and results, as the media's do. Fantasy and expansion drafts are not fogged (veterans, whose ratings
+  everyone sees). The user's own auto draft reads `valueFuzz` (or the Draft Board). The Mock Draft maps the consensus big board onto
+  the user's scouts' value scale; without the outlets (Scouting Reports off) it is the user's scouts' list alone.
+- **Item 6:** the scale is flat across seasons (no year-2/3/4 raises), and the options follow the fork's one-option-per-contract
+  system: the contract runs through year 3 with a team option on it; exercising it adds year 4 with a new team option (decided a year
+  later). AI teams decide them like any team option (market value vs salary). Hard-cap leagues still sign rookies in the re-signing
+  phase (no options there). Second-rounders get the minimum for 2 seasons with a team option on the second.
+- **Item 8:** college-linked classes (linked college league) keep 7/6 per pick, since their value matching was tuned on the 70-player
+  class and drifted 3 value points with 90 (`linkedCollege.test.ts`). Per-class cost grows with the extra 20 (college stats, combine);
+  the combine test now needs about 6 s for 8 classes (timeout raised to 60 s).
+- **Item 10:** the AI trade cap was already counted from today's trade events (`countAiTradesThisDraft`), so it already survived a
+  reload; what was lost was the "traded up for him" context, which now lives on the trade event (`draftNightMoves`).
+- **B5:** news only; the owner gets no compensation pick.
+- **Pick conditions:** stacking a protection and a swap right on one pick is still possible through two trades (it is now resolved
+  correctly instead of being forbidden).
+
+### UI/UX ideas
+
+- **Draft room:** _Stash_ button next to the user's stash-eligible draftees in the draft results (`views/draft.ts` `stashable`), and a
+  _Trade up_ button on every prospect row when another team is on the clock and the user picks later (opens a trade for the pick on
+  the clock). Done.
+- **Live board:** a line above the tables: picks until yours, the best player left on your Draft Board (else your scouts' list), and
+  who the consensus big board has going at your pick (the k-th best left by consensus). Done; not the full mock draft at each pick
+  (too slow to rerun on every pick).
+- **Mock draft accuracy:** the consensus mock is run once when the draft starts and each prospect's slot is stored (`p.mockPick`); the
+  Mock Draft page shows a track record table for up to 10 past drafts (exact / within 3 of the mock's top 14, average miss)
+  (`draft/mockAccuracy.ts`). Done.
+- **Lottery page:** each team's possible pick range (best-worst, from the odds) next to its chances, so the max jump / max drop of each
+  seed is visible. Done.
+
+### New feature ideas
+
+1. **Per-team boards + big board leaks:** per-team boards are item 1; at the start of the draft up to 4 AI teams in the top 14 are
+   reported to like a prospect, true 60% of the time (`draft/boardLeaks.ts`, news, seeded). Done.
+2. **Promises and workouts:** partial. A top-14 prospect declines a private workout with a team whose best pick is 8+ spots later (75%,
+   seeded per prospect and team; `draft/workouts.ts`, in the scouting system). Promises are not modeled.
+3. **Rookie team options:** item 6. Done (the option decision uses the existing re-signing phase event, not a new one).
+4. **Two-way / exhibit-10:** partial. Right after the draft, AI teams with an open roster spot sign one of the 15 best undrafted
+   prospects (by their own read) to a one-season minimum deal, at most 8 a summer (`draft/udfa.ts`, _Undrafted Free Agent Signings_,
+   core, basketball). Two-way contracts don't exist in the game, so there is no two-way deal.
+5. **Lottery rule-change votes:** already existed before this audit (League Eras → Rule-Change Votes: heavy tanking puts a flatter
+   lottery to a vote, nba1990 → nba1994 → nba2019 → nba2027); the audit's claim that no vote mechanism exists was wrong. Added the NHL
+   step (nhl2017 → nhl2021). A separate module written first was removed as a duplicate.
+6. **2nd-round protections / "most favorable of":** 2nd-round protections done (top N within the round, can't convert to a 2nd);
+   "most favorable of two picks" not done.
+7. **Draft grades + re-draft:** the morning after the draft, A-F grades on a curve for every team's haul against the consensus big
+   board; three drafts later the class regraded by a redraft on current value, with the steal of the draft and a link to the existing
+   Redraft page (`draft/draftGrades.ts`, news). Done (no new page: the Redraft page already exists).
+
+### Verification
+
+- `npx tsc --build`: clean.
+- Tests: `pickConditions.test.ts` (protection + swap on the same pick, both outcomes; rollover onto a swap-carrying pick; blocked by a
+  protection; no next pick; 2nd-round validation), `draftLotteryRules.test.ts` (max jump, the bubble winner placed 10 up with No. 1 to
+  the last-place team, ineligible teams, simulated odds, nba1990), `rookieScale.test.ts`, `draftAuditApplied.test.ts` (fog, leaks,
+  grades, workouts, mock accuracy), `draftNightTrades.test.ts` (moves read back after forgetting them), `common/draftStash.test.ts`
+  (AI rules), and the existing draft, stash, combine, outlets, trade, phase, league and contract suites.
+- Built app (Playwright): see the session report.

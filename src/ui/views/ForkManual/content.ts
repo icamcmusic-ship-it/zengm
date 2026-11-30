@@ -1548,12 +1548,15 @@ export const MANUAL_SECTIONS: ManualSection[] = [
 					'Trade page: "+ protection/swap" on any pick in the trade summary',
 				toggle: CORE,
 				body: [
-					"Protect first-round picks (top-N, with rolling protections in later years and what happens after) or trade pick swap rights. Conditions show on Draft Picks, in transactions and in the news when they resolve.",
+					"Protect first- and second-round picks (top-N, with rolling protections in later years and what happens after) or trade pick swap rights. Conditions show on Draft Picks, in transactions and in the news when they resolve.",
 				],
 				how: [
 					"Top-N protected: if the pick lands in the top N, the team that traded it keeps it. Then next years: the protection for each following year (e.g. 8, 5). After that: the next year's pick conveys unprotected, converts to a 2nd round pick, or is extinguished.",
 					"Swap rights: the receiving team may swap its own pick in that draft and round for this one if it's better.",
-					"Resolved when the draft order is set (after the lottery); each outcome is news with a notification for your team. The AI values a protected pick by its expected value (the chance of each slot from projected standings and lottery odds), with a discount for waiting.",
+					"Resolved when the draft order is set (after the lottery); each outcome is news with a notification for your team (on lottery night the notification waits, so it doesn't spoil the reveal, and the recap says how many involve you). The AI values a protected pick by its expected value (the chance of each slot from projected standings and lottery odds), with a discount for waiting.",
+					"Protections resolve before swaps: a protected pick that stays with its original team takes any swap right on it along (the right lapses), so a swap can never cost you your own pick for one that is then pulled back.",
+					'Second-round protections count within the round: "top 15 protected" on a second-round pick covers picks 31-45 in a 30-team league. They can roll over or be extinguished, not convert to a second-round pick.',
+					"If an obligation can't roll over (the next pick was traded away, already carries a protection, or doesn't exist) the news says which. A traded pick lost because its original team folded or the draft lost a round is news for its owner too.",
 				],
 				examples: [
 					{
@@ -1710,7 +1713,8 @@ export const MANUAL_SECTIONS: ManualSection[] = [
 					"A two-round mock draft of where AI teams will pick and why, a shape for each draft class, simulated pro careers for prospects, and 3 real NBA comps per prospect.",
 				],
 				how: [
-					'Mock draft: each team picks by its own board, needs and strategy, in its real pick order, with a one-line reason ("Best player available on their board · Productive for his age", "Their GM loves upside"). Rerun mock draft for another lottery draw.',
+					"Mock draft: on the scouts' consensus (the media's consensus big board, else your scouts' list), each team picks by its needs and strategy, in its real pick order, with a one-line reason (\"Best player available on their board · Productive for his age\", \"Their GM loves upside\"). Rerun mock draft for another lottery draw. It never sees the true order or the AI teams' private boards, so the real draft will differ.",
+					"Mock draft track record: once a few drafts have passed, a table shows how many of the mock's top 14 (as it stood when each draft started) went in that exact slot or within 3 picks.",
 					"Class shapes: typical, deep, top-heavy, weak, a generational talent, guard-heavy or big man, international, high-upside... reshaping talent, positions, ages and origins within realistic bounds, so the average class is as good as before.",
 					'Real comps: the 3 real NBA players whose young seasons look most like the prospect as your scouts see him, with how close and what each became ("Plays like: Jarrett Allen (2017-18, age 20), loose, became: All-Star so far"). Not in college leagues.',
 				],
@@ -1735,10 +1739,18 @@ export const MANUAL_SECTIONS: ManualSection[] = [
 					"Draft page (Draft-night offers, Shop this pick, Pick value chart)",
 				toggle: CORE,
 				body: [
-					"AI teams draft by board, need and strategy (contenders want players who are ready, rebuilding teams want ceiling), and trade picks on draft night. A pick value chart, built from this class's prospects, shows what each pick is worth.",
+					"AI teams draft by their own scouts' board, need and strategy (contenders want players who are ready, rebuilding teams want ceiling), and trade picks on draft night. A pick value chart, built from this class's prospects, shows what each pick is worth.",
+				],
+				how: [
+					"Every AI team has its own read of every prospect: his true value plus an error that is smaller for a team with a bigger scouting budget (and a better Scouting Director), part shared with the media and part the team's own. So teams disagree, prospects slide and teams reach, and a well-scouted team drafts better. Your own team on auto draft picks from your scouts' list (or your Draft Board), never from the true value.",
+					"When the draft starts, outlets report what a few teams picking in the top 14 are said to like. The reports are right about 60% of the time.",
+					"The morning after the draft, the media grade every team's haul against the consensus big board (A to F on a curve); three drafts later the class is regraded by how it turned out, with the steal of the draft (Redraft page).",
+					"Right after the draft, AI teams with an open roster spot invite one of the best undrafted prospects to camp on a one-season minimum deal (Undrafted Free Agent Signings, at most 8 a summer).",
+					"A top-14 prospect may decline your private workout when your best pick is 8+ spots later; a scout assignment still works.",
 				],
 				steps: [
-					"On the Draft page, the Draft-night offers box counts down to your pick.",
+					"On the Draft page, a line above the tables says how many picks until yours, the best player left on your board and who the consensus has going at your pick. The Draft-night offers box counts down to your pick.",
+					"Trade up on a prospect's row opens a trade for the pick on the clock; Stash on one of your drafted overseas picks stashes him without leaving the page.",
 					"Shop this pick asks AI teams for offers; when you're on the clock or close, AI teams may offer to trade up into your pick or down out of theirs.",
 					"Open Pick value chart to judge offers: a deep class flattens the chart, a top-heavy one steepens it.",
 				],
@@ -1792,6 +1804,22 @@ export const MANUAL_SECTIONS: ManualSection[] = [
 				],
 			},
 			{
+				title: "Lottery rules, rookie scale and class size",
+				where:
+					"League Settings → Draft (Draft Type, Custom lottery max jump); Draft Lottery; contracts of drafted players",
+				toggle: CORE,
+				body: [
+					"The NHL lotteries and the 1990 NBA lottery follow their real rules, the rookie scale follows the NBA's shape with team options, and every class has about 90 prospects for 60 picks.",
+				],
+				how: [
+					"NHL 2021: two draws, and a winner moves up at most 10 spots; a playoff-bubble team that wins is placed 10 spots up and the No. 1 pick goes to the last-place team (25.5% for No. 1 in all). A team can win the draw at most twice in five years. Custom lottery: set Custom lottery max jump for the same rule (0 = no limit).",
+					"NBA 1990: the 1990-93 lottery, the 11 worst teams with 11 to 1 chances (16.7% for the worst team); in a league with more non-playoff teams, the rest pick in record order after them.",
+					"The lottery table shows each team's possible range next to its chances (e.g. 1-5).",
+					"Rookie scale: No. 1 is 25% of the max contract, falling quickly at first and then slowly to twice the minimum at No. 30; second-rounders get the minimum. First-rounders sign for 2 years plus team options on years 3 and 4 (the year 4 option comes once year 3 is exercised), second-rounders for 1 year plus a team option.",
+					"Draft classes have 1.5 prospects per pick; the extra ones are fringe prospects, so the top of the class is as strong as before and about 30 go undrafted, the best of them invited to camps.",
+				],
+			},
+			{
 				title: "Draft-and-stash",
 				where: "Player page; Roster (Stashed overseas); Trade",
 				toggle: `${CORE} (not in college leagues)`,
@@ -1800,7 +1828,8 @@ export const MANUAL_SECTIONS: ManualSection[] = [
 				],
 				how: [
 					"He develops like any player and adds an overseas season each year. Bring him over in a later offseason: a rookie-scale contract within a year of the draft, otherwise a market contract, plus a buyout of his club contract as a team expense.",
-					"Rights lapse 4 seasons after the draft or at age 27, and can be traded. AI teams stash late picks who aren't ready.",
+					"Rights lapse 4 seasons after the draft or at age 27, and can be traded. AI teams stash at most one second-round pick a draft (a handful a year league-wide), when they have no roster spot for him or he is a raw 20-year-old far from playing.",
+					"Your own drafted overseas picks have a Stash button on the Draft page.",
 				],
 				tips: [
 					"A stash is a free roster spot in a deep second round: draft the overseas prospect and bring him over once he's ready.",
