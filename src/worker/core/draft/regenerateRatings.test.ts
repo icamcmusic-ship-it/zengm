@@ -59,7 +59,7 @@ describe("regenerate ratings (worker)", { timeout: 60_000 }, () => {
 			locks: {},
 			pids: null,
 		});
-		assert.strictEqual(preview.rows.length, 70);
+		assert.strictEqual(preview.rows.length, 90);
 		assert.strictEqual(preview.numOvrChanged, 0);
 		assert.ok(preview.numChanged > 40);
 		for (const row of preview.rows) {
@@ -78,7 +78,7 @@ describe("regenerate ratings (worker)", { timeout: 60_000 }, () => {
 			pids: null,
 		});
 		const after = await getClass();
-		assert.strictEqual(after.length, 70);
+		assert.strictEqual(after.length, 90);
 
 		let changed = 0;
 		for (const [i, p] of after.entries()) {
@@ -129,7 +129,7 @@ describe("regenerate ratings (worker)", { timeout: 60_000 }, () => {
 		const second = await previewRegenerate(params);
 		assert.strictEqual(second.numChanged, 0);
 		assert.strictEqual(second.numOvrChanged, 0);
-		assert.strictEqual(second.numWithOriginals, 70);
+		assert.strictEqual(second.numWithOriginals, 90);
 	});
 
 	test("same seed and settings give the same class", async () => {
@@ -147,7 +147,7 @@ describe("regenerate ratings (worker)", { timeout: 60_000 }, () => {
 			pids: null,
 		});
 		assert.deepStrictEqual(p1, p2);
-		assert.strictEqual(players.length, 70);
+		assert.strictEqual(players.length, 90);
 	});
 
 	test("regenerating twice starts from the original, so it never compounds", async () => {
@@ -272,7 +272,7 @@ describe("regenerate ratings (worker)", { timeout: 60_000 }, () => {
 		const mid = await getClass();
 		assert.notDeepEqual(mid, before);
 		const res = await undoRegenerate();
-		assert.strictEqual(res.restored, 70);
+		assert.strictEqual(res.restored, 90);
 		assert.deepStrictEqual(await getClass(), before);
 		assert.strictEqual((await undoRegenerate()).restored, 0);
 	});
@@ -294,7 +294,7 @@ describe("regenerate ratings (worker)", { timeout: 60_000 }, () => {
 			pids: null,
 		});
 		const res = await restoreOriginalRatings({ draftYear: season, pids: null });
-		assert.strictEqual(res.restored, 70);
+		assert.strictEqual(res.restored, 90);
 		for (const [i, p] of (await getClass()).entries()) {
 			const b = before[i]!;
 			assert.deepStrictEqual(

@@ -132,17 +132,28 @@ const leagueSeed = () => {
 };
 const classSeed = (draftYear: number) => `${leagueSeed()}|${draftYear}`;
 
+// Prospects per draft pick: the talent of a class is drawn for 7/6 per pick of the default rounds (70 for 60 picks, as stock BBGM), and
+// the class is filled up to CLASS_SIZE_PER_PICK per pick (90 for 60) with prospects from the lower tail (the excess is nerfed toward the
+// worst of the class below), so about 30 go undrafted, the best of them fringe NBA players for undrafted free agency, without changing
+// the talent at the top (docs/audit-draft.md item 8)
+export const TALENT_PER_PICK = 7 / 6;
+export const CLASS_SIZE_PER_PICK = 1.5;
+
 /**
  * How many prospects a draft class should have, from the number of draft rounds and teams (never fewer than the default rounds need)
  * and how many players a season needs to fill the league under the forced retirement settings. normalNumPlayers: the default rounds'
- * worth, beyond which new prospects are scrubs.
+ * worth of real talent, beyond which new prospects are scrubs (lower tail).
  */
 export const getDraftClassTargetSize = () => {
 	const normalNumPlayers = Math.round(
-		(defaultGameAttributes.numDraftRounds * g.get("numActiveTeams") * 7) / 6,
+		defaultGameAttributes.numDraftRounds *
+			g.get("numActiveTeams") *
+			TALENT_PER_PICK,
 	);
 	let baseNumPlayers = Math.max(
-		Math.round((g.get("numDraftRounds") * g.get("numActiveTeams") * 7) / 6),
+		Math.round(
+			g.get("numDraftRounds") * g.get("numActiveTeams") * CLASS_SIZE_PER_PICK,
+		),
 		normalNumPlayers,
 	);
 
@@ -402,9 +413,11 @@ const genPlayersWithoutSaving = async (
 			}
 		}
 
-		shuffle(enteringDraft);
+		// (a shuffled copy: the class keeps its declaration order)
+		const toNerf = [...enteringDraft];
+		shuffle(toNerf);
 		for (let i = 0; i < numPlayersToNerf; i++) {
-			const p = enteringDraft[i];
+			const p = toNerf[i];
 			assertDefined(p);
 			const ovrDiff = p.ratings[0].ovr - worstPlayer.ratings[0].ovr;
 			if (ovrDiff > 0) {

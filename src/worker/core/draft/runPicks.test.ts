@@ -16,7 +16,7 @@ const testRunPicks = async (numNow: number, numTotal: number) => {
 			[g.get("season"), Infinity],
 		])
 	).filter((p) => p.tid === PLAYER.UNDRAFTED);
-	assert.strictEqual(players.length, 70 - numTotal);
+	assert.strictEqual(players.length, 90 - numTotal);
 };
 
 let userPick1: number;
