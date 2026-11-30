@@ -7657,12 +7657,20 @@ class GameSim extends GameSimBase {
 			}
 		}
 
+		// The shot's matchup defender and the help defender at the rim, for the wording only (read from getShotInfo, no random number)
+		const shotDef = this.matchupDefense ? this.lastShotDefender : undefined;
+		const shotHelp =
+			this.lastRimProtector && this.lastRimProtector !== shotDef
+				? this.lastRimProtector
+				: undefined;
 		const baseLogInformation = {
 			t: this.o,
 			pid: p.id,
 			clock: this.t,
 			poss: this.eventPoss(),
+			...(shotDef ? { pidDef: shotDef.id } : undefined),
 		};
+		const helpInfo = shotHelp ? { pidHelp: shotHelp.id } : undefined;
 		if (
 			fgaLogType === "fgaLowPost" ||
 			fgaLogType === "fgaMidRange" ||
@@ -7670,6 +7678,7 @@ class GameSim extends GameSimBase {
 		) {
 			this.playByPlay.logEvent({
 				...baseLogInformation,
+				...(fgaLogType === "fgaAtRim" ? helpInfo : undefined),
 				type: fgaLogType,
 			});
 		} else if (fgaLogType === "fgaTp" || fgaLogType === "fgaTpFake") {
@@ -7681,6 +7690,7 @@ class GameSim extends GameSimBase {
 		} else if (fgaLogType === "fgaTipIn" && passer !== undefined) {
 			this.playByPlay.logEvent({
 				...baseLogInformation,
+				...helpInfo,
 				type: fgaLogType,
 				pidPass: passer.id,
 			});

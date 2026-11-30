@@ -49,6 +49,8 @@ export const finishInjuryRecord = (p: Pick<Player, "injury" | "injuries">) => {
 	const rec = currentInjuryRecord(p);
 	if (rec) {
 		rec.missed = p.injury.gamesMissed;
+		// (until his next game: the play-by-play's first game back)
+		rec.back = false;
 	}
 };
 

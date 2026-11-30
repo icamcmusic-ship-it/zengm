@@ -69,6 +69,10 @@ import {
 	tieredBadgeSimOn,
 } from "../player/tieredBadges.ts";
 import { isValidSubArray, SUB_INDEX } from "../../../common/subRatings.ts";
+import {
+	INJURY_BODY_PARTS,
+	injuryBodyPart,
+} from "../../../common/injuryBodyPart.ts";
 import { ALL_STAR_HEALTHY_GAMES } from "../allStar/weekend.ts";
 import { careerAgingOn, oldAgeMinutesCap } from "../player/careerAging.ts";
 import {
@@ -528,6 +532,20 @@ export const processTeam = async (
 		// ("that's a new career high"): see common/pbpFlavor/career.ts. The sim itself never reads it. Not for the All-Star Game, whose stats
 		// don't count
 		if (__SPORT === "basketball" && !allStarGame && pbpText) {
+			// His first game back from an injury this season (injury record's back flag): [team games missed, body part], for the
+			// play-by-play's "returns tonight after missing 12 games" (pbpGameContext.ts)
+			const lastInjury = p.injuries?.at(-1);
+			if (
+				lastInjury?.back === false &&
+				lastInjury.season === g.get("season") &&
+				p.injury.gamesRemaining === 0 &&
+				(lastInjury.missed ?? 0) >= 2
+			) {
+				(p2 as any).pbpReturn = [
+					lastInjury.missed,
+					INJURY_BODY_PARTS.indexOf(injuryBodyPart(lastInjury.type)),
+				];
+			}
 			(p2 as any).pbpCareer = careerFromStats(p.stats, {
 				season: g.get("season"),
 				draftYear: p.draft?.year,

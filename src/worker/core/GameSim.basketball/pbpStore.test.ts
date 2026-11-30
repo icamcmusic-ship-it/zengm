@@ -148,7 +148,8 @@ const toOldVersion = (s: string, target: 1 | 2 | 3) => {
 
 test("games stored before player traits (version 1), the rivalry (2) and the game context (3) still decode and read", async () => {
 	const { events, result } = await simulateGame(3);
-	const stored = encodePlayByPlay(events);
+	// (a version 4 string: the header rewrite below doesn't touch the shots' defenders of version 5)
+	const stored = encodePlayByPlay(events, 4);
 	const now = decodePlayByPlay(stored);
 	assert.isTrue(now.players.every((p) => p.career?.length === CAREER_LENGTH));
 	for (const target of [1, 2, 3] as const) {

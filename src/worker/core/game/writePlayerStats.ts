@@ -554,6 +554,12 @@ const writePlayerStats = async (
 					psLatest = (nit ? p2.nitStats! : p2.stats).at(-1);
 				}
 
+				// His first game back from an injury (the play-by-play's "returns tonight"): no longer pending
+				if (!allStarGame && p.stat.gp && p2.injuries?.at(-1)?.back === false) {
+					delete p2.injuries.at(-1)!.back;
+					playersToSave.add(p2);
+				}
+
 				// Out injured for this game (his injury from before it): one more team game missed with it (the hardship rule)
 				if (
 					!allStarGame &&
