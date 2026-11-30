@@ -133,9 +133,10 @@ const leagueSeed = () => {
 const classSeed = (draftYear: number) => `${leagueSeed()}|${draftYear}`;
 
 // Prospects per draft pick: the talent of a class is drawn for 7/6 per pick of the default rounds (70 for 60 picks, as stock BBGM), and
-// the class is filled up to CLASS_SIZE_PER_PICK per pick (90 for 60) with prospects from the lower tail (the excess is nerfed toward the
-// worst of the class below), so about 30 go undrafted, the best of them fringe NBA players for undrafted free agency, without changing
-// the talent at the top (docs/audit-draft.md item 8)
+// the class is filled up to CLASS_SIZE_PER_PICK per pick (90 for 60): the excess (random prospects, so the rest are the same draw as
+// before) is nerfed halfway toward the worst of the class below (the stock scrub rule for extra rounds; a stronger nerf distorted their
+// college stat lines), so about 30 go undrafted and the top of the class is unchanged; a nerfed would-be first-rounder can still be a
+// second-round or fringe prospect (docs/audit-draft.md item 8)
 export const TALENT_PER_PICK = 7 / 6;
 export const CLASS_SIZE_PER_PICK = 1.5;
 
