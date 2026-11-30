@@ -1,4 +1,5 @@
 import limitRating from "./limitRating.ts";
+import { syncExpandedToCompat } from "./expandedRatings.ts";
 import type { PlayerWithoutKey } from "../../../common/types.ts";
 import { RATINGS } from "../../../common/constants.ts";
 import { randInt } from "../../../common/random.ts";
@@ -16,6 +17,11 @@ const bonus = (p: PlayerWithoutKey, amount?: number) => {
 		}
 		ratings[key] = limitRating(ratings[key] + boost);
 	}
+
+	// Expanded ratings (pdef/idef, oreb/dreb, csh/dsh) follow their stock ratings (diq, reb, fg + tp), as after development. Without this
+	// the row is left out of sync (e.g. the scrubs nerfed at the end of a generated draft class), and the next whole-league sync
+	// (updateExpandedRatingsForLeague, run when a league file is imported) silently changes it. No random draws, so the stream is unchanged.
+	syncExpandedToCompat(ratings);
 };
 
 export default bonus;
