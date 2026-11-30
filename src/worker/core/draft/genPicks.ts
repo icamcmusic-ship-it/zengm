@@ -1,5 +1,5 @@
 import { idb } from "../../db/index.ts";
-import { g, helpers } from "../../util/index.ts";
+import { g, helpers, logEvent } from "../../util/index.ts";
 import type { DraftPick } from "../../../common/types.ts";
 import { PHASE, REAL_PLAYERS_INFO } from "../../../common/constants.ts";
 
@@ -130,11 +130,49 @@ const genPicks = async ({
 	}
 
 	// Delete any obsolete picks
+	const teams = await idb.cache.teams.getAll();
+	const disabled = new Set(teams.filter((t) => t.disabled).map((t) => t.tid));
 	for (const existingPick of existingPicks) {
 		if (!existingPick.keep) {
 			await idb.cache.draftPicks.delete(existingPick.dpid);
+			await logLostTradedPick(existingPick, disabled);
 		}
 	}
+};
+
+// A traded pick that disappears because its original team was contracted (disabled) or the draft lost rounds: its owner lost an asset it
+// traded for, so it gets a news item (no compensation)
+const logLostTradedPick = async (dp: DraftPick, disabled: Set<number>) => {
+	if (
+		typeof dp.season !== "number" ||
+		dp.tid === dp.originalTid ||
+		disabled.has(dp.tid)
+	) {
+		return;
+	}
+	let why: string | undefined;
+	if (disabled.has(dp.originalTid)) {
+		why = "their original team no longer exists";
+	} else if (dp.round > g.get("numDraftRounds")) {
+		why = `the draft now has only ${g.get("numDraftRounds")} round${g.get("numDraftRounds") === 1 ? "" : "s"}`;
+	}
+	if (!why) {
+		return;
+	}
+	const teamInfoCache = g.get("teamInfoCache");
+	const name = (tid: number) => {
+		const t = teamInfoCache[tid];
+		return t ? `${t.region} ${t.name}` : "???";
+	};
+	const owner = teamInfoCache[dp.tid];
+	await logEvent({
+		type: "draftPickCondition",
+		text: `The ${owner ? `<a href="${helpers.leagueUrl(["roster", `${owner.abbrev}_${dp.tid}`, g.get("season")])}">${name(dp.tid)}</a>` : name(dp.tid)} lost the ${dp.season} ${helpers.ordinal(dp.round)} round pick they owned from the ${name(dp.originalTid)}, because ${why}.`,
+		tids: [dp.tid],
+		dpids: [],
+		score: 10,
+		showNotification: g.get("userTids").includes(dp.tid),
+	});
 };
 
 export default genPicks;

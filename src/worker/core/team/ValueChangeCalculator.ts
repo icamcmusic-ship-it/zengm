@@ -1075,7 +1075,6 @@ export const getFallbackDeliveredProb = (
 	if (
 		target.tid !== fallbackOwnerTid ||
 		target.protection ||
-		target.swap ||
 		tradedDpids.has(target.dpid)
 	) {
 		return 0;

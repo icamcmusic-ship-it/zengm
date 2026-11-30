@@ -111,8 +111,12 @@ export const validatePickConditionSpec = (
 		return "The draft order is already set.";
 	}
 	if (spec.type === "protection") {
-		if (dp.round !== 1) {
-			return "Only 1st round picks can be protected.";
+		// 2nd round protections ("top 15 protected" = picks 31-45 with 30 teams) are common in real trades too
+		if (dp.round > 2) {
+			return "Only 1st and 2nd round picks can be protected.";
+		}
+		if (dp.round === 2 && spec.then === "secondRound") {
+			return "A 2nd round pick can't convert to a 2nd round pick.";
 		}
 		const tops = [spec.top, ...spec.rollover];
 		if (spec.rollover.length > MAX_ROLLOVER) {
