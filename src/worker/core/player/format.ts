@@ -832,6 +832,16 @@ const processRatings = (
 			} else {
 				row[attr] = pr[attr];
 			}
+
+			// Pot range (basketball, players 22 and younger): comes with pot, fuzzed like it
+			if (attr === "pot") {
+				const range = (pr as any).potRange;
+				if (Array.isArray(range) && range.length === 2) {
+					row.potRange = fuzz
+						? range.map((x: number) => player.fuzzRating(x, pr.fuzz))
+						: [...range];
+				}
+			}
 		}
 
 		return row;

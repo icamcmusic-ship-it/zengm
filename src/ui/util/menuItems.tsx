@@ -946,6 +946,15 @@ const menuItemsRaw: (MenuItemLink | MenuItemHeader)[] = [
 			},
 			{
 				type: "link",
+				active: (pageID) => pageID === "developmentReport",
+				league: true,
+				commandPalette: true,
+				commandPaletteOnly: true,
+				path: ["development_report"],
+				text: "Development Report",
+			},
+			{
+				type: "link",
 				active: (pageID) => pageID === "playerStats",
 				league: true,
 				commandPalette: true,

@@ -127,6 +127,8 @@ export const routeInfos = {
 	"/l/:lid/negotiation": "negotiationList",
 	"/l/:lid/player_rating_dists": "playerRatingDists",
 	"/l/:lid/player_rating_dists/:season": "playerRatingDists",
+	"/l/:lid/development_report": "developmentReport",
+	"/l/:lid/development_report/:season": "developmentReport",
 	"/l/:lid/player_stat_dists": "playerStatDists",
 	"/l/:lid/player_stat_dists/:season": "playerStatDists",
 	"/l/:lid/player_stat_dists/:season/:statType": "playerStatDists",

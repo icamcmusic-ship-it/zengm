@@ -319,6 +319,13 @@ export const MoreLinks = (
 			links.push(
 				{ url: ["archetypes"], name: "Archetypes" },
 				{ url: ["frivolities", "skill_badges"], name: "Skill Badges" },
+				{
+					url:
+						season === undefined
+							? ["development_report"]
+							: ["development_report", season],
+					name: "Development Report",
+				},
 			);
 		}
 	} else if (props.type === "playerStats") {

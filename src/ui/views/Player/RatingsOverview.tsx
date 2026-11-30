@@ -651,6 +651,15 @@ export const RatingsOverview = ({
 					<RatingWithChange change={currentSeason.pot - lastSeason.pot}>
 						{currentSeason.pot}
 					</RatingWithChange>
+					{Array.isArray(currentSeason.potRange) &&
+					currentSeason.potRange[0] < currentSeason.potRange[1] ? (
+						<div
+							className="small text-body-secondary text-end"
+							title="Middle half of his simulated peaks: pot is the upper end (the 75th percentile), half of the outcomes land in this range"
+						>
+							Range {currentSeason.potRange[0]}-{currentSeason.potRange[1]}
+						</div>
+					) : null}
 				</h2>
 			</div>
 			{hasSub ? (
