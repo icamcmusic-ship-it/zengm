@@ -208,13 +208,17 @@ export const retireDecision = async (p: Player): Promise<RetireDecision> => {
 		}
 	}
 
-	// Career Endings: he announced this would be his last season
+	// Career Endings: he announced this would be his last season (unless he has since signed on for more, like an extension)
 	if (
 		__SPORT === "basketball" &&
 		p.lastSeason?.season === season &&
 		featureOn("careerEndings")
 	) {
-		return yes("farewell");
+		const contract = getCurrentContract(p);
+		if (!contract || p.tid < 0 || getContractExp(contract) <= season) {
+			return yes("farewell");
+		}
+		delete p.lastSeason;
 	}
 
 	const { ovr, pos } = last(p.ratings);
