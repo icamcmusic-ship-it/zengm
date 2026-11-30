@@ -199,6 +199,47 @@ for (const key of nativeFeatureKeysOtherSports()) {
 	gameAttributesKeysOtherSports.add(key as GameAttributeKey);
 }
 
+// Basketball default award formulas (awards audit, docs/audit-awards.md "Applied"). The *_V1 strings are the formulas leagues were
+// created with before; a league whose award still has one is scored with the current default (LEGACY_DEFAULT_AWARD_FORMULAS,
+// worker/core/awards/trackingAwards.ts), edited formulas are left alone.
+//
+// MVP and All-League: max is to handle negative teamWs, min is to handle a team with very low WS (no crazy high fracWS). The team
+// success term is half what it was (it spanned ~0.6 points, more than the usual gap between the top candidates)
+export const MVP_FORMULA_V1 =
+	"ewa / 22 + vorp / 32 + min(ws/max(teamWs,ws),0.8) / 10 + seasonFraction * winp";
+export const MVP_FORMULA =
+	"ewa / 22 + vorp / 32 + min(ws/max(teamWs,ws),0.8) / 10 + 0.5 * seasonFraction * winp";
+
+// Rookie of the Year and All-Rookie: less PER/scoring volume, plus win shares and box plus/minus (BPM counts in full from 2000 minutes)
+export const ROY_FORMULA_V1 = "ewa / 2.1 + vorp + gp / 82 * pts / 2";
+export const ROY_FORMULA =
+	"ewa / 3 + vorp + ws / 3 + min(1, gp * min / 2000) * bpm / 3 + gp / 82 * pts / 3";
+
+// DPOY and All-Defensive: no team win% term, defensive box plus/minus added (the tracking defense score trkDef is added with Advanced
+// Tracking Stats, weight TRACKING_WEIGHTS.def)
+export const DEF_FORMULA_V1 =
+	"dws/3.1 + seasonFraction * winp + gp / 82 * (blk / 4.1 + stl / 1.8)";
+export const DEF_FORMULA =
+	"dws/3.1 + gp / 82 * (blk / 4.1 + stl / 1.8) + min(1, gp * min / 1500) * dbpm / 2.5";
+
+// Most Improved Player (scored as 2 x this season - last season - best previous season): per-game volume counts half, the rest is
+// rate stats (PER, BPM, WS/48) and VORP, so a bench player who just got more minutes doesn't win without playing better
+export const MIP_FORMULA_V1 = "pts + trb + ast + per";
+export const MIP_FORMULA =
+	"0.5 * (pts + trb + ast) + per + 1.5 * bpm + vorp + 25 * ws48";
+
+// NBA 65-game rule: share of his team's games a player needs for MVP, DPOY, All-League and All-Defensive (65 of 82), scaled to the
+// games played so far during the season. Award setting minGpFrac
+export const MIN_GP_FRAC = 0.79;
+
+export const LEGACY_DEFAULT_AWARD_FORMULAS: ReadonlyMap<string, string> =
+	new Map([
+		[MVP_FORMULA_V1, MVP_FORMULA],
+		[ROY_FORMULA_V1, ROY_FORMULA],
+		[DEF_FORMULA_V1, DEF_FORMULA],
+		[MIP_FORMULA_V1, MIP_FORMULA],
+	]);
+
 // Define awards up here mostly for achievements, we need to know what the default awards are for some categories across sports
 export const defaultAwards = {
 	all: bySport<AwardSettingTeam>({
@@ -213,10 +254,11 @@ export const defaultAwards = {
 		basketball: {
 			shortName: "ALL",
 			name: "All-League",
-			formula:
-				"ewa / 22 + vorp / 32 + min(ws/max(teamWs,ws),0.8) / 10 + seasonFraction * winp",
+			formula: MVP_FORMULA,
 			showStats: "offense",
 			numTeams: 3,
+			minGpFrac: MIN_GP_FRAC,
+			teamSelection: "gfc",
 		},
 		football: {
 			shortName: "ALL",
@@ -256,7 +298,7 @@ export const defaultAwards = {
 		basketball: {
 			shortName: "ALR",
 			name: "All-Rookie",
-			formula: "ewa / 2.1 + vorp + gp / 82 * pts / 2",
+			formula: ROY_FORMULA,
 			showStats: "offense",
 			rookie: true,
 			numTeams: 2,
@@ -333,11 +375,11 @@ export const defaultAwards = {
 			shortName: "MVP",
 			name: "Most Valuable Player",
 
-			// Max is to handle negative teamWs. Min is to handle the case that a team has very low WS, don't let anybody have a crazy high fracWS
-			formula:
-				"ewa / 22 + vorp / 32 + min(ws/max(teamWs,ws),0.8) / 10 + seasonFraction * winp",
+			// See MVP_FORMULA
+			formula: MVP_FORMULA,
 			showStats: "offense",
 			actAs: "mvp",
+			minGpFrac: MIN_GP_FRAC,
 		},
 		football: {
 			shortName: "MVP",
@@ -406,29 +448,29 @@ export const defaultAwardsBasketball = {
 	def: {
 		shortName: "DEF",
 		name: "All-Defensive",
-		formula:
-			"dws/3.1 + seasonFraction * winp + gp / 82 * (blk / 4.1 + stl / 1.8)",
+		formula: DEF_FORMULA,
 		showStats: "defense",
 		numTeams: 2,
+		minGpFrac: MIN_GP_FRAC,
 	} as AwardSettingTeam,
 	dpoy: {
 		shortName: "DPOY",
 		name: "Defensive Player of the Year",
-		formula:
-			"dws/3.1 + seasonFraction * winp + gp / 82 * (blk / 4.1 + stl / 1.8)",
+		formula: DEF_FORMULA,
 		showStats: "defense",
+		minGpFrac: MIN_GP_FRAC,
 	} as AwardSettingIndividual,
 	mip: {
 		shortName: "MIP",
 		name: "Most Improved Player",
-		formula: "pts + trb + ast + per",
+		formula: MIP_FORMULA,
 		showStats: "offense",
 		mip: true,
 	} as AwardSettingIndividual,
 	roy: {
 		shortName: "ROY",
 		name: "Rookie of the Year",
-		formula: "ewa / 2.1 + vorp + gp / 82 * pts / 2",
+		formula: ROY_FORMULA,
 		showStats: "offense",
 		rookie: true,
 		actAs: "roy",

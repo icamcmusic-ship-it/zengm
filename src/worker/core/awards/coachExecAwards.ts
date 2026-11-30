@@ -16,6 +16,7 @@ import {
 	compareCandidates,
 	defaultCoachExecFormula,
 	projectedWinps,
+	upgradeCoachExecFormula,
 	validCoachExecStatCols,
 	type CoachExecAwardFormulas,
 	type CoachExecAwardKind,
@@ -108,7 +109,7 @@ export const getCoachExecFormula = (kind: CoachExecAwardKind) => {
 		custom.trim() !== "" &&
 		validateCoachExecFormula(kind, custom) === undefined
 	) {
-		return custom;
+		return upgradeCoachExecFormula(custom);
 	}
 	return defaultFormula(kind);
 };

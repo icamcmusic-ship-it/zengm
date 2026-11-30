@@ -1,8 +1,12 @@
 import { beforeEach, describe, expect, test } from "vitest";
 import {
+	DEF_FORMULA_V1,
 	defaultAwards,
 	defaultAwardsBasketball,
 } from "../../../common/defaultGameAttributes.ts";
+
+// The pre-audit DPOY formula as an edited (custom) formula, so it is scored as written: it has a team success term
+const CUSTOM_DPOY = `${DEF_FORMULA_V1} + 0`;
 import { resetG } from "../../../test/helpers.ts";
 import { g } from "../../util/index.ts";
 import {
@@ -166,7 +170,7 @@ describe("rankFormulaVariables", () => {
 	test("no rows: formula order, no shares", () => {
 		const terms = rankFormulaVariables({
 			playoffSeries: false,
-			formulas: [defaultAwardsBasketball.dpoy.formula],
+			formulas: [CUSTOM_DPOY],
 			rows: [],
 		});
 		expect(terms.map((term) => term.stat)).toEqual([
@@ -250,7 +254,7 @@ describe("suggestKeyStats", () => {
 
 describe("getAwardKeyStats", () => {
 	test("DPOY surfaces defensive stats", () => {
-		const award = defaultAwardsBasketball.dpoy;
+		const award = { ...defaultAwardsBasketball.dpoy, formula: CUSTOM_DPOY };
 		const formula = award.formula;
 		const keyStats = getAwardKeyStats({
 			award,

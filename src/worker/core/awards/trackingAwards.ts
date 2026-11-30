@@ -15,6 +15,10 @@ import { defaultAwards } from "../../../common/defaultGameAttributes.ts";
 import {
 	CPOY_FORMULA,
 	CPOY_FORMULA_V1,
+	DEF_FORMULA,
+	LEGACY_DEFAULT_AWARD_FORMULAS,
+	MIN_GP_FRAC,
+	MVP_FORMULA,
 	defaultAwardsBasketball,
 } from "../../../common/defaultGameAttributes.ts";
 import { nativeFeatureEnabled } from "../../../common/nativeFeatures.ts";
@@ -369,7 +373,7 @@ export const addPlayoffVariants = (
 export const TRACKING_WEIGHTS = {
 	mvpImpact: 0.1,
 	mvpClutch: 0.05,
-	def: 1,
+	def: 2,
 	smoyImpact: 0.4,
 	smoyPtEff: 0.3,
 	fmvpImpact: 8,
@@ -393,20 +397,52 @@ type AwardLike = {
 	numTeams?: number;
 };
 
+// An award formula, with a basketball default formula from before the awards audit replaced by the current default (MVP, All-League,
+// DPOY, All-Defensive, ROY, All-Rookie, MIP; see LEGACY_DEFAULT_AWARD_FORMULAS). Edited formulas are returned as they are
+export const upgradedAwardFormula = (award: AwardLike) => {
+	if (
+		__SPORT !== "basketball" ||
+		award.formulaByPos !== undefined ||
+		award.statRange !== undefined
+	) {
+		return award.formula;
+	}
+	return LEGACY_DEFAULT_AWARD_FORMULAS.get(award.formula) ?? award.formula;
+};
+
+// Games-played minimum of an award (NBA 65-game rule), as a share of the team's games: the award's own minGpFrac (Award Settings),
+// else MIN_GP_FRAC for an MVP/All-League or DPOY/All-Defensive award that keeps a default formula (old leagues too), else none
+export const awardMinGpFrac = (award: AwardLike & { minGpFrac?: number }) => {
+	if (award.minGpFrac !== undefined) {
+		return award.minGpFrac;
+	}
+	const formula = upgradedAwardFormula(award);
+	if (
+		__SPORT === "basketball" &&
+		award.statRange === undefined &&
+		award.formulaByPos === undefined &&
+		(formula === MVP_FORMULA || formula === DEF_FORMULA)
+	) {
+		return MIN_GP_FRAC;
+	}
+	return 0;
+};
+
 // MVP, All-League, 6MOY and Finals MVP (the defense awards are in perimeterDefense.ts): the formula the award is scored with, if the
-// setting replaces the stock one. Edited awards are left alone.
+// setting (or a newer default formula) replaces the stored one. Edited awards are left alone.
 export const trackingAwardFormula = (award: AwardLike) => {
 	if (__SPORT !== "basketball" || award.formulaByPos !== undefined) {
 		return;
 	}
+	const base = upgradedAwardFormula(award);
 	let term: string | undefined;
 	if (award.statRange === undefined) {
 		if (
-			award.formula === defaultAwards.mvp.formula ||
-			award.formula === defaultAwards.all.formula
+			base === defaultAwards.mvp.formula ||
+			base === defaultAwards.all.formula
 		) {
 			term = TRACKING_FORMULA_TERMS.mvp;
-		} else if (award.formula === defaultAwardsBasketball.smoy.formula) {
+		} else if (base === defaultAwardsBasketball.smoy.formula) {
 			term = TRACKING_FORMULA_TERMS.smoy;
 		} else if (award.formula === CPOY_FORMULA_V1) {
 			// Clutch Player of the Year saved with the first default formula: scored with the current one
@@ -419,7 +455,10 @@ export const trackingAwardFormula = (award: AwardLike) => {
 		term = TRACKING_FORMULA_TERMS.fmvp;
 	}
 	if (term !== undefined && advStatsOn()) {
-		return `${award.formula} + ${term}`;
+		return `${base} + ${term}`;
+	}
+	if (base !== award.formula) {
+		return base;
 	}
 };
 

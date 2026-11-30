@@ -32,6 +32,8 @@ const OPOY_FORMULA_NAME = "OPOY (including QB)";
 
 // Team awards in BBGM can be filled by position (football, hockey and baseball team awards are always by position)
 const SUPPORT_TEAM_SELECTION = __SPORT === "basketball";
+// Games-played minimum (NBA 65-game rule)
+const SUPPORT_MIN_GP = __SPORT === "basketball";
 const teamSelections: { key: TeamSelection | "default"; text: string }[] = [
 	{ key: "default", text: "Default" },
 	{ key: "none", text: "Positionless" },
@@ -57,6 +59,11 @@ export const awardSettingToEditingState = (award: AwardSetting) => {
 		mip: !!award.mip,
 		rookie: !!award.rookie,
 		advStats: !!award.advStats,
+		// Games-played minimum in % of team games, "" for the default (awardMinGpFrac in worker/core/awards/trackingAwards.ts)
+		minGpPct:
+			award.minGpFrac !== undefined
+				? String(Math.round(award.minGpFrac * 1000) / 10)
+				: "",
 		// Stats shown, undefined for automatic
 		statCols: (award.statCols ? [...award.statCols] : undefined) as
 			| string[]
@@ -135,11 +142,26 @@ const editingStateToAward = (state: EditingState, index: number) => {
 		common.statRange = state.statRange;
 	}
 
+	const errorMessagesGp: { index: number; message: string }[] = [];
+	if (SUPPORT_MIN_GP && state.minGpPct.trim() !== "") {
+		const pct = Number(state.minGpPct);
+		if (Number.isFinite(pct) && pct >= 0 && pct <= 100) {
+			common.minGpFrac = pct / 100;
+		} else {
+			errorMessagesGp.push({
+				index,
+				message: "Min games played must be a percentage from 0 to 100",
+			});
+		}
+	}
+
 	if (state.statCols && state.statCols.length > 0) {
 		common.statCols = [...state.statCols];
 	}
 
-	const errorMessages: { index: number; message: string }[] = [];
+	const errorMessages: { index: number; message: string }[] = [
+		...errorMessagesGp,
+	];
 
 	let award: AwardSettingIndividual | AwardSettingTeam;
 	if (state.type === "individual") {
@@ -451,6 +473,7 @@ export const EditSettings = ({
 	const [showStatCols, setShowStatCols] = useState(false);
 	const actAsId = useId();
 	const teamSelectionId = useId();
+	const minGpId = useId();
 	const groupId = useId();
 	const opoyId = useId();
 
@@ -790,6 +813,39 @@ export const EditSettings = ({
 						</label>
 					</div>
 				)}
+				{SUPPORT_MIN_GP &&
+				state.statRange !== "playoffs" &&
+				typeof state.statRange !== "number" ? (
+					<div>
+						<label className="mb-1" htmlFor={minGpId}>
+							Min games %
+						</label>
+						<HelpPopover title="Minimum games played" className="ms-1">
+							<p>
+								Share of his team's games a player must play to be eligible,
+								like the NBA's 65-game rule (79% of 82). During the season it is
+								a share of the games played so far, so Award Races follow it. A
+								traded player counts all his games against his current team's.
+							</p>
+							<p>
+								<b>Blank:</b> 79% for MVP, DPOY, All-League and All-Defensive
+								while they keep a default formula, otherwise no minimum. 0 turns
+								it off.
+							</p>
+						</HelpPopover>
+						<input
+							id={minGpId}
+							className="form-control"
+							disabled={disabled}
+							onChange={changeHandler("minGpPct")}
+							placeholder="Default"
+							style={{ width: 90 }}
+							type="text"
+							inputMode="decimal"
+							value={state.minGpPct}
+						/>
+					</div>
+				) : null}
 				{state.type === "team" && SUPPORT_TEAM_SELECTION ? (
 					<div>
 						<label className="mb-1" htmlFor={teamSelectionId}>
@@ -811,8 +867,9 @@ export const EditSettings = ({
 							</p>
 							<p>
 								<b>Default:</b> an All-Defensive award follows the league's
-								Perimeter Defense setting "All-Defensive Teams by Position", any
-								other team award is positionless.
+								Perimeter Defense setting "All-Defensive Teams by Position", an
+								All-League award with the default formula uses guards, forwards,
+								center, any other team award is positionless.
 							</p>
 						</HelpPopover>
 						<select

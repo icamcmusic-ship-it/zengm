@@ -163,3 +163,58 @@ below are evidence of tendencies, not rates.
     is capped at ±3].
   - 2027: PG on a 63-19 team, 91 points in 75 minutes, TS 78%, +42, 3 game-winners (same winner as the draft).
   - 130–150 players clear both eligibility bars each season; the 79%-of-games rule removed a 62-game winner of the first default (seed 1, 2028).
+
+## Applied
+
+All items below are basketball, core (no switch), and apply only to awards that keep a default formula; edited formulas are left
+alone. Old leagues whose awards still store the previous default text are scored with the new one (`LEGACY_DEFAULT_AWARD_FORMULAS`
+and `upgradedAwardFormula` in `trackingAwards.ts`, the same mechanism as Clutch POY's first formula). Details in
+`docs/native-features.md` → "Default award formulas, games-played minimum and tie-breaks"; tests in `awardDefaults.test.ts`.
+
+**Measurement.** `src/worker/core/awards/awardsAudit.script.test.ts` (skipped unless `AWARDS_AUDIT` is set): a headless spectator
+league with new-league defaults, 4 seasons × 2 seeds (2025–2028; MIP has 3 seasons per seed since nobody qualifies in a new
+league's first season). Every season is scored twice on the same simulated data: the
+pre-audit defaults (old formulas incl. their tracking terms, no games rule, positionless All-League) and the new ones; award races at
+60% and 85% of the schedule. 8 award-seasons per award (6 for MIP). Small sample: tendencies, not rates.
+
+| #   | Item                              | Status                  | Measured (old → new)                                                                                                                                                      |
+| --- | --------------------------------- | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Games-played minimum              | Done                    | Slots held by players under 79% of team games: All-League 28/120 → 0, All-Defensive 9/80 → 0; no MVP/DPOY winner was below it in either version                           |
+| 2   | MIP measures improvement          | Done                    | Winner changed 4/6; mean ΔWS +4.9 → +6.4, ΔBPM +6.0 → +8.3, ΔMPG +5.3 → +2.5 (old winners included +12.4 and +8.9 MPG jumps)                                              |
+| 3   | ROY less volume / bad-team biased | Done                    | Winner changed 2/8; mean VORP 1.58 → 1.87, rank by VORP among rookies 5 and 2 → 1 and 1 in those seasons; mean BPM 1.0 → 1.6                                              |
+| 4   | DPOY / All-Defensive              | Done, partial           | DPOY changed 3/8; mean DBPM rank of the winner 11.0 → 6.5 (median 7 → 3.5); All-Defensive slots' mean DBPM rank 22.4 → 14.9; see below                                    |
+| 5   | MVP team-success term halved      | Done, no visible effect | Same MVP 8/8 (winners' WS/48, BPM, VORP ranks 1.9 / 3.6 / 1.8 in both); the change only matters in close races, none occurred in the sample                               |
+| 6   | All-League positions              | Done, partial           | PG 47/120 slots (39%) → 33 (28%); SF 8 → 14, GF 7 → 13, FC 17 → 24; SG still 0; slots' mean VORP rank 10.7 → 15.2 (the price of the position rule)                        |
+| 7   | Clutch POY                        | Done earlier            | Unchanged here                                                                                                                                                            |
+| 8   | Tie-breaks                        | Done                    | Equal scores: better team win%, then more WS, then lower pid (was: load order); documented. No exact ties occurred in the sample                                          |
+| 9   | Race snapshots                    | No change (as proposed) | Race leader = final winner (MVP, DPOY, ROY, 6MOY, MIP): 50/76 → 51/76 checks at 60%+85% of the season, 29/38 at 85% in both; the games rule scales with team games so far |
+| 10  | Coach/Executive of the Year       | Done                    | Pro defaults without `playoffRoundsWon`; COY winner changed 2/8 (both times a 4-round playoff team lost to a better regular-season job), EOY 1/8                          |
+
+**What changed, per item.**
+
+1. New award setting `minGpFrac` (0–1, zod award schema; Award Settings → _Min games %_, blank = default, 0 = off). Default 0.79 (65 of 82) for MVP, DPOY, All-League and All-Defensive while they keep a default formula (also in old leagues, where the setting is not
+   stored); none for ROY, All-Rookie, 6MOY, MIP (the NBA also covers 6MOY and MIP; left out to keep the change to the four awards
+   asked for, a league can set it). During the season the bar is that share of the team's games so far, so Award Races and Award
+   Vote (both use `processAwards`) follow it. A traded player's season games count against his current team's games. Not applied to
+   playoff awards. Clutch POY keeps its formula-based rule.
+2. MIP: `0.5 * (pts + trb + ast) + per + 1.5 * bpm + vorp + 25 * ws48` (was `pts + trb + ast + per`), same 2 × now − last − best
+   scoring and minutes floors.
+3. ROY / All-Rookie: `ewa / 3 + vorp + ws / 3 + min(1, gp * min / 2000) * bpm / 3 + gp / 82 * pts / 3` (was `ewa / 2.1 + vorp + gp / 82
+   - pts / 2`). The 2027 seed-1 winner (FC on a 17-65 team, VORP 0.5) is unchanged: no rookie that season was clearly better.
+4. DPOY / All-Defensive: `dws/3.1 + gp / 82 * (blk / 4.1 + stl / 1.8) + min(1, gp * min / 1500) * dbpm / 2.5` (win% term removed, DBPM
+   added); Perimeter Defense's variant (on in new leagues) the same way; the tracking term `trkDef` weight 1 → 2. The DBPM weight was
+   picked offline on the dumped seasons: /2 gave DBPM rank 1 in 6/8 seasons but handed DPOY to the MVP point guard twice; /2.5 keeps
+   the tracked defenders (trkDef ranks of the winners 2, 4, 2, 1, 6, 12, 1, 2). Partial: in seed 2, 2025 the MVP point guard (DBPM 1st,
+   trkDef 6th) still wins DPOY, and in seed 1, 2028 an FC ranked 31st in DBPM but 1st in tracking defense wins under both versions.
+   `trackingAwards.calibration.test.ts` was not re-run at weight 2.
+5. MVP / All-League: `... + 0.5 * seasonFraction * winp` (was `1 *`).
+6. All-League with the default formula and no team selection of its own is filled "Guards, forwards, center" (new leagues store
+   `teamSelection: "gfc"`). Partial: guard slots still go to PG/G, so pure SGs got no slot in 8 seasons; a softer positionless rule was
+   not tried. Positionless is one click in Award Settings.
+7. `processAwards` sorts by score, then the player's team win%, then WS, then pid.
+8. `DEFAULT_COY_FORMULA` / `DEFAULT_EOY_FORMULA` lose their `playoffRoundsWon` term (college Coach of the Year keeps its national
+   tournament term on purpose); a league that saved the old default text is scored with the new one (`upgradeCoachExecFormula`).
+   The variable stays for custom formulas, so "playoffs count" is a setting.
+
+Not done: Sixth Man (no finding), Finals/Semifinals MVP (unchanged), a final race snapshot when the regular season ends (item 9's
+optional idea).

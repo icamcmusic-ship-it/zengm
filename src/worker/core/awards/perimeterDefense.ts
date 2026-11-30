@@ -1,6 +1,12 @@
 // Perimeter Defense (League extras, basketball, see docs/native-features.md): how the default DPOY and All-Defensive awards score
 // and fill their teams with the setting on. Awards whose formula was edited are left alone.
-import { defaultAwardsBasketball } from "../../../common/defaultGameAttributes.ts";
+import {
+	DEF_FORMULA,
+	DEF_FORMULA_V1,
+	MVP_FORMULA,
+	MVP_FORMULA_V1,
+	defaultAwardsBasketball,
+} from "../../../common/defaultGameAttributes.ts";
 import {
 	nativeFeatureEnabled,
 	nativeFeatureOption,
@@ -17,8 +23,12 @@ import {
 // on, DWS counts a quarter less, steals (which the setting's sim change leans to on-ball defenders) 1.75x, and blocks double with a
 // small defensive rebounding term, so rim protectors still win most DPOYs while perimeter stoppers reach the All-Defensive teams.
 // Calibrated over 30 simulated seasons per expanded-ratings mode (docs/native-features.md, Perimeter defense).
-export const PERIMETER_DEFENSE_FORMULA =
+// Awards audit: like the default formula (DEF_FORMULA), no team win% term and a defensive box plus/minus term. PERIMETER_DEFENSE_FORMULA_V1
+// was the formula before it
+export const PERIMETER_DEFENSE_FORMULA_V1 =
 	"0.75 * dws/3.1 + seasonFraction * winp + gp / 82 * (2 * blk / 4.1 + 1.75 * stl / 1.8 + 0.15 * drb)";
+export const PERIMETER_DEFENSE_FORMULA =
+	"0.75 * dws/3.1 + gp / 82 * (2 * blk / 4.1 + 1.75 * stl / 1.8 + 0.15 * drb) + min(1, gp * min / 1500) * dbpm / 2.5";
 
 type AwardLike = {
 	formula: string;
@@ -30,10 +40,14 @@ type AwardLike = {
 	teamSelection?: TeamSelection;
 };
 
+// The default formula and the one before the awards audit (DEF_FORMULA_V1, scored with the current one)
 const STOCK_FORMULAS = new Set([
 	defaultAwardsBasketball.dpoy.formula,
 	defaultAwardsBasketball.def.formula,
+	DEF_FORMULA_V1,
 ]);
+
+const STOCK_ALL_LEAGUE_FORMULAS = new Set([MVP_FORMULA, MVP_FORMULA_V1]);
 
 const enabled = () =>
 	__SPORT === "basketball" &&
@@ -63,7 +77,16 @@ export const defenseAwardFormula = (award: AwardLike) => {
 		award.formulaByPos === undefined &&
 		nativeFeatureEnabled("advStats", (key) => g.get(key as any))
 	) {
-		return `${base ?? award.formula} + ${TRACKING_FORMULA_TERMS.def}`;
+		return `${base ?? DEF_FORMULA} + ${TRACKING_FORMULA_TERMS.def}`;
+	}
+	if (
+		base === undefined &&
+		__SPORT === "basketball" &&
+		award.statRange === undefined &&
+		award.formulaByPos === undefined &&
+		award.formula === DEF_FORMULA_V1
+	) {
+		return DEF_FORMULA;
 	}
 	return base;
 };
@@ -114,6 +137,16 @@ export const allDefensiveFormat = (award: AwardLike): AllDefensiveFormat => {
 	}
 	if (award.teamSelection !== undefined) {
 		return award.teamSelection;
+	}
+	if (
+		award.statRange === undefined &&
+		award.formulaByPos === undefined &&
+		!isAllDefensive(award) &&
+		STOCK_ALL_LEAGUE_FORMULAS.has(award.formula)
+	) {
+		// Awards audit: an All-League award with the default formula (old leagues too) and no teamSelection of its own is filled 2
+		// guards, 2 forwards and a center per team (positionless it went to point guards)
+		return "gfc";
 	}
 	if (award.statRange !== undefined || !isAllDefensive(award) || !enabled()) {
 		return "none";

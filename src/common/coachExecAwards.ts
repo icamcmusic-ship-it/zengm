@@ -67,15 +67,30 @@ export const COACH_EXEC_VARIABLE_DOCS: Record<
 		"Payroll efficiency: winning percentage per dollar of salary paid this season, relative to the league (0 is league average, 0.5 is 50% more wins per dollar)",
 };
 
-export const DEFAULT_COY_FORMULA =
+// Regular season only (awards audit): NBA ballots are cast before the playoffs, so the pro defaults have no playoffRoundsWon term
+// (the variable stays for custom formulas). The *_V1 formulas are the defaults from before; a league that saved one is scored with
+// the current default (upgradeCoachExecFormula)
+export const DEFAULT_COY_FORMULA_V1 =
 	"winp + 0.5 * (winp - expWinp) + 0.3 * (winp - prevWinp) + 0.3 * (winp - rosterWinp) + 0.005 * mov + 0.02 * playoffRoundsWon + 0.01 * injuryRate";
+export const DEFAULT_COY_FORMULA =
+	"winp + 0.5 * (winp - expWinp) + 0.3 * (winp - prevWinp) + 0.3 * (winp - rosterWinp) + 0.005 * mov + 0.01 * injuryRate";
 
 // College mode: against what the program's prestige expects, and the national tournament counts more
 export const DEFAULT_COY_FORMULA_COLLEGE =
 	"winp - expWinp + 0.3 * (winp - prevWinp) + 0.05 * max(0, playoffRoundsWon + 1)";
 
-export const DEFAULT_EOY_FORMULA =
+export const DEFAULT_EOY_FORMULA_V1 =
 	"0.25 * winp + 0.5 * (winp - prevWinp) + 0.5 * (winp - expWinp) + 0.01 * movesWS + 0.1 * payrollEff + 0.03 * playoffRoundsWon";
+export const DEFAULT_EOY_FORMULA =
+	"0.25 * winp + 0.5 * (winp - prevWinp) + 0.5 * (winp - expWinp) + 0.01 * movesWS + 0.1 * payrollEff";
+
+// A saved formula that is an old default: the current default
+export const upgradeCoachExecFormula = (formula: string) =>
+	formula === DEFAULT_COY_FORMULA_V1
+		? DEFAULT_COY_FORMULA
+		: formula === DEFAULT_EOY_FORMULA_V1
+			? DEFAULT_EOY_FORMULA
+			: formula;
 
 export type CoachExecAwardFormulas = {
 	coy?: string;
