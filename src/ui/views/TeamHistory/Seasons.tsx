@@ -4,6 +4,7 @@ import { RecordAndPlayoffs } from "../../components/RecordAndPlayoffs.tsx";
 import type { View } from "../../../common/types.ts";
 import { useState } from "react";
 import { onEnterOrSpace } from "../../util/onEnterOrSpace.ts";
+import { helpers } from "../../util/helpers.ts";
 
 const ExpandableNote = ({ note }: { note: string | undefined }) => {
 	const [expand, setExpand] = useState(false);
@@ -35,7 +36,10 @@ const ExpandableNote = ({ note }: { note: string | undefined }) => {
 const Seasons = ({
 	history,
 	userSeasons,
-}: Pick<View<"teamHistory">, "history" | "userSeasons">) => {
+	allStarsBySeason,
+}: Pick<View<"teamHistory">, "history" | "userSeasons"> & {
+	allStarsBySeason?: Record<number, number>;
+}) => {
 	const userSeasonsSet = new Set(userSeasons);
 
 	const numTeamNames = new Set(
@@ -83,6 +87,16 @@ const Seasons = ({
 						/>
 					) : null}
 					{recordAndPlayoffs}
+					{allStarsBySeason?.[h.season] ? (
+						<a
+							className="ms-2 small text-body-secondary"
+							href={helpers.leagueUrl(["all_star", "teams", h.season])}
+							title="All-Stars that season"
+						>
+							{allStarsBySeason[h.season]}{" "}
+							{allStarsBySeason[h.season] === 1 ? "All-Star" : "All-Stars"}
+						</a>
+					) : null}
 					{__SPORT === "basketball" ? (
 						<FeatureLinks
 							className="ms-2 small"

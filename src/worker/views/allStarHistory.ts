@@ -90,8 +90,55 @@ export default defineView({
 	load: async ({ updateEvents }) => {
 		if (updateEvents.has("firstRun") || updateEvents.has("gameSim")) {
 			const allAllStars = await idb.merged.allStars.getAll();
+
+			// Leaderboards: most All-Star selections, and the longest run of consecutive ones
+			const leaders: {
+				pid: number;
+				name: string;
+				count: number;
+				streak: number;
+				streakEnd: number;
+			}[] = [];
+			for (const p of await idb.merged.players.getAll({
+				activeAndRetired: true,
+			})) {
+				const seasons = [
+					...new Set(
+						p.awards.filter((a) => a.type === "All-Star").map((a) => a.season),
+					),
+				].sort((a, b) => a - b);
+				if (seasons.length < 2) {
+					continue;
+				}
+				let streak = 1;
+				let best = 1;
+				let bestEnd = seasons[0]!;
+				for (let i = 1; i < seasons.length; i++) {
+					streak = seasons[i] === seasons[i - 1]! + 1 ? streak + 1 : 1;
+					if (streak > best) {
+						best = streak;
+						bestEnd = seasons[i]!;
+					}
+				}
+				leaders.push({
+					pid: p.pid,
+					name: `${p.firstName} ${p.lastName}`,
+					count: seasons.length,
+					streak: best,
+					streakEnd: bestEnd,
+				});
+			}
+			const mostSelections = leaders
+				.toSorted((a, b) => b.count - a.count || a.pid - b.pid)
+				.slice(0, 10);
+			const mostConsecutive = leaders
+				.toSorted((a, b) => b.streak - a.streak || a.pid - b.pid)
+				.slice(0, 10);
+
 			return {
 				allAllStars: augment(allAllStars),
+				mostSelections,
+				mostConsecutive,
 			};
 		}
 	},

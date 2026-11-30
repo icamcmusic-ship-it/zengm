@@ -3,7 +3,7 @@
 import { allStar } from "../core/index.ts";
 import { defineView } from "../util/defineView.ts";
 import { g, helpers } from "../util/index.ts";
-import { PHASE } from "../../common/constants.ts";
+import { PHASE, PLAYER } from "../../common/constants.ts";
 import { validateSeasonOnly } from "../util/processInputs.ts";
 import { getTeamInfoBySeason } from "../util/getTeamInfoBySeason.ts";
 import type { AllStars } from "../../common/types.ts";
@@ -19,13 +19,20 @@ const abbrevs = async (allStars: AllStars) => {
 	for (const semi of allStars.tournament?.semis ?? []) {
 		semi.game?.players.flat().forEach(add);
 	}
+	allStars.snubs?.forEach(add);
+	allStars.risingStarsTournament?.teams.flat().forEach(add);
+	for (const game of allStars.risingStarsTournament?.games ?? []) {
+		game.players.flat().forEach(add);
+	}
 	const out: Record<number, string> = {};
 	for (const tid of tids) {
 		out[tid] =
-			tid >= 0
-				? ((await getTeamInfoBySeason(tid, allStars.season))?.abbrev ??
-					helpers.getAbbrev(tid))
-				: "FA";
+			tid === PLAYER.RETIRED
+				? "Ret."
+				: tid >= 0
+					? ((await getTeamInfoBySeason(tid, allStars.season))?.abbrev ??
+						helpers.getAbbrev(tid))
+					: "FA";
 	}
 	return out;
 };
@@ -75,6 +82,20 @@ export default defineView({
 				tournament: allStars.tournament,
 				type: allStars.type,
 				votes: allStars.votes,
+				snubs: allStars.snubs,
+				legends: allStars.legends,
+				risingStarsTournament: allStars.risingStarsTournament,
+				skillsTeams: allStars.skillsTeams,
+				storylines: allStars.storylines,
+				hasBallotReturns: (allStars.ballotReturns?.length ?? 0) > 0,
+				// Names of the injured All-Stars the replacements replaced
+				replacedNames: Object.fromEntries(
+					[
+						...allStars.teams.flat(),
+						...allStars.remaining,
+						...(allStars.tournament?.teams.flat() ?? []),
+					].map((p) => [p.pid, p.name]),
+				) as Record<number, string>,
 			};
 		}
 	},

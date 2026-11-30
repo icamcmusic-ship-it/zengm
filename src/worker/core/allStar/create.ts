@@ -35,8 +35,8 @@ import {
 	pickHonorary,
 } from "./selectionExtras.ts";
 import { pickLegends } from "./legends.ts";
-import { pickRisingStars } from "./risingStars.ts";
-import { pickSkillsField } from "./skills.ts";
+import { pickRisingStars, pickRisingStarsTournament } from "./risingStars.ts";
+import { pickSkillsField, pickSkillsTeams } from "./skills.ts";
 
 // This is from the old football awards sytem. Eventually should make All-Star teams use the same formulas as the default All-League awards...
 // Football players from player.formatAll, with currentStats added in create
@@ -1156,11 +1156,28 @@ const create = async (conditions: Conditions) => {
 		}
 
 		if (g.get("allStarSkills")) {
-			allStars.skills = pickSkillsField(activePlayers, season);
+			const teams =
+				g.get("allStarSkillsFormat") === "teams"
+					? pickSkillsTeams(activePlayers, season)
+					: undefined;
+			if (teams) {
+				allStars.skills = teams.skills;
+				allStars.skillsTeams = teams.teams;
+			} else {
+				allStars.skills = pickSkillsField(activePlayers, season);
+			}
 		}
 
 		if (g.get("allStarRisingStars") && !isCollege()) {
-			allStars.risingStars = pickRisingStars(activePlayers, season);
+			const tourney =
+				g.get("allStarRisingStarsFormat") === "tournament"
+					? pickRisingStarsTournament(activePlayers, season)
+					: undefined;
+			if (tourney) {
+				allStars.risingStarsTournament = tourney;
+			} else {
+				allStars.risingStars = pickRisingStars(activePlayers, season);
+			}
 		}
 
 		if (g.get("allStarLegends")) {

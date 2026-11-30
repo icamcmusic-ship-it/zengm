@@ -158,8 +158,27 @@ const runLeague = async (seed: number) => {
 	];
 	const allStarTeamsWinp = finalNamed.map((p) => winp.get(p.tid) ?? 0.5);
 
+	// Playing roster: who plays in the game, against the top 24 by value of the players able to play by game day (out 2
+	// games or fewer at the pick)
+	const playingPids = new Set(
+		[...final.teams.flat(), ...final.remaining.filter((p) => !p.injured)].map(
+			(p) => p.pid,
+		),
+	);
+	const top24Able = byValue.filter((r) => r.out <= 2).slice(0, 24);
+	const outGames = [];
+	for (const p of finalNamed) {
+		if (p.injured) {
+			outGames.push(rowOf.get(p.pid)?.out);
+		}
+	}
+
 	return {
 		seed,
+		top24PlayingShare:
+			top24Able.filter((r) => playingPids.has(r.pid)).length / 24,
+		numNamed: namedPids.size,
+		injuredFinal: outGames,
 		top24Share: top24.filter((r) => namedPids.has(r.pid)).length / 24,
 		ranksOutsideTop24: named
 			.map((p) => rankOf.get(p.pid))
@@ -178,6 +197,21 @@ const runLeague = async (seed: number) => {
 		replacementsAtPick: replacements.length,
 		replacementsFinal: finalNamed.filter((p) => p.replacement).length,
 		healthyTop24Missing: healthyMissing.map((r) => rankOf.get(r.pid)),
+		missingVotes: env.ASG_MEASURE_DEBUG
+			? healthyMissing.map((r) => ({
+					rank: rankOf.get(r.pid),
+					vote: (allStars.votes ?? []).find((v) => v.pid === r.pid),
+				}))
+			: undefined,
+		pickedVotes: env.ASG_MEASURE_DEBUG
+			? named
+					.filter((p) => (rankOf.get(p.pid) ?? 999) > 24)
+					.map((p) => ({
+						rank: rankOf.get(p.pid),
+						entry: p,
+						vote: (allStars.votes ?? []).find((v) => v.pid === p.pid),
+					}))
+			: undefined,
 		snubsStored: (final.snubs ?? []).length,
 		fanLeaders,
 		dunkers,

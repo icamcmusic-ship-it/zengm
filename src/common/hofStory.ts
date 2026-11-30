@@ -32,6 +32,9 @@ export type CareerFacts = {
 	mvps: number;
 	finalsMvps: number;
 	allStars: number;
+	// The longest run of consecutive All-Star selections, and his age at the first (missing for stories written before)
+	allStarStreak?: number;
+	firstAllStarAge?: number;
 	dpoys: number;
 	roy: boolean;
 	draft?: { year: number; round: number; pick: number; team?: string };
@@ -122,6 +125,17 @@ export const plaqueText = (f: CareerFacts): string => {
 	}
 	if (honors.length > 0) {
 		parts.push(`${honors.join(", ")}.`);
+	}
+	if (f.allStarStreak !== undefined && f.allStarStreak >= 5) {
+		parts.push(
+			`An All-Star ${f.allStarStreak} years running${f.firstAllStarAge !== undefined ? `, the first time at ${f.firstAllStarAge}` : ""}.`,
+		);
+	} else if (
+		f.firstAllStarAge !== undefined &&
+		f.allStars > 0 &&
+		(f.firstAllStarAge <= 21 || f.firstAllStarAge >= 31)
+	) {
+		parts.push(`A first-time All-Star at ${f.firstAllStarAge}.`);
 	}
 	if (f.career.gp > 0) {
 		parts.push(

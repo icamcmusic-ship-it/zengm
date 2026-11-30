@@ -1,3 +1,4 @@
+import { useState } from "react";
 import useTitleBar from "../hooks/useTitleBar.tsx";
 import { helpers } from "../util/helpers.ts";
 import type {
@@ -131,15 +132,23 @@ const AllStarWeekend = ({
 	abbrevs,
 	confNames,
 	gid,
+	hasBallotReturns,
+	legends,
 	mvp,
+	replacedNames,
 	risingStars,
+	risingStarsTournament,
 	score,
 	season,
 	skills,
+	skillsTeams,
+	snubs,
+	storylines,
 	teamNames,
 	tournament,
 	votes,
 }: View<"allStarWeekend">) => {
+	const [showAllVotes, setShowAllVotes] = useState(false);
 	useTitleBar({
 		title: "All-Star Weekend",
 		dropdown: {
@@ -214,6 +223,122 @@ const AllStarWeekend = ({
 				</>
 			) : null}
 
+			{snubs && snubs.length > 0 ? (
+				<>
+					<h2>Snubs</h2>
+					<p>
+						The best players by this season's value (win shares and EWA) who
+						were healthy and weren't picked.
+					</p>
+					<ul>
+						{snubs.map((s) => (
+							<li key={s.pid}>
+								<PlayerLink p={s} abbrevs={abbrevs} /> · {s.ppg} ppg · #
+								{s.valueRank} by value
+								{s.cid >= 0 && confNames[s.cid] ? ` · ${confNames[s.cid]}` : ""}
+							</li>
+						))}
+					</ul>
+				</>
+			) : null}
+
+			{storylines ? (
+				<>
+					<h2>Storylines</h2>
+					<ul>
+						{storylines.firstTimers.length > 0 ? (
+							<li>
+								First-time All-Stars:{" "}
+								{storylines.firstTimers.map((p, i) => (
+									<span key={p.pid}>
+										{i > 0 ? ", " : ""}
+										<PlayerLink p={p} abbrevs={abbrevs} />
+									</span>
+								))}
+							</li>
+						) : null}
+						{storylines.oldest ? (
+							<li>
+								Oldest: <PlayerLink p={storylines.oldest} abbrevs={abbrevs} /> (
+								{storylines.oldest.age})
+								{storylines.youngest ? (
+									<>
+										{" "}
+										· youngest:{" "}
+										<PlayerLink p={storylines.youngest} abbrevs={abbrevs} /> (
+										{storylines.youngest.age})
+									</>
+								) : null}
+							</li>
+						) : null}
+						{storylines.mostSelections ? (
+							<li>
+								Most selections:{" "}
+								<PlayerLink p={storylines.mostSelections} abbrevs={abbrevs} /> (
+								{storylines.mostSelections.count}x All-Star)
+							</li>
+						) : null}
+						{storylines.bigThrees.map((b) => (
+							<li key={b.tid}>
+								{b.pids.length} All-Stars from {abbrevs[b.tid] ?? "one team"}
+							</li>
+						))}
+						<li>
+							{storylines.numTeamsWithNone}{" "}
+							{storylines.numTeamsWithNone === 1 ? "team" : "teams"} with no
+							All-Star
+						</li>
+					</ul>
+				</>
+			) : null}
+
+			{legends ? (
+				<>
+					<h2>Legends Game</h2>
+					{legends.game ? (
+						<BoxScore abbrevs={abbrevs} game={legends.game} />
+					) : (
+						<div className="row">
+							{([0, 1] as const).map((i) => (
+								<Roster
+									key={i}
+									abbrevs={abbrevs}
+									name={legends.teamNames[i]}
+									players={legends.teams[i]}
+								/>
+							))}
+						</div>
+					)}
+				</>
+			) : null}
+
+			{risingStarsTournament ? (
+				<>
+					<h2>Rising Stars Tournament</h2>
+					<div className="row">
+						{risingStarsTournament.teams.map((players, i) => (
+							<Roster
+								key={i}
+								abbrevs={abbrevs}
+								name={risingStarsTournament.teamNames[i]!}
+								players={players}
+							/>
+						))}
+					</div>
+					{risingStarsTournament.games.map((game, i) => (
+						<div key={i}>
+							<h3>
+								{i < risingStarsTournament.games.length - 1 ||
+								risingStarsTournament.games.length < 3
+									? `Semifinal ${i + 1}`
+									: "Final"}
+							</h3>
+							<BoxScore abbrevs={abbrevs} game={game} />
+						</div>
+					))}
+				</>
+			) : null}
+
 			{risingStars ? (
 				<>
 					<h2>Rising Stars</h2>
@@ -252,6 +377,36 @@ const AllStarWeekend = ({
 							</>
 						) : null}
 					</p>
+					{skillsTeams ? (
+						<ul>
+							{skillsTeams.map((team) => (
+								<li key={team.name}>
+									<b>{team.name}</b>:{" "}
+									{team.indexes.map((index, j) => (
+										<span key={index}>
+											{j > 0 ? ", " : ""}
+											<PlayerLink
+												p={skills.players[index]!}
+												abbrevs={abbrevs}
+											/>
+										</span>
+									))}
+									{skills.rounds.map((round, r) => {
+										const runs = round.runs.filter((run) =>
+											team.indexes.includes(run.index),
+										);
+										return runs.length > 0 ? (
+											<span key={r}>
+												{" "}
+												· {r === 0 ? "first round" : "final"}{" "}
+												{runs.reduce((a, run) => a + run.time, 0).toFixed(1)}s
+											</span>
+										) : null;
+									})}
+								</li>
+							))}
+						</ul>
+					) : null}
 					{skills.rounds.map((round, i) =>
 						round.runs.length > 0 ? (
 							<div key={i} className="table-responsive">
@@ -311,7 +466,19 @@ const AllStarWeekend = ({
 					<p>
 						Starters: fans 50%, players 25%, media 25% (the weighted rank), two
 						backcourt and three frontcourt players. Reserves are picked by the
-						players' and media's ranks.
+						coaches (the players' and media's ranks and the team's record).{" "}
+						{hasBallotReturns ? (
+							<a href={helpers.leagueUrl(["all_star", "ballot", season])}>
+								Ballot returns
+							</a>
+						) : null}{" "}
+						<button
+							type="button"
+							className="btn btn-link p-0 align-baseline"
+							onClick={() => setShowAllVotes(!showAllVotes)}
+						>
+							{showAllVotes ? "Show the top" : "Show all"}
+						</button>
 					</p>
 					{ballots.map(({ cid, rows }) => (
 						<div key={cid} className="table-responsive">
@@ -329,23 +496,46 @@ const AllStarWeekend = ({
 									</tr>
 								</thead>
 								<tbody>
-									{rows.map((row) => (
-										<tr key={row.pid}>
-											<td>
-												<PlayerLink p={row} abbrevs={abbrevs} />
-											</td>
-											<td>
-												{row.court === "backcourt" ? "Backcourt" : "Frontcourt"}
-											</td>
-											<td>{helpers.numberWithCommas(row.fanVotes)}</td>
-											<td>{row.fanRank}</td>
-											<td>{row.playerRank}</td>
-											<td>{row.mediaRank}</td>
-											<td>
-												{row.selected ? selectedLabel[row.selected] : null}
-											</td>
-										</tr>
-									))}
+									{rows
+										.filter(
+											(row, i) =>
+												showAllVotes || row.selected !== undefined || i < 20,
+										)
+										.map((row) => (
+											<tr key={row.pid}>
+												<td>
+													<PlayerLink p={row} abbrevs={abbrevs} />
+												</td>
+												<td>
+													{row.court === "backcourt"
+														? "Backcourt"
+														: "Frontcourt"}
+												</td>
+												<td>{helpers.numberWithCommas(row.fanVotes)}</td>
+												<td>{row.fanRank}</td>
+												<td>{row.playerRank}</td>
+												<td>{row.mediaRank}</td>
+												<td>
+													{row.selected ? selectedLabel[row.selected] : null}
+													{row.replacing !== undefined ? (
+														<>
+															{" "}
+															(replacing{" "}
+															<a
+																href={helpers.leagueUrl([
+																	"player",
+																	row.replacing,
+																])}
+															>
+																{replacedNames[row.replacing] ??
+																	"an injured All-Star"}
+															</a>
+															)
+														</>
+													) : null}
+												</td>
+											</tr>
+										))}
 								</tbody>
 							</table>
 						</div>

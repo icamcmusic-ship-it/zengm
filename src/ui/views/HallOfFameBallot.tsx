@@ -49,6 +49,11 @@ const HallOfFameBallot = ({
 		{ title: "Name", sortType: "name" as const },
 		...getCols(["Team", "Retired"]),
 		{ title: "Year", desc: "Year on the ballot", sortType: "number" as const },
+		{
+			title: "AS",
+			desc: "Career All-Star selections",
+			sortType: "number" as const,
+		},
 		{ title: "Vote", desc: "Share of the vote", sortType: "number" as const },
 		{
 			title: "Score",
@@ -65,6 +70,7 @@ const HallOfFameBallot = ({
 			teamLink(row.abbrev, row.tid),
 			row.retiredYear,
 			row.year,
+			row.allStars,
 			{ value: `${row.pct.toFixed(1)}%`, sortValue: row.pct },
 			Math.round((100 * row.score) / row.threshold),
 			resultText(row.result, row.year),

@@ -86,6 +86,50 @@ const getDunkScore = (dunkAttempt: DunkAttempt, numAttempts: number) => {
 	);
 };
 
+// Five judges (allStarDunkJudges): each scores 6-10 around the dunk's difficulty, so a dunk scores 30-50 and the hardest ones
+// get a 50 from all five. The same dunk (moves and distance) again in the contest loses creativity points: the same dunker
+// repeating himself more than someone copying another dunker
+export const NUM_JUDGES = 5;
+export const JUDGE_MIN = 6;
+export const JUDGE_MAX = 10;
+export const REPEAT_PENALTY = { self: 1.5, other: 0.75 };
+const JUDGE_SD = 0.6;
+
+const dunkSignature = (d: DunkAttempt) =>
+	[d.move1, d.move2].sort().join("+") + `@${d.distance}`;
+
+export const getJudgedScore = (
+	dunkAttempt: DunkAttempt,
+	numAttempts: number,
+	priorMade: { index: number; attempt: DunkAttempt }[],
+	index: number,
+) => {
+	let numAttemptsBonus = 0;
+	if (numAttempts === 1) {
+		numAttemptsBonus = 2;
+	} else if (numAttempts === 3) {
+		numAttemptsBonus = -2;
+	}
+	let mean = (getDunkScoreRaw(dunkAttempt) + numAttemptsBonus) / NUM_JUDGES;
+	const sig = dunkSignature(dunkAttempt);
+	const repeats = priorMade.filter((d) => dunkSignature(d.attempt) === sig);
+	if (repeats.some((d) => d.index === index)) {
+		mean -= REPEAT_PENALTY.self;
+	} else if (repeats.length > 0) {
+		mean -= REPEAT_PENALTY.other;
+	}
+	const judges: number[] = [];
+	for (let i = 0; i < NUM_JUDGES; i++) {
+		const u = Math.max(1e-12, Math.random());
+		const z =
+			Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * Math.random());
+		judges.push(
+			Math.round(helpers.bound(mean + JUDGE_SD * z, JUDGE_MIN, JUDGE_MAX)),
+		);
+	}
+	return { judges, score: judges.reduce((a, b) => a + b, 0) };
+};
+
 const getDunkInfoKey = (part: DunkPart) =>
 	part === "toss" ? "toss" : part === "distance" ? "distance" : "move";
 
@@ -510,7 +554,21 @@ export const simNextDunkEvent = async (
 		(lastDunk.made || lastDunk.attempts.length >= NUM_ATTEMPTS_PER_DUNK)
 	) {
 		// Score previous dunk
-		if (lastDunk.made) {
+		if (lastDunk.made && dunk.judges) {
+			const priorMade = dunk.rounds.flatMap((round) =>
+				round.dunks
+					.filter((d) => d !== lastDunk && d.made && d.attempts.length > 0)
+					.map((d) => ({ index: d.index, attempt: d.attempts.at(-1)! })),
+			);
+			const judged = getJudgedScore(
+				lastDunk.attempts.at(-1)!,
+				lastDunk.attempts.length,
+				priorMade,
+				lastDunk.index,
+			);
+			lastDunk.score = judged.score;
+			lastDunk.judges = judged.judges;
+		} else if (lastDunk.made) {
 			lastDunk.score = getDunkScore(
 				lastDunk.attempts.at(-1)!,
 				lastDunk.attempts.length,

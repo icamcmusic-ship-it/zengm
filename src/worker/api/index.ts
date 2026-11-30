@@ -494,6 +494,10 @@ const allStarDraftReset = async () => {
 		allStars.remaining.push(...oldRemaining);
 
 		allStars.teams = [[allStars.teams[0][0]!], [allStars.teams[1][0]!]];
+		if (allStars.draftOrder) {
+			// The captains stay
+			allStars.draftOrder = allStars.draftOrder.slice(0, 2);
+		}
 
 		await idb.cache.allStars.put(allStars);
 

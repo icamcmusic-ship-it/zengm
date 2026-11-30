@@ -2,6 +2,7 @@
 // and the tests share it), and the weekend recap story: the game and its MVP, the contest winners, the best dunk, Rising
 // Stars, the skills challenge and the fans' vote. No ratings anywhere.
 import { dunkInfos } from "../dunkContest.ts";
+import { threeResultScore } from "../threeContestScore.ts";
 import type { AllStarMiniGame, AllStars } from "../types.ts";
 import { type Ctx, P } from "./ctx.ts";
 import { plural } from "./text.ts";
@@ -130,14 +131,7 @@ export const allStarFacts = (
 		const lastRound = three.rounds.at(-1);
 		const result = lastRound?.results.find((r) => r.index === three.winner);
 		if (result) {
-			score = 0;
-			for (const rack of result.racks) {
-				for (const [i, made] of rack.entries()) {
-					if (made) {
-						score += i === 4 ? 2 : 1;
-					}
-				}
-			}
+			score = threeResultScore(result);
 		}
 		out.three = { winner: three.players[three.winner], score };
 	}
@@ -174,6 +168,73 @@ export const allStarFacts = (
 			teamNames: game.teamNames,
 			score: game.score,
 		}));
+	}
+
+	// Selection storylines (first-timers, the oldest, three from one team, teams with none, the top snub, a first-time
+	// injury replacement)
+	const named = new Map(
+		[
+			...allStars.teams.flat(),
+			...allStars.remaining,
+			...(allStars.tournament?.teams.flat() ?? []),
+		].map((p) => [p.pid, p]),
+	);
+	const st = allStars.storylines;
+	if (st) {
+		if (st.firstTimers.length > 0) {
+			out.firstTimers = st.firstTimers;
+		}
+		if (st.oldest && st.oldest.age >= 34) {
+			out.oldest = st.oldest;
+		}
+		const big = st.bigThrees[0];
+		if (big) {
+			out.bigThree = {
+				tid: big.tid,
+				players: big.pids
+					.map((pid) => named.get(pid))
+					.filter((p) => p !== undefined),
+			};
+		}
+		out.numTeamsWithNone = st.numTeamsWithNone;
+		const firstTimerPids = new Set(st.firstTimers.map((p) => p.pid));
+		const rep = [...named.values()].find(
+			(p) => p.replacement && firstTimerPids.has(p.pid),
+		);
+		if (rep) {
+			const replaced =
+				rep.replacing !== undefined ? named.get(rep.replacing) : undefined;
+			out.firstReplacement = {
+				pid: rep.pid,
+				tid: rep.tid,
+				name: rep.name,
+				...(replaced
+					? {
+							replacing: {
+								pid: replaced.pid,
+								tid: replaced.tid,
+								name: replaced.name,
+							},
+						}
+					: {}),
+			};
+		}
+	}
+	const snub = allStars.snubs?.[0];
+	if (snub) {
+		out.topSnub = {
+			pid: snub.pid,
+			tid: snub.tid,
+			name: snub.name,
+			ppg: snub.ppg,
+		};
+	}
+	if (allStars.legends?.game) {
+		any = true;
+		out.legends = {
+			teamNames: allStars.legends.game.teamNames,
+			score: allStars.legends.game.score,
+		};
 	}
 
 	return any ? out : undefined;
@@ -314,6 +375,72 @@ export const allStarWeekendStory = (c: Ctx): Article | undefined => {
 		body.push(
 			{ type: "sub", text: "Around the weekend" },
 			{ type: "list", items: contestItems },
+		);
+	}
+
+	if (a.legends) {
+		const { w, l, ws, ls } = winnerLoser(a.legends.teamNames, a.legends.score);
+		body.push(P(`In the legends game, ${w} beat ${l}, ${ws}-${ls}.`));
+	}
+
+	// The selections
+	const selection: Seg[][] = [];
+	if (a.firstTimers && a.firstTimers.length > 0) {
+		const shown = a.firstTimers.slice(0, 4);
+		selection.push(
+			item(
+				`${a.firstTimers.length === 1 ? "The first-time All-Star" : `${a.firstTimers.length} first-time All-Stars`}: `,
+				shown.flatMap((p, i) => (i === 0 ? [pl(p)] : [", ", pl(p)])),
+				a.firstTimers.length > shown.length ? " and more" : "",
+			),
+		);
+	}
+	if (a.oldest) {
+		selection.push(
+			item(pl(a.oldest), ` was the oldest All-Star, at ${a.oldest.age}`),
+		);
+	}
+	if (a.bigThree && a.bigThree.players.length >= 3) {
+		selection.push(
+			item(
+				`Three from one team: `,
+				a.bigThree.players.flatMap((p, i) =>
+					i === 0
+						? [pl(p)]
+						: [i === a.bigThree!.players.length - 1 ? " and " : ", ", pl(p)],
+				),
+			),
+		);
+	}
+	if (a.firstReplacement) {
+		selection.push(
+			item(
+				pl(a.firstReplacement),
+				" made his first All-Star team as an injury replacement",
+				a.firstReplacement.replacing
+					? [" for ", pl(a.firstReplacement.replacing)]
+					: "",
+			),
+		);
+	}
+	if (a.topSnub) {
+		selection.push(
+			item(
+				"The snub of the year: ",
+				pl(a.topSnub),
+				`, left home despite ${a.topSnub.ppg} points a game`,
+			),
+		);
+	}
+	if (a.numTeamsWithNone !== undefined && a.numTeamsWithNone > 0) {
+		selection.push(
+			item(`${plural(a.numTeamsWithNone, "team")} had no All-Star`),
+		);
+	}
+	if (selection.length > 0) {
+		body.push(
+			{ type: "sub", text: "The selections" },
+			{ type: "list", items: selection },
 		);
 	}
 

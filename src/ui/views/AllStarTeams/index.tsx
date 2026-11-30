@@ -151,6 +151,8 @@ const AllStars = ({
 	teams,
 	teamNames,
 	tournamentTeams,
+	draftOrder,
+	honoraryPids,
 	type,
 }: View<"allStarTeams">) => {
 	const {
@@ -410,6 +412,30 @@ const AllStars = ({
 						Edit All-Stars
 					</button>
 				</div>
+			) : null}
+			{draftOrder && draftOrder.length > 2 ? (
+				<p>
+					<b>Draft order</b> (captains: the top fan vote-getters):{" "}
+					{draftOrder.map((p, i) => (
+						<span key={p.pid}>
+							{i > 0 ? ", " : ""}
+							{i < 2 ? "C" : i - 1}.{" "}
+							<a href={helpers.leagueUrl(["player", p.pid])}>{p.name}</a>
+						</span>
+					))}
+				</p>
+			) : null}
+			{honoraryPids && honoraryPids.length > 0 ? (
+				<p className="text-body-secondary">
+					Honorary pick:{" "}
+					{honoraryPids.map((pid) => (
+						<a key={pid} href={helpers.leagueUrl(["player", pid])}>
+							{[...teams.flat(), ...remaining].find((p: any) => p.pid === pid)
+								?.name ?? pid}
+						</a>
+					))}{" "}
+					(the commissioner's choice)
+				</p>
 			) : null}
 			{tournamentTeams ? (
 				<>

@@ -1095,6 +1095,28 @@ export const MANUAL_SECTIONS: ManualSection[] = [
 				],
 			},
 			{
+				title: "All-Star selection and extras",
+				where:
+					"All-Star → Weekend (snubs, storylines, the vote), All-Star Ballot (command palette), All-Star History; Settings → All-Star",
+				toggle:
+					"Always with the All-Star Vote: ballot returns, snubs, the starter floor, healthy-by-game-day. New settings: All-Star Vote Format (fans), Coaches Reward Winning (0.2), All-Star Career Effects, Legends Game, 3pt Money-Ball Rack and Dunk Contest Judges (on for new leagues, off for existing ones), Rising Stars Format and Skills Challenge Format (classic), Commissioner's Honorary Pick (off), Team Assignment: USA vs World",
+				body: [
+					"The vote is announced three times before the break (ballot returns with news), and the All-Star page lists the snubs, first-time All-Stars, the oldest and youngest, teams with three All-Stars and how many teams have none.",
+					"A player out a game or two when the teams are picked keeps his spot and plays; longer injuries are replaced, and the replacement says whom he replaces.",
+				],
+				how: [
+					"Starters need the players or the media to rank them near the top (the top 10 of a conference ballot), so a fans-only favorite goes to the coaches instead. The coaches pick the reserves by the players' and media's views plus the team's record; a court minimum gives way when a clearly better player is left at the other court.",
+					"Fan vote totals depend on the conference's markets and the leader's buzz, so the two leaders no longer tie at 4,000,000.",
+					"Dunk contest: invitations weigh the dunk rating itself, and stars usually decline (the defending champion usually defends). With judges, five cards of 6-10; a dunk someone already did loses points. Three-point contest: 60% of the field by shooting, the stats spots need 36%; with the money-ball rack each shooter picks a rack of 2-point balls and shoots two 3-point starry balls (40 max).",
+					"Career effects: an All-Star selection in the last 3 seasons adds up to 8% to contract asks and up to 5% to the AI's trade value, a player is happier when picked and unhappier when snubbed, and each All-Star gives his team a little hype.",
+					"Legends game: retired greats (Hall of Famers and decorated recent retirees, 55 or younger) play a short text-only game the night before. Rising Stars tournament: four teams of first- to third-year players, semifinals to 40 and a final to 25. Skills teams: Team Guards, Team Bigs and Team Rookies.",
+				],
+				tips: [
+					"Captains draft (Team Assignment: Draft): with the vote on, the top fan vote-getters are the captains, and the All-Star Teams page lists the draft order.",
+					"The Hall of Fame ballot shows career All-Star selections, team history pages show All-Stars per season, and All-Star History has most-selections and most-consecutive leaderboards.",
+				],
+			},
+			{
 				title: "Game rule options",
 				toggle: `${sw("Custom Shot Clock", "off", "off", "Shot Clock Length 24")}; ${sw("One-and-One Bonus", "off", "off", "Team Fouls Until One-and-One 7")}; both on in college leagues`,
 				body: [

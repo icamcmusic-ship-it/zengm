@@ -574,8 +574,28 @@ export default defineView({
 					a.key.localeCompare(b.key),
 			);
 
+			// All-Stars per season (named All-Stars on this team when picked)
+			const allStarsBySeason: Record<number, number> = {};
+			if (__SPORT === "basketball") {
+				for (const allStars of await idb.merged.allStars.getAll()) {
+					const pids = new Set(
+						[
+							...allStars.teams.flat(),
+							...allStars.remaining,
+							...(allStars.tournament?.teams.flat() ?? []),
+						]
+							.filter((p) => p.tid === inputs.tid)
+							.map((p) => p.pid),
+					);
+					if (pids.size > 0) {
+						allStarsBySeason[allStars.season] = pids.size;
+					}
+				}
+			}
+
 			return {
 				...teamHistory,
+				allStarsBySeason,
 				ringOfHonor,
 				rivals,
 				players,

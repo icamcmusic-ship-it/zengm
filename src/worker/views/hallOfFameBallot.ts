@@ -50,9 +50,20 @@ export default defineView({
 		const abbrev = (tid: number) =>
 			tid >= 0 ? (teamInfoCache[tid]?.abbrev ?? "") : "";
 
+		// Career All-Star selections of the players on the ballot
+		const allStarCount = new Map<number, number>();
+		for (const p of await idb.merged.players.getAll({
+			pids: (record?.ballot ?? []).map((row) => row.pid),
+		})) {
+			allStarCount.set(
+				p.pid,
+				p.awards.filter((a) => a.type === "All-Star").length,
+			);
+		}
 		const ballot = (record?.ballot ?? []).map((row) => ({
 			...row,
 			abbrev: abbrev(row.tid),
+			allStars: allStarCount.get(row.pid) ?? 0,
 		}));
 		const veterans = (record?.veterans ?? []).map((row) => ({
 			...row,

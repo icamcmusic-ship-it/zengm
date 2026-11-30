@@ -159,6 +159,7 @@ export const careerFacts = async (
 		mvps: count("Most Valuable Player"),
 		finalsMvps: count("Finals MVP"),
 		allStars: count("All-Star"),
+		...allStarStreakFacts(p),
 		dpoys: count("Defensive Player of the Year"),
 		roy: count("Rookie of the Year") > 0,
 		college: getPreDraftSchool(p) || undefined,
@@ -395,6 +396,28 @@ export const hofIndexOf = (players: Player[]): HofIndex => {
 
 // Version of the stored Hall of Fame words (p.hofStory). Bump it when the words or the facts behind them change, and every
 // stored story is written again the next time it is shown
+// The longest run of consecutive All-Star selections and his age at the first
+const allStarStreakFacts = (p: Player) => {
+	const seasons = [
+		...new Set(
+			p.awards.filter((a) => a.type === "All-Star").map((a) => a.season),
+		),
+	].sort((a, b) => a - b);
+	if (seasons.length === 0) {
+		return {};
+	}
+	let streak = 1;
+	let best = 1;
+	for (let i = 1; i < seasons.length; i++) {
+		streak = seasons[i] === seasons[i - 1]! + 1 ? streak + 1 : 1;
+		best = Math.max(best, streak);
+	}
+	return {
+		allStarStreak: best,
+		firstAllStarAge: seasons[0]! - p.born.year,
+	};
+};
+
 export const HOF_STORY_VERSION = 1;
 
 type HofStory = NonNullable<Player["hofStory"]>;

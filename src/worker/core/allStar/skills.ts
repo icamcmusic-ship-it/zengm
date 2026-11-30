@@ -102,6 +102,86 @@ export const pickSkillsField = (
 	};
 };
 
+// Team format (allStarSkillsFormat "teams", the NBA's 2022-2024 format): three teams of three, Team Guards, Team Bigs and
+// Team Rookies (the best first-year players; anyone if there aren't three). Everyone runs the course, a team's time is the sum
+// of its three; the two fastest teams run again, and the fastest final team wins (all three get the award)
+export const NUM_SKILLS_TEAMS = 3;
+export const SKILLS_TEAM_SIZE = 3;
+
+export const pickSkillsTeams = (
+	activePlayers: Player[],
+	season: number,
+):
+	| { skills: Skills; teams: NonNullable<AllStars["skillsTeams"]> }
+	| undefined => {
+	const healthy = activePlayers.filter((p) => p.injury.gamesRemaining === 0);
+	const ranked = orderBy(
+		healthy,
+		[(p) => inviteScore(p, season), (p) => p.pid],
+		["desc", "asc"],
+	);
+	const used = new Set<number>();
+	const takeN = (pool: Player[]) => {
+		const out = pool.filter((p) => !used.has(p.pid)).slice(0, SKILLS_TEAM_SIZE);
+		for (const p of out) {
+			used.add(p.pid);
+		}
+		return out;
+	};
+	const rookies = takeN(ranked.filter((p) => season - p.draft.year === 1));
+	const bigs = takeN(
+		ranked.filter((p) => courtOf(p.ratings.at(-1)!.pos) === "frontcourt"),
+	);
+	const guards = takeN(
+		ranked.filter((p) => courtOf(p.ratings.at(-1)!.pos) === "backcourt"),
+	);
+	const groups = [
+		{ name: "Team Guards", players: guards },
+		{ name: "Team Bigs", players: bigs },
+		{ name: "Team Rookies", players: rookies },
+	];
+	// Fill a short team with the best players left
+	for (const group of groups) {
+		while (group.players.length < SKILLS_TEAM_SIZE) {
+			const next = ranked.find((p) => !used.has(p.pid));
+			if (!next) {
+				return undefined;
+			}
+			used.add(next.pid);
+			group.players.push(next);
+		}
+	}
+	const players: AllStarPlayer[] = [];
+	const teams: NonNullable<AllStars["skillsTeams"]> = [];
+	for (const group of groups) {
+		const indexes: number[] = [];
+		for (const p of group.players) {
+			indexes.push(players.length);
+			players.push({
+				pid: p.pid,
+				tid: p.tid,
+				name: `${p.firstName} ${p.lastName}`,
+			});
+		}
+		teams.push({ name: group.name, indexes });
+	}
+	return {
+		skills: {
+			players,
+			rounds: [{ indexes: players.map((_, i) => i), runs: [] }],
+		},
+		teams,
+	};
+};
+
+// A team's time in a round: the sum of its players' runs
+export const teamTime = (runs: SkillsRun[], team: { indexes: number[] }) =>
+	round1(
+		runs
+			.filter((r) => team.indexes.includes(r.index))
+			.reduce((a, r) => a + r.time, 0),
+	);
+
 // One trip through the course
 export const runCourse = (
 	t: ReturnType<typeof skillsTalent>,
@@ -205,6 +285,45 @@ export const simSkills = async (conditions: Conditions) => {
 	// Start over if a run was saved half done
 	skills.rounds = skills.rounds.slice(0, 1);
 	run(0);
+	const teams = allStars.skillsTeams;
+	if (teams && teams.length >= 2) {
+		const byTime = (roundIndex: number, candidates: typeof teams) =>
+			orderBy(
+				candidates,
+				[(t) => teamTime(skills.rounds[roundIndex]!.runs, t), "name"],
+				["asc", "asc"],
+			);
+		const finalists = byTime(0, teams).slice(0, 2);
+		skills.rounds.push({
+			indexes: finalists.flatMap((t) => t.indexes),
+			runs: [],
+		});
+		run(1);
+		const winnerTeam = byTime(1, finalists)[0]!;
+		skills.winner = orderBy(
+			skills.rounds[1]!.runs.filter((r) =>
+				winnerTeam.indexes.includes(r.index),
+			),
+			["time", "index"],
+			["asc", "asc"],
+		)[0]!.index;
+		await idb.cache.allStars.put(allStars);
+		await updatePlayerAwards({
+			awardsToDelete: [],
+			awardsToSave: winnerTeam.indexes.map((i) => {
+				const p = skills.players[i]!;
+				return {
+					pid: p.pid,
+					tid: p.tid,
+					name: p.name,
+					award: { type: "Skills Challenge Winner" },
+				};
+			}),
+			logEventInfo: { conditions },
+			season,
+		});
+		return;
+	}
 	if (skills.players.length > 2) {
 		const finalists = rankRuns(skills, 0)
 			.slice(0, 2)
