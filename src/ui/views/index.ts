@@ -173,6 +173,7 @@ export { default as BracketChallenge } from "./BracketChallenge.tsx";
 export { default as Coaches } from "./Coaches.tsx";
 export { default as FrontOffices } from "./FrontOffices.tsx";
 export { default as CoachNotes } from "./CoachNotes.tsx";
+export { default as DevelopmentReport } from "./DevelopmentReport.tsx";
 export { default as Owner } from "./Owner.tsx";
 export { default as SkillBadges } from "./SkillBadges.tsx";
 export { default as RecordsBook } from "./RecordsBook.tsx";

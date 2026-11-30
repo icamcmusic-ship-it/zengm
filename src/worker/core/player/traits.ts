@@ -47,6 +47,8 @@ import { PLAYER } from "../../../common/constants.ts";
 import type { MoodTrait, NonEmptyArray } from "../../../common/types.ts";
 import { last } from "../../../common/utils.ts";
 import { getLeagueSalt } from "../../../common/leagueSalt.ts";
+import { Rng } from "../../../common/ratingsBuilds/rng.ts";
+import { DEFAULT_LEVEL, MAX_LEVEL } from "../../../common/budgetLevels.ts";
 import { agingCurveOf, ensureTrajectorySeed } from "./trajectory.ts";
 
 type TraitPlayer = {
@@ -236,6 +238,35 @@ export type PlayerTraitsForUI = {
 	isProspect: boolean;
 	// For the God Mode editor: exact current scores
 	exactScores?: Record<TraitKey, number>;
+	// Scouts' hunch that he's a late bloomer (players LATE_BLOOMER_HINT_MAX_AGE and younger, see lateBloomerHint). Noisy on purpose
+	lateBloomerHint?: boolean;
+};
+
+// Scouts' late-bloomer hunch (progression audit feature): shown for players this young or younger
+export const LATE_BLOOMER_HINT_MAX_AGE = 24;
+
+/**
+ * Whether the scouts read him as a possible late bloomer. The aging curve stays secret: a late bloomer gets the hunch with a chance that
+ * grows with the scouting level (40-80%), and other players get it by mistake now and then (2-8%, less with better scouting), so a
+ * hunch makes a late bloomer more likely (about 3 in 4 at an average budget) without settling it. Seeded per player (no flicker, the game's
+ * random stream untouched). God Mode doesn't change it (the curve is secret there too).
+ */
+export const lateBloomerHint = (
+	p: { pid: number; trajectorySeed?: number; born: { year: number } },
+	season: number,
+	scoutingLevel: number | undefined,
+) => {
+	if (season - p.born.year > LATE_BLOOMER_HINT_MAX_AGE) {
+		return false;
+	}
+	const q = Math.max(
+		0,
+		Math.min(1, ((scoutingLevel ?? DEFAULT_LEVEL) - 1) / (MAX_LEVEL - 1)),
+	);
+	const u = new Rng(
+		`lateBloomerHint|${getLeagueTraitSeed()}|${p.pid}`,
+	).random();
+	return getAgingCurve(p) === "late" ? u < 0.4 + 0.4 * q : u < 0.08 - 0.06 * q;
 };
 
 // Everything the UI needs about a player's traits. scoutingLevel is the user team's scouting budget level. Without God Mode, prospects get estimates with uncertainty and young pros' hidden traits are partly hidden.
@@ -359,6 +390,9 @@ const computePlayerTraitsForUI = (
 		traits,
 		scores,
 		isProspect,
+		lateBloomerHint:
+			p.tid !== PLAYER.RETIRED &&
+			lateBloomerHint(p as any, season, scoutingLevel),
 		exactScores: includeExact ? exact : undefined,
 	};
 };

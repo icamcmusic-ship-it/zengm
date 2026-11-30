@@ -153,11 +153,17 @@ export const applyCareerInjuryLoss = async (
 
 	addRatingsRow(p, undefined, index);
 	const newRatings = last(p.ratings);
+	const taken: Record<string, number> = {};
 	for (const [rating, loss] of Object.entries(careerLoss.loss)) {
 		const scaled = scale === 1 ? loss : Math.round(loss * scale);
-		(newRatings as any)[rating] = limitRating(
-			(newRatings as any)[rating] - scaled,
-		);
+		const before = (newRatings as any)[rating];
+		(newRatings as any)[rating] = limitRating(before - scaled);
+		taken[rating] = before - (newRatings as any)[rating];
+	}
+	// For the partial recovery over the next two preseasons and the league balancing of injury losses (careerAging.ts)
+	rec.ratingsLoss = taken;
+	if (careerLoss.neverSame) {
+		rec.neverSame = true;
 	}
 	// Matching subs: the bases' subs follow (in develop below), and max vertical goes more than standing reach
 	const jmpTilt =

@@ -1,8 +1,4 @@
-import {
-	type CareerAgingDev,
-	getCareerAgingDevelopment,
-	mergeCareerAging,
-} from "../player/careerAging.ts";
+import { preparePreseasonDevelopment } from "./preseasonDevelopment.ts";
 import { allocateAi, frontOfficeEnabled } from "../frontOffice/index.ts";
 import {
 	gmDeptMultipliers,
@@ -10,8 +6,6 @@ import {
 	gmTicketFactor,
 } from "../gm/finance.ts";
 import { applyDeptMultipliers } from "../../../common/gmFinance.ts";
-import { prepareDevelopment } from "../staffDepth/coaching.ts";
-import type { TraitDevelopment } from "../../../common/playerTraits/development.ts";
 import {
 	PLAYER,
 	DEFAULT_PLAY_THROUGH_INJURIES,
@@ -443,9 +437,6 @@ const newPhasePreseason = async (
 	await ensureGms();
 
 	const coachingLevels: Record<number, number> = {};
-	// Coaching systems: the head coach's philosophy (development coaches help young players, win-now coaches veterans)
-	const headProfiles = await staff.getHeadProfiles();
-	const philosophyMean = staff.philosophyLeagueMean(headProfiles);
 	for (const t of teams) {
 		const teamSeasons = await idb.merged.teamSeasons.getAll({
 			tid: t.tid,
@@ -541,29 +532,11 @@ const newPhasePreseason = async (
 		}
 	}
 
-	// Player traits: mentoring of young players by savvy veteran teammates (empty map when the setting is off)
-	const mentorBonuses =
-		repeatSeason || __SPORT !== "basketball"
-			? new Map<number, number>()
-			: player.getMentorBonuses(players as any, newSeason);
-
-	// Player traits: work ethic and aging curve, centered on the league (empty map when the setting is off)
-	const traitDevelopment =
-		repeatSeason || __SPORT !== "basketball"
-			? new Map<number, TraitDevelopment>()
-			: player.getTraitDevelopment(players as any, newSeason);
-
-	// Career Aging: wear and tear, style and reinvention (empty map when the setting is off)
-	const careerAging =
-		repeatSeason || __SPORT !== "basketball"
-			? new Map<number, CareerAgingDev>()
-			: getCareerAgingDevelopment(players as any, newSeason);
-
-	// Coaching Staff Depth: development plans, shooting coach and strength & conditioning (undefined when off)
-	const depthDev =
-		repeatSeason || __SPORT !== "basketball"
-			? undefined
-			: await prepareDevelopment(newSeason, players as any);
+	// Mentoring, work ethic and aging curve, Career Aging, Coaching Staff Depth and the head coach's philosophy, built the same way for the
+	// rating-inflation population model (preseasonDevelopment.ts)
+	const preseasonDev = repeatSeason
+		? undefined
+		: await preparePreseasonDevelopment(players, newSeason);
 
 	// Loop through all non-retired players
 	for (const p of players) {
@@ -608,38 +581,7 @@ const newPhasePreseason = async (
 		} else {
 			// Update ratings
 			player.addRatingsRow(p, scoutingLevel);
-			const mentorBonus = mentorBonuses.get(p.pid);
-			await player.develop(
-				p,
-				1,
-				false,
-				headProfiles.has(p.tid)
-					? helpers.bound(
-							coachingLevels[p.tid]! +
-								staff.philosophyLevelDelta(
-									headProfiles.get(p.tid)!,
-									newSeason - p.born.year,
-									philosophyMean,
-								),
-							1,
-							100,
-						)
-					: coachingLevels[p.tid],
-				false,
-				mentorBonus === undefined
-					? undefined
-					: {
-							bonus: mentorBonus,
-							seed: `mentor|${g.get("playerTraitsSeed") ?? 0}|${p.pid}|${newSeason}`,
-						},
-				mergeCareerAging(
-					depthDev
-						? depthDev.devFor(p as any, traitDevelopment.get(p.pid))
-						: traitDevelopment.get(p.pid),
-					careerAging.get(p.pid),
-				),
-			);
-			player.developTraits(p as any, newSeason);
+			await preseasonDev!.develop(p, coachingLevels[p.tid]);
 		}
 
 		if (
@@ -678,7 +620,7 @@ const newPhasePreseason = async (
 		}
 	}
 
-	await depthDev?.finish(players as any);
+	await preseasonDev?.finish(players);
 
 	// Game Sim Fixes: shot mix toward each player's best zones, learned from last season (no randomness)
 	if (!repeatSeason && __SPORT === "basketball" && featureOn("simFixes")) {
@@ -688,7 +630,7 @@ const newPhasePreseason = async (
 	// Draft-and-stash: players abroad develop too, after everyone else so a league without any develops exactly as before.
 	// From here on they go along with the others (archetypes, faces, saved below; the jersey numbers only look at rosters)
 	if (!repeatSeason && __SPORT === "basketball") {
-		players.push(...(await developStashed(scoutingLevel)));
+		players.push(...(await developStashed(scoutingLevel, players)));
 	}
 
 	// The archetype label for the new season, now that development has happened

@@ -162,6 +162,7 @@ export { default as bracketChallenge } from "./bracketChallenge.ts";
 export { default as coaches } from "./coaches.ts";
 export { default as frontOffices } from "./frontOffices.ts";
 export { default as coachNotes } from "./coachNotes.ts";
+export { default as developmentReport } from "./developmentReport.ts";
 export { default as owner } from "./owner.ts";
 export { default as skillBadges } from "./skillBadges.ts";
 export { default as recordsBook } from "./recordsBook.ts";

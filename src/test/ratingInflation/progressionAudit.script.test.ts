@@ -10,8 +10,25 @@ import { test } from "vitest";
 import { OFF } from "./harness.ts";
 import { TOGGLES } from "./toggles.ts";
 import { runPopModel } from "./popModel.ts";
+import { calibrateTopTailOptions } from "../../worker/core/league/create/calibrateTopTail.ts";
 
-const KEYS = ["hgt", "stre", "spd", "jmp", "endu", "ins", "dnk", "ft", "fg", "tp", "oiq", "diq", "drb", "pss", "reb"];
+const KEYS = [
+	"hgt",
+	"stre",
+	"spd",
+	"jmp",
+	"endu",
+	"ins",
+	"dnk",
+	"ft",
+	"fg",
+	"tp",
+	"oiq",
+	"diq",
+	"drb",
+	"pss",
+	"reb",
+];
 
 test.skipIf(!process.env.RUN_PROG_AUDIT)(
 	"progression audit",
@@ -20,6 +37,8 @@ test.skipIf(!process.env.RUN_PROG_AUDIT)(
 		const seasons = Number(env.PA_SEASONS ?? 15);
 		const config = env.PA_CONFIG ?? "newDefaults";
 		const seed = Number(env.PA_SEED ?? 1);
+		// PA_NO_CALIBRATE=1: a new league's top tail as generated (calibrateTopTail.ts off), to measure what it calibrates
+		calibrateTopTailOptions.enabled = !env.PA_NO_CALIBRATE;
 		// pid -> { born, draft, seasons: { [season]: {ovr, pot, tid, r} } }
 		const hist = new Map();
 		const bad = [];
@@ -36,7 +55,12 @@ test.skipIf(!process.env.RUN_PROG_AUDIT)(
 					const season = r.season;
 					for (const k of [...KEYS, "ovr", "pot"]) {
 						const v = r[k];
-						if (typeof v !== "number" || !Number.isFinite(v) || v < 0 || v > 100) {
+						if (
+							typeof v !== "number" ||
+							!Number.isFinite(v) ||
+							v < 0 ||
+							v > 100
+						) {
 							bad.push({ pid: p.pid, k, v, season });
 						}
 					}
@@ -65,7 +89,15 @@ test.skipIf(!process.env.RUN_PROG_AUDIT)(
 				});
 			},
 		});
-		const out = { config, seed, seasons, bad: bad.slice(0, 50), nBad: bad.length, top, players: [...hist.entries()] };
+		const out = {
+			config,
+			seed,
+			seasons,
+			bad: bad.slice(0, 50),
+			nBad: bad.length,
+			top,
+			players: [...hist.entries()],
+		};
 		writeFileSync(env.PA_OUT ?? "/tmp/progAudit.json", JSON.stringify(out));
 		console.log("done", hist.size, "players, bad", bad.length);
 	},

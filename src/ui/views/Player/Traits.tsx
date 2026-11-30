@@ -20,6 +20,15 @@ export const PlayerTraitsSummary = ({
 					All traits{uncertain ? " and scouting ranges" : ""} »
 				</a>
 			</div>
+			{playerTraits.lateBloomerHint ? (
+				<div
+					className="small text-body-secondary mt-1"
+					data-testid="late-bloomer-hint"
+					title="A scouting hunch, not a certainty: his aging curve stays secret until he retires. Better scouting makes the hunch more reliable."
+				>
+					Scouts' hunch: could be a late bloomer
+				</div>
+			) : null}
 		</div>
 	);
 };

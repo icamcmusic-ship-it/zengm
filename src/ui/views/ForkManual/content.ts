@@ -1300,9 +1300,10 @@ export const MANUAL_SECTIONS: ManualSection[] = [
 					"Every rating has its own aging curve, career wear and tear matters, young players' development depends partly on playing time, and the player page explains why each season's ovr changed.",
 				],
 				how: [
-					"Realistic aging: basketball IQ and free throws keep improving into the late 20s, shooting, handling, passing and finishing keep improving a little until 28 (so ovr peaks around 25-27), shooting holds into the early 30s, speed holds until 28 and then, with jumping, declines gently and faster after 32 (a little faster for big men), strength holds until about 30.",
-					"Career aging: heavy career and playoff minutes bring the decline sooner; major injuries (torn ACL, Achilles, knee, leg) take some speed, jumping and endurance for good; high flyers and slashers decline faster after 30 while shooters, passers and post players age gracefully. Retirement depends on role, minutes, contract, a recent title and milestones, so more useful veterans last into their late 30s, often on minimum deals with contenders.",
+					"Realistic aging: players still improve a little from 23 to 25, basketball IQ and free throws keep improving into the late 20s, shooting, handling and passing keep improving until 28 (so ovr peaks at 26-27), shooting holds to about 30, speed and jumping fade a little from 26 and faster after 30 (a little faster for big men), strength holds until about 27.",
+					"Career aging: heavy career and playoff minutes bring the decline sooner; major injuries (torn ACL, Achilles, knee, leg) take some speed, jumping and endurance, about 40% of which comes back over the next two seasons (unless he's never the same); high flyers and slashers decline faster after 30 while shooters, passers and post players age gracefully. Retirement depends on role, minutes, contract, a recent title and milestones, so more useful veterans last into their late 30s, often on minimum deals with contenders.",
 					"On top: the coaching staff's development rating, the player's work ethic and secret aging curve, his playing time and the staff's development plan.",
+					"Potential shows a range for players 22 and under (the middle half of the outcomes; pot is its top end), scouts may flag a young player as a possible late bloomer (a hunch, more reliable with better scouting), and the Development Report (Players menu search, or More from Player Ratings) shows the season's development and its parts by team and by age.",
 				],
 				examples: [
 					{

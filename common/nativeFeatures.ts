@@ -498,7 +498,7 @@ export const NATIVE_FEATURES = [
 		core: true,
 		name: "Realistic Aging",
 		description:
-			"Players age more like in the NBA: basketball IQ and free throw shooting keep improving into the late 20s, shooting holds into the early 30s, speed and jumping decline gently from about 28 and faster after 32 (a little faster for big men), and strength holds until about 30. With Expanded Ratings, old guards no longer turn into interior defenders. Secret aging curves (Player Traits) still apply on top.",
+			"Players age more like in the NBA: basketball IQ and free throw shooting keep improving into the late 20s, shooting holds into the early 30s, speed and jumping fade a little from about 26 and faster after 30 (a little faster for big men), and strength holds until about 30. With Expanded Ratings, old guards no longer turn into interior defenders. Secret aging curves (Player Traits) still apply on top.",
 		default: false,
 		defaultNewLeague: true,
 		sports: BBGM,
@@ -509,7 +509,7 @@ export const NATIVE_FEATURES = [
 		core: true,
 		name: "Career Aging",
 		description:
-			"How a player ages depends on his career: heavy career and playoff minutes bring the decline on sooner, major injuries (torn ACL, Achilles, knee, leg) take some speed, jumping and endurance for good (bounded, and now and then he's never the same), high flyers and slashers decline faster after 30 while shooters, passers and post players age gracefully, and fading veterans can keep improving a specialist skill (catch-and-shoot, passing, post moves) into their mid 30s. Retirement depends on his role, minutes, contract, a recent title, injuries and career milestones, and veterans take the minimum to chase a ring with a contender, and AI teams that aren't rebuilding keep or sign useful veterans (33-37, good enough for their top 13) on one season minimum deals instead of cutting them for younger filler, so more players last into their late 30s like in the NBA. The league's average development is unchanged.",
+			"How a player ages depends on his career: heavy career and playoff minutes bring the decline on sooner, major injuries (torn ACL, Achilles, knee, leg) take some speed, jumping and endurance (bounded; about 40% of it comes back over the next two seasons, unless he's never the same), high flyers and slashers decline faster after 30 while shooters, passers and post players age gracefully, and fading veterans can keep improving a specialist skill (catch-and-shoot, passing, post moves) into their mid 30s. Retirement depends on his role, minutes, contract, a recent title, injuries and career milestones, and veterans take the minimum to chase a ring with a contender, and AI teams that aren't rebuilding keep or sign useful veterans (33-37, good enough for their top 13) on one season minimum deals instead of cutting them for younger filler, so more players last into their late 30s like in the NBA. The league's average development is unchanged.",
 		default: false,
 		defaultNewLeague: true,
 		sports: BBGM,

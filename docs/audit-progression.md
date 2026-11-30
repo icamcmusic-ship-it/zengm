@@ -5,7 +5,7 @@ Scope: basketball player development — `src/worker/core/player/develop.ts`, `d
 (work ethic, secret aging curve), staff/philosophy/relationship effects (`newPhasePreseason.ts` 544-640, `staffDepth/coaching.ts`),
 `monteCarloPot`, draft-and-stash development, college players, expanded ratings and sub-ratings development, rating inflation
 (`docs/rating-inflation.md`) and the recent ratings-audit-2 D1 change (skills +0.4/yr at 26-28, speed decline from 28). Audit only: no
-game code changed.
+game code changed (see [Applied](#applied-2026-11) for what was done since).
 
 NBA reference numbers below are approximate, from memory (aging-curve literature on BPM/RAPM, draft-outcome studies, career-length
 summaries). Treat them as targets of the right order of magnitude, not as data.
@@ -238,6 +238,115 @@ Improvements / features
   the same" injuries would match NBA return-from-injury patterns (players often regain most athleticism in year 2). M.
 - **Pot uncertainty display**: store the P25-P75 range from `monteCarloPot` (already computed) and show a range for players ≤22. S.
 
+## Applied (2026-11)
+
+Everything below is in the code (grep the names given). Existing leagues: no stored rating is rewritten on load; the changes act on
+development from the next preseason (and on new leagues). Measurements: "before" = master before these changes, "after" = this branch;
+progression audit (`progressionAudit.script.test.ts`, newDefaults, 15 seasons, **seeds 1-3 pooled**), aging curves
+(`aging.script.test.ts`, 1,500 players, realistic + v2 + expanded) and the 30-season population model (`pop.script.test.ts`,
+newDefaults and allOn, seeds 1-3, seasons 25-29). The population model itself changed (item 3), so for the inflation check there are
+three columns: old development with the old model, **old development with the new full model** (the fair baseline), new development.
+
+### Status per item
+
+| # | Item | Status | Where |
+|---|---|---|---|
+| 1 | New leagues' top tail | **Done** (differently than proposed: see below) | `league/create/calibrateTopTail.ts` (`STEADY_STATE_TOP_OVRS`, `MAX_RAISE`), called from `createRandomPlayers.ts` |
+| 2 | Floor bias, realized targets | **Done** | `developSeason.basketball.ts` (`limitRatingStochastic`, `realisticPre`, `baseNoiseMean`), `realisticAging.basketball.ts` (tables are realized changes) |
+| 3 | Pop model runs the real preseason; one-signed parts balanced; games/82 for Career Aging losses | **Done** (mentoring was already zero-sum, verified) | `phase/preseasonDevelopment.ts` (used by `newPhasePreseason.ts` and `popModel.ts`), `careerAging.ts` (`getCareerAgingDevelopment`, `injuryAthleticLoss`) |
+| 4 | Pot calibration and jitter | **Done, no percentile change needed**; jitter fixed; cost measured | `develop.ts` (`NUM_SIMULATIONS` 30, `POT_PERCENTILE`, `potSeed`, `withRandom`) |
+| 5 | 23→24 cliff | **Partial**: smoothed (endurance/IQ taper over 23-26), but 23-25 grow +0.95/+0.60/+0.11, not ~1/yr (cut back to keep the league's top tail steady) | `realisticAging.basketball.ts` |
+| 6 | NaN / missing ratings | **Done** | `limitRating.ts` (NaN → 0), `develop.ts` `fillMissingRatings` |
+| 7 | Invariant tests | **Done** (11 tests) | `player/develop.test.ts` |
+| 8 | Peak 26-27 | **Done** | aging curve peak 25 → 27 (plateau 26-27) |
+| 9 | Mid-1st-round stars | **Not confirmed → not changed** | 3 seeds: 6-14 picks ever top-24 16% before, 11% after (NBA ~20%); seed noise and the crude "star" definition make it inconclusive, see below |
+| 10 | Stashed players' development | **Done** (work ethic and aging curve, centered with the league; overseas coaching = average level; no minutes analogue) | `draftStash/index.ts` `developStashed` |
+
+Smaller items: pot sims on their own seeded stream (**done**: `withRandom` + an `Rng` keyed by ratings/age/rates, so the same ratings
+always give the same pot and asking for pot draws nothing from `Math.random`; tested); `developSeason` module-level state (**done**:
+`calcBaseChange` returns `bustTail`, `baseNoTraits`, `baseNoCoach`); age-row cache staleness (**done**: `resetAgeRowsCache()`);
+work-ethic balancing by age (**done**: z centered per age band ≤24 / 25+ in `centerDevelopment`; the `dropScale` clamp is still
+not re-centered, it only bites at |z| > 1.4); two ratings rows per season (**partial**: `player/ratingsAt.ts` helper, used by the
+new report; existing `ratings.find(r => r.season === s)` callers were not migrated); real-players league long run (**not done**: no
+time on the shared machine; still recommended); ~10-season full-engine `longRun` (**not run**, same reason; the pop model now covers
+Career Aging, minutes, mentoring, staff plans and philosophy instead).
+
+Proposed features (all **done**): **Development Report** page (`/development_report`, `worker/views/developmentReport.ts`,
+`ui/views/DevelopmentReport.tsx`; mean devParts per player by team and by age group, linked from Player Ratings' "More" and the command
+palette; hidden with No Visible Ratings); **scouts' late-bloomer hunch** (`traits.ts` `lateBloomerHint`, shown under the player's
+Traits summary for players ≤24: late bloomers get it 40-80% of the time by scouting level, others 2-8%, seeded per player, so it
+informs without revealing the secret curve); **partial recovery after injuries** (Career Aging: 25% of a loss comes back the next
+preseason and 15% the one after, not for "never the same"; `INJURY_RECOVERY`, losses stored on the injury record as `ratingsLoss`);
+**pot range** for players ≤22 (25th-75th percentile of the simulated peaks, `ratings.potRange`, fuzzed like pot, under Potential on
+the player page).
+
+### How the main changes work
+
+- **Item 2.** `Math.floor` cost ~0.5 a rating a year. Realistic-Aging ages (23+) now round stochastically (`floor(x + random)`), and a
+  table entry is the *realized* mean yearly change: the age modifier is `target / 0.9 − noise mean(age) − base(age)` (0.9 = mean of
+  each rating's `uniform(0.4, 1.4)` scale). The tables were re-centred on the old realized changes, so ages 29+ develop as before in
+  expectation, and reshaped at 23-28. Stock ages (≤22) and leagues without Realistic Aging keep the floor and draw nothing extra
+  (`ovrV2.test.ts` "young players develop exactly like before" still passes). Where a rating's change limits clip (speed/jumping's +2
+  for young players, shooting/FT's −3 in the early 30s) the realized change differs from the table by up to ~0.3-0.8, as it always did;
+  the comments say so.
+- **Item 3.** `preparePreseasonDevelopment(players, season)` builds mentoring, work ethic/aging curve, Career Aging, staff plans and the
+  head coach's philosophy exactly as the phase does; the pop model calls it, writes synthetic minutes (by rank of ovr on the team, less
+  for games injured) so wear and the minutes term act, and takes Career Aging's injury loss when it's on. Reinvention and past-39
+  deltas are now centered over the players 27+; last season's Career Aging injury losses minus this preseason's recoveries are given
+  back evenly to everyone developing (zero-sum in rating points, tested). A long non-major injury now takes ratings with chance
+  games/82 (seeded); major injuries always do.
+- **Item 1.** Re-measured after the development changes, the picture flipped: an uncalibrated new league now starts with its best players
+  *below* the long run (seeds 1-2, top 5 at season 0: 77.5 76 75.5 74.5 71.5; seasons 15-29: 84.6 80.1 77.3 75.4 74.6). The quantile map
+  therefore moves the top 30 to the measured steady state both ways, raising by at most 4 ovr (no invented superstars).
+
+### Measured before → after
+
+Progression audit, ovr change by age (3 seeds pooled):
+
+| age | 21 | 22 | 23 | 24 | 25 | 26 | 27 | 28 | 29 | 30 | 31 | 32 | 33 | 34 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| before | +4.41 | +2.35 | +1.59 | +0.37 | +0.37 | −0.10 | −0.20 | −0.59 | −1.02 | −1.65 | −2.02 | −3.07 | −3.42 | −3.64 |
+| after | +4.37 | +2.42 | +0.95 | +0.60 | +0.11 | +0.32 | +0.16 | −0.09 | −1.22 | −1.90 | −2.13 | −3.20 | −3.32 | −3.51 |
+
+Per-rating change at 26 / 27 / 28 (target +0.4 for shooting and handling): fg +0.13/+0.18/+0.12 → +0.43/+0.50/+0.42; tp
++0.10/+0.14/+0.12 → +0.43/+0.41/+0.40; drb +0.19/+0.14/+0.15 → +0.47/+0.53/+0.47; pss +0.20/+0.18/+0.16 → +0.43/+0.44/+0.40. Endurance
+at 23/24/25: +5.00/−0.03/+0.02 → +2.29/+0.96/+0.06; oiq +2.56/+0.09/+0.09 → +1.28/+0.62/+0.21.
+
+Aging curve (no attrition), mean ovr 23-30: before 41.0 41.5 42.3 42.3 42.3 41.7 40.9 39.5 (peak 25) → after 40.4 40.9 41.6 41.7 41.8
+41.5 40.5 38.9 (**peak 27**); 33/35: 32.3/26.9 → 30.9/25.6. Peak age of players followed from ≤21 to ≥31: mean 26.3 / median 26 / 24% at
+≤24 → 26.5 / **27** / 20%.
+
+Draft outcomes (classes 1-10, 3 seeds; ever top-150 / ever top-24 / <3 roster seasons): 1-5 69% / 25% / 7% → 71% / 26% / 7%; 6-14
+57% / 16% / 14% → 57% / 11% / 14%; 15-30 42% / 6% / 25% → 37% / 5% / 29%; 2nd round 12% / 1% / 62% → 12% / 0% / 64%. Item 9 (one seed
+said 10% for 6-14) is 16% on three seeds before and 11% after: still below the NBA's ~20%, but within what three seeds and a top-24
+"star" cut can resolve; widening the upside would also raise the top tail item 1 calibrates against, so it was left alone.
+
+Pot: P(best ovr from that age to 29 ≥ pot at that age), ages 20/21/22/23/24: 26/26/26/28/26% → 31/29/30/30/27% (target ~25%, so the 75th
+percentile stays; the audit's −7.8 "pot error" is a skewed-distribution artifact: the median outcome sits well below P75). Best ovr by 27
+minus pot at 20: −6.6 → −5.1. Pot of the same ratings is now identical between calls (was ±2). Cost: league creation (newDefaults,
+3 runs) 7.34 s → 10.60 s (30 sims instead of 20, plus the calibration); accepted for now, `NUM_SIMULATIONS` is the knob.
+
+New league's top and league mean over 15 seasons (season 0 → 14, per seed): before top-1 88→76, 84→80, 85→79; top-10 73.1→70.2,
+75.1→74.5, 77.5→72.5; mean 51.4→49.2, 51.3→50.1, 52.0→50.0. After: top-1 82→78, 81→77, 82→84; top-10 74.4→75.0, 74.4→72.8, 74.5→75.6
+(no fade); mean 51.9→50.3, 51.4→50.0, 51.9→50.2 (the ~1.5 mean drop is the whole league, not the stars: new leagues start ~1.5 above the
+long-run mean, as before, docs/rating-inflation.md).
+
+30-season inflation check (seasons 25-29, 3 seeds; mean ovr / top-10 / players 75+):
+
+| config | old dev, old model | old dev, full model | new dev, full model |
+|---|---|---|---|
+| newDefaults | 50.34 / 75.6 / 6.0 | 50.79 / 76.2 / 5.3 | 49.72 / 72.9 / 3.1 |
+| allOn | 51.52 / 75.9 / 6.5 | 51.17 / 76.4 / 6.6 | 50.89 / 78.2 / 9.9 |
+
+Mean ovr within ±1.1 of the fair baseline in both configs; top-10 −3.3 (newDefaults) and +1.8 (allOn), opposite signs, so mostly seed
+noise (top-10 seed SD here is ~1.5-2), but the band is wider than before: worth more seeds before further tuning. No drift from
+season 10-14 to 25-29 beyond noise in any column. Invariants: 0 ratings out of [0, 100] or non-finite in ~27,000 player-seasons.
+
+Tests: `develop.test.ts` (new), `archetype.test.ts` (wiring check follows the helper), `expandedRatingsOff.fixture.json`
+re-recorded (pot sims no longer consume the game RNG, so generated leagues differ). Two GameSim tests that look for a specific event in a
+fixed-seed generated game (`endgame.test.ts` substitutions, `technicalFouls.test.ts` ejection) no longer find it, because generated
+teams changed; they are outside this work's area and need new seeds.
+
 ## How to reproduce
 
 ```
@@ -247,6 +356,9 @@ RA_AGING=1 RA_REALISTIC=1 RA_V2=1 RA_EXP=1 RA_N=1500 node_modules/.bin/vitest ru
 RUN_PROG_AUDIT=1 PA_SEASONS=15 PA_CONFIG=newDefaults PA_SEED=1 PA_OUT=/tmp/pa.json \
   node_modules/.bin/vitest run --project basketball src/test/ratingInflation/progressionAudit.script.test.ts
 ```
+
+Add `PA_NO_CALIBRATE=1` to see a new league's top tail as generated (item 1). Timing of league creation:
+`RUN_DEV_TIMING=1 DT_REPS=3 DT_OUT=/tmp/t.txt vitest run --project basketball src/test/ratingInflation/devTiming.script.test.ts`.
 
 The analysis (per-age Δovr, peaks, draft outcomes, pot error, career lengths) was a short Python script over that JSON; the numbers
 above are from one seed — re-run with 3 seeds before tuning anything.
