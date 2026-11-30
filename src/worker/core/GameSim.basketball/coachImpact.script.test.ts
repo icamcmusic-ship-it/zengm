@@ -45,8 +45,9 @@ const SETTINGS = {
 
 // The average ratings of the league's top and bottom 5% of head coaches by ovr (coachDrift.script.test.ts, 4 seeds x 30 seasons): offense,
 // defense, motivation and game management (profile.mgmt)
-const ELITE = { off: 65, def: 63, mot: 62, mgmt: 63 };
-const POOR = { off: 46, def: 44, mot: 44, mgmt: 53 };
+// (mgmt with MGMT_SPREAD 1.4, coaching audit C1: 50 + 1.4 x (63 - 50) and 50 + 1.4 x (53 - 50))
+const ELITE = { off: 65, def: 63, mot: 62, mgmt: 68 };
+const POOR = { off: 46, def: 44, mot: 44, mgmt: 54 };
 
 const simWith = (league, idx, head) => {
 	const sims = league.map((t, i) => {

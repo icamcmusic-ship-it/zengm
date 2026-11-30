@@ -588,6 +588,9 @@ const seededGauss = (random: () => number) => {
 	return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
 };
 
+// Coaching audit C1: game management's spread around 50 (1 before). Elite/poor head coaches (top/bottom 5% by ovr) were 63/53
+export const MGMT_SPREAD = 1.4;
+
 /**
  * A coach's profile from his style, ratings and name, with no random draws (a seeded stream from the coach's identity). Used for coaches
  * generated before the setting existed (migration) and for new coaches (with the league's current system trends).
@@ -649,13 +652,17 @@ export const deriveCoachProfile = (
 			0.4,
 		),
 		background,
+		// (coaching audit C1: the spread around 50 widened by MGMT_SPREAD, so game management separates coaches)
 		mgmt: Math.round(
 			clamp(
-				0.4 * ratings.mot +
-					0.3 * ratings.off +
-					0.3 * ratings.def +
-					4 +
-					noise(9),
+				50 +
+					MGMT_SPREAD *
+						(0.4 * ratings.mot +
+							0.3 * ratings.off +
+							0.3 * ratings.def +
+							4 +
+							noise(9) -
+							50),
 				5,
 				95,
 			),
@@ -1022,11 +1029,12 @@ export const FIT_MAKE_FACTOR = 0.004;
 // Strengths: offense/defense ratings of the head coach and coordinator ((x - 50) / 15, bounded +-2): make probability per unit. 0.0015
 // before (and no MOTIVATION_MAKE_FACTOR), when an elite head coach (the league's top 5%) was worth 1.2 wins (SE 0.6) a season more
 // than a poor one (bottom 5%) with the same roster; now 5.3 (SE 0.6; COACH_IMPACT=1 coachImpact.script.test.ts, 180 rosters x 40 games
-// each way), still under roster talent
-export const STRENGTH_MAKE_FACTOR = 0.0055;
+// each way), still under roster talent. Coaching audit C1 (docs/audit-coaching.md, Applied): 0.0055 -> 0.007 and motivation 0.0025 ->
+// 0.003, with game management's generated spread widened (MGMT_SPREAD): elite - poor 5.0 (SE 0.9) -> 7.3 (SE 0.75), 4 leagues
+export const STRENGTH_MAKE_FACTOR = 0.007;
 // The head coach's motivation ((x - 50) / 15): make probability per unit at both ends (effort and focus over the whole game, on top of
 // the late-game effect)
-export const MOTIVATION_MAKE_FACTOR = 0.0025;
+export const MOTIVATION_MAKE_FACTOR = 0.003;
 // A new system not yet installed costs this much (make probability, both ends) at the start
 export const INSTALL_MAKE_PENALTY = 0.005;
 // How far tendencies go in the first game with a new system (then ramp up to full)
@@ -1156,7 +1164,7 @@ export const coachSimEffects = ({
 			MOTIVATION_MAKE_FACTOR * motivation -
 			0.004 * fouls +
 			INSTALL_MAKE_PENALTY * (1 - k),
-		clutchMake: 0.006 * z(profile.mgmt) + 0.003 * z(head.mot),
+		clutchMake: 0.008 * z(profile.mgmt) + 0.003 * z(head.mot),
 		clutchUsage: 1 + 0.35 * profile.closing,
 		burnTimeout: profile.timeouts > 0.4,
 		foulWindow: 27 + 6 * clamp((profile.mgmt - 50) / 30, -1, 1),
