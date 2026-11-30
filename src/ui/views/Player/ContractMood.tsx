@@ -34,6 +34,7 @@ const COMPONENT_LABELS: Record<keyof MoodSnapshot["components"], string> = {
 	coachFit: "Coach & system",
 	coachRel: "Coach relationship",
 	rolePromise: "Promised role",
+	allStar: "All-Star",
 };
 
 // Tiny line chart, values plotted left to right. A dashed line marks 0.

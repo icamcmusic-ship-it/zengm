@@ -352,6 +352,9 @@ const play = async (
 		const updateEvents: UpdateEvents = ["gameSim"];
 
 		if (dayOver) {
+			// All-Star ballot returns before the break (basketball, allStarVote)
+			await allStar.updateBallotReturns(conditions);
+
 			local.minFractionDiffs = undefined;
 
 			const healedTexts: string[] = [];

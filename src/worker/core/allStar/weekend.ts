@@ -23,6 +23,12 @@ const hashString = (s: string) => {
 export const weekendRandom = (season: number, key: string) =>
 	makeSeededRandom(saltedSeed(hashString(`allStarWeekend|${season}|${key}`)));
 
+// Healthy by game day: an All-Star out this many games or fewer when the teams are picked keeps his spot and plays (the game
+// itself lets him play through it, game/loadTeams.ts). Longer injuries are replaced as before
+export const ALL_STAR_HEALTHY_GAMES = 2;
+export const healthyByGameDay = (p: { injury: { gamesRemaining: number } }) =>
+	p.injury.gamesRemaining <= ALL_STAR_HEALTHY_GAMES;
+
 // Guards are backcourt, everyone else (wings, forwards, centers) frontcourt, like the NBA's ballot
 export const courtOf = (pos: string): "backcourt" | "frontcourt" =>
 	pos === "PG" || pos === "SG" || pos === "G" ? "backcourt" : "frontcourt";

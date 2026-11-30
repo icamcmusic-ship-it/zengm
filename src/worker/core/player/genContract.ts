@@ -1,3 +1,4 @@
+import { allStarContractFactor } from "../allStar/careerEffects.ts";
 import { g, helpers } from "../../util/index.ts";
 import type {
 	FlatContractInfo,
@@ -52,6 +53,9 @@ const genContract = (
 			factor *
 			(g.get("maxContract") - g.get("minContract")) +
 		g.get("minContract");
+
+	// All-Star selections in the last few seasons ask a little more (allStarCareerEffects, bounded)
+	amount *= allStarContractFactor(p);
 
 	if (randomizeAmount) {
 		amount *= helpers.bound(realGauss(1, 0.1), 0, 2); // Randomize

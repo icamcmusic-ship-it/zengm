@@ -135,6 +135,45 @@ export type AllStarPlayer = {
 	// Vote selection (allStarVote): voted in as a starter, or named by the commissioner in place of an injured All-Star
 	starter?: true;
 	replacement?: true;
+	// The injured All-Star he replaces (pid), for the news and the vote page
+	replacing?: number;
+	// The commissioner's honorary pick (allStarHonorary)
+	honorary?: true;
+};
+
+// A snub (basketball): one of the best players by value, healthy, not picked
+export type AllStarSnub = {
+	pid: number;
+	tid: number;
+	name: string;
+	cid: number;
+	// Rank by value (2.5 x EWA + WS) among players who've played enough
+	valueRank: number;
+	ppg: number;
+};
+
+// One set of ballot returns before the All-Star break (allStarVote): the top of each ballot so far
+export type AllStarBallotReturn = {
+	season: number;
+	// 1, 2, 3: first, second, third returns
+	num: number;
+	// Team games played when counted
+	gp: number;
+	rows: AllStarVoteRow[];
+};
+
+// Facts about this year's selections, for news and the newspaper (basketball)
+export type AllStarStorylines = {
+	firstTimers: { pid: number; tid: number; name: string }[];
+	oldest?: { pid: number; tid: number; name: string; age: number };
+	youngest?: { pid: number; tid: number; name: string; age: number };
+	// Teams with 3 or more All-Stars
+	bigThrees: { tid: number; pids: number[] }[];
+	// Teams with no All-Star, and the best team among them
+	numTeamsWithNone: number;
+	bestTeamWithNone?: { tid: number; winp: number };
+	// The player with the most career selections (including this one)
+	mostSelections?: { pid: number; tid: number; name: string; count: number };
 };
 
 // One row of the All-Star vote (allStarVote, basketball): the fans' votes and each electorate's rank (1 = first), no ratings
@@ -151,7 +190,11 @@ export type AllStarVoteRow = {
 	mediaRank: number;
 	// Weighted rank: fans 50%, players 25%, media 25% (lower is better)
 	score: number;
+	// The coaches' rank (players' and media's ranks with the team's record), for the reserves. Missing in old leagues
+	coachRank?: number;
 	selected?: "starter" | "reserve" | "replacement";
+	// The injured All-Star he replaced (pid)
+	replacing?: number;
 };
 
 // A short box score for the weekend's exhibition games that aren't stored as games (Rising Stars, the tournament's semifinals)
@@ -209,6 +252,9 @@ type DunkResult = {
 	// Index of dunk.players
 	index: number;
 
+	// The five judges' scores (allStarDunkJudges), summing to score. Missing in old leagues
+	judges?: number[];
+
 	// Last attempt is the first successful one
 	attempts: DunkAttempt[];
 
@@ -223,6 +269,10 @@ type ThreeRack = boolean[];
 export type ThreeResult = {
 	index: number;
 	racks: ThreeRack[];
+	// allStarThreeMoneyRack: the rack (0-4) of all money balls the shooter chose, and the two deep "starry" balls (3 points
+	// each), shot after the fifth rack. Missing in old leagues
+	moneyRack?: number;
+	starry?: boolean[];
 };
 
 export type AllStars = {
@@ -264,6 +314,11 @@ export type AllStars = {
 		// 2 players each because you can't jump over yourself, but the tallest/shortest player might be a contestant
 		pidsTall: [number, number];
 		pidsShort: [number, number];
+
+		// allStarDunkJudges: five judges, a repeat-dunk penalty (missing in old leagues)
+		judges?: true;
+		// Invited stars who declined (names, for the page and the news)
+		declined?: AllStarPlayer[];
 	};
 
 	three?: {
@@ -278,10 +333,37 @@ export type AllStars = {
 
 		// Index of players array above. Undefined if still in progress
 		winner?: number;
+
+		// allStarThreeMoneyRack: each shooter picks a money-ball rack and shoots two starry balls (missing in old leagues)
+		moneyBall?: true;
 	};
 
 	// The All-Star vote (allStarVote, basketball): the top of each ballot
 	votes?: AllStarVoteRow[];
+
+	// Missing in old leagues (docs/allstar-ideas.md Applied):
+	// The best healthy players left off, by value
+	snubs?: AllStarSnub[];
+	// The ballot returns announced before the break
+	ballotReturns?: AllStarBallotReturn[];
+	storylines?: AllStarStorylines;
+	// Captains draft (Draft format): the order players were picked, captains first
+	draftOrder?: number[];
+	// Legends game (allStarLegends): retired greats, two teams
+	legends?: {
+		teamNames: [string, string];
+		teams: [AllStarPlayer[], AllStarPlayer[]];
+		game?: AllStarMiniGame;
+	};
+	// Rising Stars tournament (allStarRisingStarsFormat "tournament"): four teams, two semifinals to 40, a final to 25
+	risingStarsTournament?: {
+		teamNames: string[];
+		teams: AllStarPlayer[][];
+		games: AllStarMiniGame[];
+		winner?: number;
+	};
+	// Skills challenge, team format (allStarSkillsFormat "teams"): the teams of three, by index into skills.players
+	skillsTeams?: { name: string; indexes: number[] }[];
 
 	// Rising Stars game (allStarRisingStars, basketball): first- and second-year players
 	risingStars?: {
@@ -864,13 +946,32 @@ export type GameAttributesLeague = NativeFeatureGameAttributes & {
 
 	allStarGame: number | null;
 	allStarNum: number;
-	allStarType: "draft" | "byConf" | "top" | "tournament";
+	allStarType: "draft" | "byConf" | "top" | "tournament" | "usaWorld";
 	allStarDunk: boolean;
 	allStarThree: boolean;
 	// All-Star weekend (basketball): the fan/player/media vote with position slots, the Rising Stars game and the skills challenge
 	allStarVote: boolean;
 	allStarRisingStars: boolean;
 	allStarSkills: boolean;
+	// All-Star options (basketball, docs/allstar-ideas.md Applied): "fans" is the 50/25/25 fan/player/media vote, "merit" players and
+	// media only
+	allStarVoteFormat: "fans" | "merit";
+	// Weight of the team's record on the coaches' (reserves) ballot, 0-1
+	allStarTeamSuccess: number;
+	// All-Star selections and snubs feed mood, contract asks and the AI's trade value (bounded)
+	allStarCareerEffects: boolean;
+	// Legends game: retired league greats, the night before the All-Star Game
+	allStarLegends: boolean;
+	allStarSkillsFormat: "individual" | "teams";
+	allStarRisingStarsFormat: "classes" | "tournament";
+	// The commissioner's honorary pick: an aging star in what may be his final season
+	allStarHonorary: boolean;
+	// Three-point contest: a money-ball rack chosen by the shooter and two deep "starry" balls worth 3
+	allStarThreeMoneyRack: boolean;
+	// Dunk contest: five judges scoring 6-10, a repeat-dunk penalty
+	allStarDunkJudges: boolean;
+	// Ballot returns of the current season's All-Star vote, before the break (cleared when the All-Stars are picked)
+	allStarBallotReturns: AllStarBallotReturn[] | undefined;
 	alwaysShowCountry: boolean;
 	autoExpand:
 		| {
@@ -1460,6 +1561,9 @@ export type MoodComponents = {
 	// Coach Decisions: a role promised to him (kept or broken), or offered in the negotiation. 0 with the setting off (missing in old
 	// mood snapshots)
 	rolePromise: number;
+	// All-Star (allStarCareerEffects): picked this season (+), or snubbed (-). 0 with the setting off (missing in old mood
+	// snapshots)
+	allStar: number;
 	custom?: {
 		text: string;
 		amount: number;

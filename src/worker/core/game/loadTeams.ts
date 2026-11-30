@@ -69,6 +69,7 @@ import {
 	tieredBadgeSimOn,
 } from "../player/tieredBadges.ts";
 import { isValidSubArray, SUB_INDEX } from "../../../common/subRatings.ts";
+import { ALL_STAR_HEALTHY_GAMES } from "../allStar/weekend.ts";
 import { careerAgingOn, oldAgeMinutesCap } from "../player/careerAging.ts";
 import {
 	PBP_BADGE_KEYS,
@@ -994,7 +995,8 @@ const loadTeams = async (
 			teams[tid] = await processTeam(
 				{
 					tid,
-					playThroughInjuries: [0, 0],
+					// Healthy by game day: an All-Star out a game or two still plays (allStar/weekend.ts)
+					playThroughInjuries: [ALL_STAR_HEALTHY_GAMES, ALL_STAR_HEALTHY_GAMES],
 					depth,
 				},
 				{

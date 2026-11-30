@@ -500,7 +500,7 @@ export type NPAllStarLine = NPAllStarPlayer & {
 };
 
 export type NPAllStar = {
-	format: "draft" | "byConf" | "top" | "tournament";
+	format: "draft" | "byConf" | "top" | "tournament" | "usaWorld";
 	teamNames: [string, string];
 	gid?: number;
 	score?: [number, number];

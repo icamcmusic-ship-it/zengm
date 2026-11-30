@@ -1,3 +1,4 @@
+import { allStarMood, careerEffectsOn } from "../allStar/careerEffects.ts";
 import { featureOn } from "../../util/nativeFeatures.ts";
 import { finances } from "../index.ts";
 import { PHASE, PLAYER } from "../../../common/constants.ts";
@@ -171,6 +172,7 @@ const moodComponents = async (
 		coachFit: 0,
 		coachRel: 0,
 		rolePromise: 0,
+		allStar: 0,
 	};
 
 	if (p.customMoodItems) {
@@ -433,6 +435,17 @@ const moodComponents = async (
 				offered = negotiation?.rolePromise;
 			}
 			components.rolePromise = rolePromiseMood(p.rolePromise, tid, offered);
+		}
+	}
+
+	{
+		// ALL-STAR: picked this season, or snubbed (allStarCareerEffects)
+		if (careerEffectsOn()) {
+			components.allStar = allStarMood(
+				p,
+				await idb.cache.allStars.get(season),
+				season,
+			);
 		}
 	}
 

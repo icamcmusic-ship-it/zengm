@@ -40,6 +40,7 @@ const draftOne = async (
 
 	if (pick) {
 		allStars.teams[teamInd].push(pick);
+		allStars.draftOrder?.push(pick.pid);
 		allStars.remaining = allStars.remaining.filter((p) => p.pid !== pick.pid);
 	}
 

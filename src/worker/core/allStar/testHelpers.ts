@@ -5,7 +5,7 @@ import { orderBy } from "../../../common/utils.ts";
 import { idb } from "../../db/index.ts";
 import { g } from "../../util/index.ts";
 import { isEligible } from "./create.ts";
-import { courtOf } from "./weekend.ts";
+import { courtOf, healthyByGameDay } from "./weekend.ts";
 
 // Everyone named an All-Star this season: both teams, the tournament's four teams and the ones left out (injured, undrafted)
 export const allEntries = (allStars: AllStars) => {
@@ -64,7 +64,7 @@ export const checkInvariants = async (
 		if (!isEligible(p)) {
 			problems.push(`ineligible player ${entry.pid} (tid ${p.tid})`);
 		}
-		if (p.injury.gamesRemaining > 0 && stage !== "final") {
+		if (!healthyByGameDay(p) && stage !== "final") {
 			problems.push(`injured player ${entry.pid} would play`);
 		}
 		if (p.tid !== entry.tid) {
@@ -78,8 +78,9 @@ export const checkInvariants = async (
 	// game is called off before it's played if a side can't field a lineup)
 	const numHealthyCandidates = (
 		await idb.cache.players.indexGetAll("playersByTid", [0, Infinity])
-	).filter((p) => isEligible(p) && p.injury.gamesRemaining === 0).length;
-	const numPlaying = playingEntries(allStars).length;
+	).filter((p) => isEligible(p) && healthyByGameDay(p)).length;
+	// The honorary pick (allStarHonorary) is one extra
+	const numPlaying = playingEntries(allStars).filter((p) => !p.honorary).length;
 	const expected = Math.min(2 * allStarNum, numHealthyCandidates);
 	if (stage === "selection" && numPlaying !== expected) {
 		problems.push(`${numPlaying} playing All-Stars, expected ${expected}`);
@@ -94,8 +95,14 @@ export const checkInvariants = async (
 			`${numPlaying} playing All-Stars after replacements, expected ${expected}`,
 		);
 	}
-	if (allStars.type === "byConf" || allStars.type === "top") {
-		const [a, b] = allStars.teams.map((t) => t.length);
+	if (
+		allStars.type === "byConf" ||
+		allStars.type === "top" ||
+		allStars.type === "usaWorld"
+	) {
+		const [a, b] = allStars.teams.map(
+			(t) => t.filter((p) => !p.honorary).length,
+		);
 		if (
 			numPlaying >= 2 * allStarNum &&
 			(a !== allStarNum || b !== allStarNum)

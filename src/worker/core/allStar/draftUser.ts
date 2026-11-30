@@ -14,6 +14,7 @@ const draftUser = async (pid: number): Promise<boolean> => {
 
 	const teamInd = allStars.teams[0].length > allStars.teams[1].length ? 1 : 0;
 	allStars.teams[teamInd].push(pick);
+	allStars.draftOrder?.push(pick.pid);
 	allStars.remaining = allStars.remaining.filter((p) => p.pid !== pick.pid);
 
 	if (allStars.remaining.every(({ injured }) => injured)) {

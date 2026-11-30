@@ -16,11 +16,25 @@ import { isCollege } from "../college/isCollege.ts";
 import { isRedshirting } from "../college/redshirt.ts";
 import {
 	castVotes,
+	coachKey,
 	selectFromVotes,
 	slotsFor,
 	type VoteCandidate,
 } from "./vote.ts";
-import { courtOf, dunkTalent, threeTalent, weekendRandom } from "./weekend.ts";
+import {
+	courtOf,
+	dunkTalent,
+	healthyByGameDay,
+	threeTalent,
+	weekendRandom,
+} from "./weekend.ts";
+import {
+	applyCaptainsByVote,
+	finishSelection,
+	pickDunkers,
+	pickHonorary,
+} from "./selectionExtras.ts";
+import { pickLegends } from "./legends.ts";
 import { pickRisingStars } from "./risingStars.ts";
 import { pickSkillsField } from "./skills.ts";
 
@@ -137,7 +151,7 @@ export const getAllStarCandidates = async () => {
 		await idb.cache.players.indexGetAll("playersByTid", [0, Infinity])
 	).filter((p) => isEligible(p));
 	const players = await player.formatAll(playersAll, {
-		attrs: ["pid", "firstName", "name", "tid", "injury"],
+		attrs: ["pid", "firstName", "name", "tid", "injury", "born"],
 		ratings: ["pos", "ovr"],
 		stats: bySport({
 			baseball: [
@@ -291,12 +305,22 @@ const dunkInvite = (p: Player, season: number) => {
 	}
 	const rimPerGame = gp > 0 ? rim / gp : 0;
 	const age = season - p.born.year;
+	// The dunk rating itself counts as much as the whole above-the-rim talent (which leans on jumping), and volume at the rim
+	// and youth only break ties between good dunkers
+	const dnk = (p.ratings.at(-1) as unknown as { dnk: number }).dnk;
 	return (
-		dunkTalent(p) +
-		1.5 * Math.min(6, rimPerGame) +
-		0.4 * helpers.bound(27 - age, -5, 5)
+		0.5 * dunkTalent(p) +
+		0.5 * dnk +
+		0.6 * Math.min(6, rimPerGame) +
+		0.25 * helpers.bound(27 - age, -5, 5)
 	);
 };
+
+// Three-point contest: the stats spots need at least this 3P% this season
+const THREE_STATS_MIN_PCT = 0.36;
+
+// The top of each ballot kept for the vote page, at each court (besides everyone picked)
+const VOTE_ROWS_SHOWN = 25;
 
 // Share of his team's games a player must have played to be on the All-Star ballot (once teams have played 10 games)
 export const MIN_GP_FRAC = 0.4;
@@ -305,12 +329,19 @@ export const MIN_GP_FRAC = 0.4;
 // the league votes for 2 x allStarNum. Injured picks stay All-Stars (listed as injured) and the commissioner names the next
 // healthy player at the same court from the coaches' order. Returns undefined if a ballot can't fill its team with healthy
 // players (a tiny league), so the old stats pick runs instead.
-const pickByVote = async (
+// The ballots of the vote: one per conference (or group), or one for the league. Also used for the ballot returns before the
+// break (ballotReturns.ts). Undefined when two ballots were wanted but there aren't two
+export const buildBallots = async (
 	candidates: Awaited<ReturnType<typeof getAllStarCandidates>>,
 	allStarNum: number,
 	numConfs: number,
+	// USA vs World: the two ballots are the two groups (0, 1) instead of the conferences
+	groupOf?: (c: (typeof candidates)[number]) => number,
 ) => {
 	const season = g.get("season");
+	if (groupOf) {
+		numConfs = 2;
+	}
 	const teamSeasons = await idb.cache.teamSeasons.indexGetAll(
 		"teamSeasonsBySeasonTid",
 		[[season], [season, "Z"]],
@@ -345,7 +376,11 @@ const pickByVote = async (
 			pid: c.pid,
 			tid: c.tid,
 			name: c.name,
-			cid: numConfs === 2 ? (cidByTid.get(c.tid) ?? -1) : -1,
+			cid: groupOf
+				? groupOf(c)
+				: numConfs === 2
+					? (cidByTid.get(c.tid) ?? -1)
+					: -1,
 			court: courtOf(c.ratings.pos),
 			value: noGames ? -i : 2.5 * (c.stats.ewa ?? 0) + (c.stats.ws ?? 0),
 			ppg: noGames ? -i : gp > 0 ? (c.stats.pts ?? 0) : 0,
@@ -354,7 +389,7 @@ const pickByVote = async (
 			teamHype: ts?.hype ?? 0.5,
 			teamPop: ts?.pop ?? 1,
 			prevAllStars,
-			healthy: c.injury.gamesRemaining === 0,
+			healthy: healthyByGameDay(c),
 		});
 	}
 
@@ -370,6 +405,21 @@ const pickByVote = async (
 	if (numConfs === 2 && ballots.length !== 2) {
 		return;
 	}
+	return { ballots, byConf: numConfs === 2, maxTeamGp };
+};
+
+const pickByVote = async (
+	candidates: Awaited<ReturnType<typeof getAllStarCandidates>>,
+	allStarNum: number,
+	numConfs: number,
+	groupOf?: (c: (typeof candidates)[number]) => number,
+) => {
+	const season = g.get("season");
+	const built = await buildBallots(candidates, allStarNum, numConfs, groupOf);
+	if (!built) {
+		return;
+	}
+	const { ballots } = built;
 
 	const rand = weekendRandom(season, "vote");
 	const remaining: AllStarPlayer[] = [];
@@ -379,12 +429,15 @@ const pickByVote = async (
 	const orderIndex = new Map(candidates.map((c, i) => [c.pid, i]));
 	for (const ballot of ballots) {
 		const healthyByPid = new Map(ballot.rows.map((r) => [r.pid, r.healthy]));
-		const voteRows = castVotes(ballot.rows, rand);
+		const voteRows = castVotes(ballot.rows, rand, {
+			format: g.get("allStarVoteFormat"),
+			teamSuccess: g.get("allStarTeamSuccess"),
+		});
 		const picked = selectFromVotes(voteRows, ballot.num, ballot.starters);
 		const used = new Set(picked.map((r) => r.pid));
 		const coachOrder = orderBy(
 			voteRows,
-			[(r) => r.playerRank + r.mediaRank, "fanRank", "pid"],
+			[coachKey, "fanRank", "pid"],
 			["asc", "asc", "asc"],
 		);
 		const out: AllStarPlayer[] = [];
@@ -418,11 +471,13 @@ const pickByVote = async (
 			if (replacement) {
 				used.add(replacement.pid);
 				replacement.selected = "replacement";
+				replacement.replacing = row.pid;
 				out.push({
 					pid: replacement.pid,
 					tid: replacement.tid,
 					name: replacement.name,
 					replacement: true,
+					replacing: row.pid,
 				});
 				healthyPids.add(replacement.pid);
 				numHealthy += 1;
@@ -442,7 +497,7 @@ const pickByVote = async (
 				["score", "pid"],
 				["asc", "asc"],
 			);
-			for (const r of byScore.slice(0, 10)) {
+			for (const r of byScore.slice(0, VOTE_ROWS_SHOWN)) {
 				shown.add(r.pid);
 			}
 		}
@@ -457,7 +512,7 @@ const pickByVote = async (
 		remaining,
 		votes: orderBy(votes, ["cid", "score", "pid"], ["asc", "asc", "asc"]),
 		healthyPids,
-		byConf: numConfs === 2,
+		byConf: built.byConf,
 	};
 };
 
@@ -503,7 +558,7 @@ const create = async (conditions: Conditions) => {
 				name: p.name,
 			};
 
-			const healthy = p.injury.gamesRemaining === 0;
+			const healthy = healthyByGameDay(p);
 
 			if (healthy) {
 				healthyPids.add(p.pid);
@@ -700,17 +755,30 @@ const create = async (conditions: Conditions) => {
 	}
 
 	// Basketball, the All-Star vote: fans, players and media, with position slots and a minimum of games
+	if (__SPORT !== "basketball" && allStarType === "usaWorld") {
+		allStarType = "top";
+	}
+	// USA vs World (basketball): two groups by birth country, picked like two conferences
+	const usaGroup = (p: { born: { loc: string } }) =>
+		helpers.getCountry(p.born.loc) === "USA" ? 0 : 1;
+	const byGroups = allStarType === "byConf" || allStarType === "usaWorld";
+
 	if (__SPORT === "basketball" && g.get("allStarVote")) {
-		const voted = await pickByVote(sortedPlayers, allStarNum, confs.length);
+		const voted = await pickByVote(
+			sortedPlayers,
+			allStarNum,
+			confs.length,
+			allStarType === "usaWorld" ? usaGroup : undefined,
+		);
 		if (voted) {
 			allStars.remaining = voted.remaining;
 			allStars.votes = voted.votes;
 			healthyPids = voted.healthyPids;
 			pickedAllStars = true;
-			if (allStarType === "byConf" && !voted.byConf) {
+			if (byGroups && !voted.byConf) {
 				allStarType = "top";
 			}
-			if (allStarType !== "byConf") {
+			if (allStarType !== "byConf" && allStarType !== "usaWorld") {
 				// One list, best first, for the draft and mixed teams
 				const orderIndex = new Map(sortedPlayers.map((p, i) => [p.pid, i]));
 				allStars.remaining = orderBy(
@@ -722,7 +790,10 @@ const create = async (conditions: Conditions) => {
 		}
 	}
 
-	if (allStarType === "byConf" && !pickedAllStars) {
+	if (
+		(allStarType === "byConf" || allStarType === "usaWorld") &&
+		!pickedAllStars
+	) {
 		// Try byConf, but if it fails, fall back on top
 		const cidsByTid: Record<number, number> = {};
 		const teams = await idb.cache.teams.getAll();
@@ -732,7 +803,7 @@ const create = async (conditions: Conditions) => {
 
 		const grouped = Map.groupBy(
 			sortedPlayers.filter((p) => p.tid >= 0),
-			(p) => cidsByTid[p.tid]!,
+			(p) => (allStarType === "usaWorld" ? usaGroup(p) : cidsByTid[p.tid]!),
 		);
 
 		// Sorting is to make sure lowest cid is first
@@ -810,9 +881,16 @@ const create = async (conditions: Conditions) => {
 	}
 
 	if (allStarType === "draft") {
+		// Captains: the top two fan vote-getters (one per conference with two ballots), as in the NBA's draft format
+		applyCaptainsByVote(allStars, healthyPids);
+		allStars.draftOrder = [];
+
 		// Pick two captains
 		for (const team of allStars.teams) {
 			assignTopPlayerToTeam(team);
+			if (team[0]) {
+				allStars.draftOrder.push(team[0].pid);
+			}
 		}
 
 		const getTeamName = (teamPlayers: (typeof allStars)["teams"][number]) => {
@@ -866,20 +944,26 @@ const create = async (conditions: Conditions) => {
 			targetFinal: 25,
 		};
 		allStars.teamNames = ["Semifinal 1 winner", "Semifinal 2 winner"];
-	} else if (allStarType === "byConf") {
+	} else if (allStarType === "byConf" || allStarType === "usaWorld") {
 		// First half of allStars.remaining is 1st conference, second half is 2nd conference
 		for (const i of [0, 1] as const) {
 			while (allStars.teams[i].length < allStarNum) {
-				assignTopPlayerToTeam(allStars.teams[i]);
+				if (!assignTopPlayerToTeam(allStars.teams[i])) {
+					break;
+				}
 			}
 		}
 
-		// Order by cid ascending, same as players
-		const confNames = orderBy(Object.values(confs), "cid", "asc").map(
-			(conf) => conf.name,
-		);
-		allStars.teamNames[1] = `${confNames[1]}`;
-		allStars.teamNames[0] = `${confNames[0]}`;
+		if (allStarType === "usaWorld") {
+			allStars.teamNames = ["USA", "World"];
+		} else {
+			// Order by cid ascending, same as players
+			const confNames = orderBy(Object.values(confs), "cid", "asc").map(
+				(conf) => conf.name,
+			);
+			allStars.teamNames[1] = `${confNames[1]}`;
+			allStars.teamNames[0] = `${confNames[0]}`;
+		}
 	} else {
 		// Alternate team assignment when going through list of players, in snake fashion. With too few players for a full
 		// game this still keeps the two sides within one player of each other (fewer per team); if that's still not enough
@@ -903,6 +987,11 @@ const create = async (conditions: Conditions) => {
 
 	allStars.type = allStarType;
 
+	// The commissioner's honorary pick (allStarHonorary): an aging star, maybe in his final season, added to a team
+	if (__SPORT === "basketball" && g.get("allStarHonorary")) {
+		await pickHonorary(allStars, sortedPlayers, conditions);
+	}
+
 	if (__SPORT === "basketball") {
 		const season = g.get("season");
 		const lastYear = await idb.merged.allStars.get(season - 1);
@@ -921,21 +1010,13 @@ const create = async (conditions: Conditions) => {
 		).filter((p) => isEligible(p));
 
 		if (g.get("allStarDunk")) {
-			const dunkers = orderBy(
-				activePlayers.filter((p) => p.injury.gamesRemaining === 0),
-				[
-					(p) => (p.pid === prevWinnerDunk ? 1 : 0),
-					(p) => dunkInvite(p, season),
-					(p) => p.pid,
-				],
-				["desc", "desc", "asc"],
-			)
-				.slice(0, g.get("numPlayersDunk"))
-				.map((p) => ({
-					pid: p.pid,
-					tid: p.tid,
-					name: `${p.firstName} ${p.lastName}`,
-				}));
+			const { dunkers, declined } = pickDunkers(
+				activePlayers,
+				season,
+				prevWinnerDunk,
+				g.get("numPlayersDunk"),
+				dunkInvite,
+			);
 
 			if (dunkers.length >= MIN_PLAYERS_CONTEST) {
 				shuffle(dunkers);
@@ -983,12 +1064,19 @@ const create = async (conditions: Conditions) => {
 						orderedByHeight[longIndexes[1]]!.pid,
 					],
 				};
+				if (g.get("allStarDunkJudges")) {
+					allStars.dunk.judges = true;
+				}
+				if (declined.length > 0) {
+					allStars.dunk.declined = declined;
+				}
 			}
 		}
 
 		if (g.get("allStarThree")) {
 			// Half qualify by taking a lot of threes. Half qualify by ratings (plus any stats spots nobody qualifies for yet, early in the season).
-			const numStats = Math.floor(g.get("numPlayersThree") / 2);
+			// 40% by stats, 60% by shooting (docs/allstar-ideas.md: invitees with tp 53-67 got in on volume)
+			const numStats = Math.floor(0.4 * g.get("numPlayersThree"));
 
 			// This regular season's threes. To qualify on stats he needs at least one attempt per team game so far (about the
 			// most games anyone has played), then it's makes, with 3P% as the tiebreaker
@@ -1004,7 +1092,9 @@ const create = async (conditions: Conditions) => {
 				activePlayers.filter(
 					(p) =>
 						p.injury.gamesRemaining === 0 &&
-						threesByPid.get(p.pid)!.tpa >= minAttempts,
+						threesByPid.get(p.pid)!.tpa >= minAttempts &&
+						// A volume shooter still has to shoot it well
+						threesByPid.get(p.pid)!.tpp >= THREE_STATS_MIN_PCT,
 				),
 				[
 					(p) => threesByPid.get(p.pid)!.tp,
@@ -1045,6 +1135,9 @@ const create = async (conditions: Conditions) => {
 				shuffle(shooters);
 
 				allStars.three = {
+					...(g.get("allStarThreeMoneyRack")
+						? { moneyBall: true as const }
+						: {}),
 					players: shooters,
 					rounds: [
 						// First round
@@ -1069,6 +1162,13 @@ const create = async (conditions: Conditions) => {
 		if (g.get("allStarRisingStars") && !isCollege()) {
 			allStars.risingStars = pickRisingStars(activePlayers, season);
 		}
+
+		if (g.get("allStarLegends")) {
+			allStars.legends = await pickLegends(season);
+		}
+
+		// Snubs, storylines, ballot returns, the news, team hype
+		await finishSelection(allStars, sortedPlayers, conditions);
 	}
 
 	return allStars;
