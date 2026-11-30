@@ -4,7 +4,11 @@ import { pickAiContractTerms } from "../contract/options.ts";
 import type { Phase, Player, FlatContractInfo } from "../../../common/types.ts";
 import genJerseyNumber from "./genJerseyNumber.ts";
 import setJerseyNumber from "./setJerseyNumber.ts";
-import { addContract, createContract } from "../contract/index.ts";
+import {
+	addContract,
+	createContract,
+	getContractSummary,
+} from "../contract/index.ts";
 import { getProStats } from "../../../common/preDraft.ts";
 import type { CapExceptionType } from "../../../common/capExceptions.ts";
 import { featureOn } from "../../util/nativeFeatures.ts";
@@ -14,6 +18,22 @@ import {
 	newPromise,
 } from "../staff/rolePromise.ts";
 import { userRunsTeam } from "../../util/userRunsTeam.ts";
+
+// Games a newly signed player can't be traded. Stock: 17% of the season (14 for basketball, 3 for football). Trade Restrictions
+// (League Extras): 33% (27 games, about the NBA's December 15 for offseason signings), 40% for a re-signing with a raise over 20%.
+// A sign-and-trade is traded right away, so it has none
+export const getSignedLockGames = (
+	reSigningWithRaise: boolean,
+	signAndTrade?: boolean,
+) => {
+	if (signAndTrade) {
+		return 0;
+	}
+	if (!featureOn("tradeRestrictions")) {
+		return Math.round(0.17 * g.get("numGames"));
+	}
+	return Math.round((reSigningWithRaise ? 0.4 : 0.33) * g.get("numGames"));
+};
 
 const sign = async (
 	p: Player,
@@ -30,13 +50,18 @@ const sign = async (
 		p.draft.year === g.get("season") &&
 		p.draft.tid === tid;
 
+	// Trade Restrictions: a re-signing with a big raise is locked longer (read before the new contract replaces the old one)
+	const reSigningWithRaise =
+		p.tid === tid &&
+		contractInput.amount > 1.2 * (getContractSummary(p)?.amount ?? Infinity);
+
 	p.tid = tid;
 	p.numDaysFreeAgent = 0;
 	// A new deal settles a trade request or holdout (like an extension does). Otherwise a player who asked out and then re-signed with
 	// the same team would still be asking out, and be traded at a discount for it
 	delete p.tradeRequest;
 	delete p.holdout;
-	p.gamesUntilTradable = isRookie ? 0 : Math.round(0.17 * g.get("numGames")); // 14 for basketball, 3 for football
+	p.gamesUntilTradable = isRookie ? 0 : getSignedLockGames(reSigningWithRaise);
 	delete p.numPlayersTradedAwayNormalized;
 
 	// Handle stats if the season is in progress. Otherwise, not needed until next season.

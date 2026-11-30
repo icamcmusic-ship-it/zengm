@@ -226,6 +226,7 @@ export const TradeOffers = lazyView(() => import("./TradeOffers.tsx"));
 export { default as Rumors } from "./Rumors.tsx";
 export const TradeProposals = lazyView(() => import("./TradeProposals.tsx"));
 export const TradeMarket = lazyView(() => import("./TradeMarket.tsx"));
+export const TradeValueChart = lazyView(() => import("./TradeValueChart.tsx"));
 export const TradeThree = lazyView(() => import("./TradeThree/index.tsx"));
 // (statically imported elsewhere too, so it stays in the main bundle)
 export { default as TradeSummary } from "./TradeSummary/index.tsx";

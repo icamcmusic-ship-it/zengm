@@ -33,6 +33,11 @@ export const PAGE_TAB_GROUPS: readonly (readonly PageTab[])[] = [
 	[
 		{ id: "tradingBlock", name: "Trading Block", url: ["trading_block"] },
 		{ id: "tradeMarket", name: "Trade Market", url: ["trade_market"] },
+		{
+			id: "tradeValueChart",
+			name: "Trade Value Chart",
+			url: ["trade_value_chart"],
+		},
 	],
 	[
 		{ id: "trade", name: "2 teams", url: ["trade"] },

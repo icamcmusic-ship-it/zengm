@@ -158,3 +158,49 @@ TRADE_EXPLOITS=1 TRADE_EXPLOITS_OUT=/path/ex.json \
 ```
 
 The trade audit writes the JSON after every season, so a run that is cut short still leaves data.
+
+## Applied (2026-11)
+
+All items above were implemented; see docs/native-features.md, _Trades audit changes (2026-11)_, for the mechanics and code paths. Measured with the same two scripts (now also recording the deadline day, the top-25 value line and AI trade attempt outcomes), default spectator leagues, 2 seeds × 4 seasons each, before = the commit before these changes. Two after-runs of seed 1 were OOM-killed by other processes on the machine (their partial seasons are not used). Treat these as directional: 2 seeds, 8 league-seasons per side.
+
+| Metric (seeds 1 and 2, 4 seasons each)      | Before                        | After                                          |
+| ------------------------------------------- | ----------------------------- | ---------------------------------------------- |
+| Trades per season                           | 20, 25, 18, 16 / 9, 7, 14, 14 | 30, 27, 23, 25 / 30, 14, 28, 25                |
+| Regular-season trades in deadline week      | 7% / 11%                      | 40% / 38%                                      |
+| Last tenth of the pre-deadline window       | 6 of 43 / 4 of 28             | 41 of 81 / 30 of 71                            |
+| Trades moving a value ≥ 65 player (top ~25) | 0 / 0                         | 4 / 3 (incl. 3 "Blockbuster" star-shop trades) |
+| Rosters over the maximum after an AI trade  | 12 / 9                        | 0 / 0                                          |
+| Same-phase re-trades of a player            | 7 / 4                         | 0 / 0                                          |
+| Contender share of trade sides              | 0.20 / 0.31                   | 0.36 / 0.40                                    |
+| corr(value got − given, realized WS3 diff)  | 0.42 / 0.44                   | 0.36 / 0.05                                    |
+
+Exploit probes (fresh league, user tid 0, 29 AI teams):
+
+| Probe                                                                               | Before                                                         | After                                                          |
+| ----------------------------------------------------------------------------------- | -------------------------------------------------------------- | -------------------------------------------------------------- |
+| User 1sts, unprotected / top-10 / top-3 protected (2025, 2026, 2027, 2028)          | 0.12/0.12/0.12, 0.10/0.10/0.10, 0.16/0.15/0.16, 0.09/0.09/0.09 | 0.12/0.06/0.08, 0.10/0.04/0.07, 0.16/0.04/0.06, 0.09/0.02/0.03 |
+| Trading Block offers for the user's best player: offers / with a rule warning       | 29 / 76%                                                       | 6–9 / 0%                                                       |
+| Consolidation (2 × 63.5 for each team's best): accept, all / clearly better targets | 45% / 20%                                                      | 34% / 10%                                                      |
+| Injured #2 player (value 63.5), dv healthy / 40 games / 70 games                    | 9.45 / 0.81 / 0.37                                             | 9.45 / 7.22 / 5.55 (contenders, 40 games: 0.77 → 4.75)         |
+| Bad contract (league's worst: value 59, $50M through 2027) taken for free           | 100%                                                           | 100% (unchanged, see below)                                    |
+| Synthetic bad contract (value 49, 60% of max × 3 seasons): alone / with a 1st       | 0% / 59%                                                       | 0% / 59%                                                       |
+
+Status per item, honestly:
+
+- **1 Roster limits — done.** 0 violations in 8 league-seasons (21 before). Also on AI offers, the Trading Block and AI-AI 3-team trades; the Trade page blocks AI teams going over in season and notes it for the user (U4).
+- **2 Protections priced — done.** A top-10 protection now costs 50–80% of a user pick's value, top-3 33–67%, growing with years out. Partial: the unprotected user pick is still worth very little (0.1 dv, the stock pessimistic projection was kept on purpose), so the absolute cost of a protection is small; the exploit is closed in relative terms.
+- **3 Deadline surge — done, slightly short of target.** ~39% of regular-season trades in deadline week (target ~50%); attempts there are 8–20× but success drops as the market thins.
+- **4 Stars move — done.** 7 trades of value ≥ 65 players in 8 league-seasons (0 before), about 1 a season. The largest moved is still ~67 (no top-10 players moved).
+- **5 Trading Block — done.** No offer with a warning; fewer offers (only valid ones). The probe's raw `makeItWork` path (no repair) still shows warnings, as expected.
+- **6 Consolidation — done (moderate).** Clearly-better targets accepted 10% (20% before). Roster-spot cost only bites when the roster would overflow.
+- **7 Injury — done.**
+- **8 Atomic 3-team trades — done.** Validation, roster limits, parity, rollback with undo; no rollback happened in the runs (multi.done 6).
+- **9 Volume and contenders — mostly done.** 23–30 trades a season except one season at 14 (seed 2, 2026); contenders 36–40% of sides. The fade's main cause was salary-cap failures of random trades (about half of random attempts); they now get one salary-repair retry. Buyers also lack salary filler less (veterans out of the rotation can be filler), but `noSalaryFiller` is still the most common need-trade failure.
+- **10 Trade restrictions — done** (Trade Restrictions setting, on for new leagues). 0 same-phase re-trades.
+- **B2–B5 — done** (`processMultiAi`, `lookingFor` passed through, `assertOwnership`, −2 floor everywhere with a relative "weird trade" guard).
+- **Realized fairness:** the correlation of value balance with realized WS fell on seed 2 (0.05). With more and bigger trades (stars, picks) and only 1–3 seasons of outcomes it is noisy; not a regression we could pin down. The Trade Grader's new _Expected_ grade (U3) makes this visible per trade.
+- **R8 bad contracts:** the AI still takes the league's worst real contract (a 59-value player at the max) for free in every probe: its trade value outweighs the contract under the current contract weights (0.5 for contenders). Left to the FA/contracts audit (contract valuation); a truly bad contract (value 49 at 60% of the max) is refused unless a 1st comes with it (59%).
+- **UI/UX:** U1 done (via #5), U2 done (pick range and tank-aware note in _Why?_, live price next to protections), U3 done (Expected / vs Exp columns; only trades made from now on), U4 done, U5 done (`multiId`, _multi_ badge, legs linked on Trade Summary; Transactions rows are still one per leg).
+- **New features:** F1 counter-offers and patience, F2 deadline recap, F3 sign-and-trade (re-signing phase only, not free agency), F4 live protection price on the Trade page (the existing protection editor; no separate builder page), F5 Trade Value Chart, F6 offer reasons (injury / depth / race), F7 trade exceptions, F8 untouchables (Trade page, chart, valuation; the Trade Market's asking-price band was left as the existing tiers). All behind League Extras toggles.
+
+Raw outputs: per-season JSON from `tradeAudit.script.test.ts` (rewritten after every season) and the probe JSON, regenerated with the commands above.

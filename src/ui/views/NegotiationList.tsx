@@ -19,6 +19,9 @@ import {
 } from "../components/NegotiationModal.tsx";
 import { useLocal } from "../util/local.ts";
 import clsx from "clsx";
+import { realtimeUpdate } from "../util/realtimeUpdate.ts";
+import { useFeatureOn } from "../util/nativeFeatures.ts";
+import { PHASE } from "../../common/constants.ts";
 import { showUndoNotification } from "../components/UndoNotification.tsx";
 
 const showReleaseUndo = ({
@@ -63,6 +66,11 @@ const NegotiationList = ({
 	useTitleBar({ title });
 
 	const negotiationModal = useNegotiaionModal();
+
+	// Sign-and-Trade (League Extras), in the re-signing phase
+	const { phase } = useLocal(["phase"]);
+	const signAndTrade =
+		useFeatureOn("signAndTrade") && phase === PHASE.RESIGN_PLAYERS;
 
 	if (spectator) {
 		return <p>The AI will handle re-signing players in spectator mode.</p>;
@@ -156,6 +164,30 @@ const NegotiationList = ({
 					value: (
 						<>
 							{negotiateButtons}
+							{signAndTrade && p.mood.user.willing && !spectator ? (
+								<button
+									type="button"
+									className="btn btn-light-bordered btn-xs sign-and-trade"
+									title="Re-sign him at his asking price and trade him right away. For salary matching, his salary counts as the larger of his old salary and half his new one"
+									onClick={async () => {
+										const result = await toWorker(
+											"main",
+											"signAndTradePlayer",
+											p.pid,
+										);
+										if (result.error) {
+											showNotification({
+												type: "error",
+												text: result.error,
+											});
+										} else {
+											realtimeUpdate([], helpers.leagueUrl(["trade"]));
+										}
+									}}
+								>
+									Sign & trade
+								</button>
+							) : null}
 							<button
 								type="button"
 								className={clsx(

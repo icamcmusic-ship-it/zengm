@@ -495,6 +495,7 @@ export const MoreLinks = (
 			{ url: ["trade_offers"], name: "Trade Offers" },
 			{ url: ["trade_proposals"], name: "Trade Proposals" },
 			{ url: ["trade_market"], name: "Trade Market" },
+			{ url: ["trade_value_chart"], name: "Trade Value Chart" },
 			{ url: ["saved_trades"], name: "Saved Trades" },
 			{ url: ["transactions", "all"], name: "Transactions" },
 			{ url: ["rumors"], name: "Rumors" },

@@ -103,6 +103,8 @@ const Outcome = ({ outcome }: { outcome: PlayerOutcome }) => {
 
 const TradeSummary = ({
 	grades,
+	legs,
+	note,
 	phase,
 	season,
 	seasonsToPlot,
@@ -125,6 +127,20 @@ const TradeSummary = ({
 					{season} {PHASE_TEXT[phase]}
 				</b>
 			</p>
+			{note ? <p className="text-body-secondary">{note}</p> : null}
+			{legs && legs.length > 0 ? (
+				<p>
+					Other legs of this multi-team trade:{" "}
+					{legs.map((eid, i) => (
+						<span key={eid}>
+							{i > 0 ? ", " : null}
+							<a href={helpers.leagueUrl(["trade_summary", eid])}>
+								trade #{eid}
+							</a>
+						</span>
+					))}
+				</p>
+			) : null}
 			<div className="d-lg-flex">
 				<div className="d-sm-flex mb-3 mb-lg-0 me-lg-5">
 					{teams.map((t, i) => (

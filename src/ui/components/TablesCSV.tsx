@@ -37,6 +37,7 @@ export const NATIVE_CSV_PAGES: ReadonlySet<string> = new Set([
 	"timeline",
 	"tradeGrader",
 	"tradeMarket",
+	"tradeValueChart",
 	"tradeOffers",
 	"wrapped",
 	"wrappedCompare",

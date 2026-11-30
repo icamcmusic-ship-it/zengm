@@ -52,6 +52,11 @@ import {
 } from "../../../common/gmPersonality.ts";
 import { getProStats } from "../../../common/preDraft.ts";
 import { getGmWeights } from "../gm/index.ts";
+import {
+	getUntouchables,
+	UNTOUCHABLE_VALUE_FACTOR,
+} from "../../../common/untouchables.ts";
+import { featureOn } from "../../util/nativeFeatures.ts";
 
 type Asset =
 	| {
@@ -62,6 +67,10 @@ type Asset =
 			injury: PlayerInjury;
 			age: number;
 			justDrafted: boolean;
+			// Last season of his contract, for how much of it an injury costs
+			contractExp?: number;
+			// AI Untouchables: why his team won't trade him (only on the team's own players it would give up)
+			untouchable?: string;
 	  }
 	| {
 			type: "pick";
@@ -76,6 +85,13 @@ type Asset =
 			// Draft pick conditions: chance a protected pick conveys, and whether this is just the right to swap picks
 			probConvey?: number;
 			swap?: true;
+
+			// Likely range of the pick within its round (10th to 90th percentile), when it is projected
+			pickRange?: [number, number];
+
+			// Protection on a pick whose record the user controls: the share of its value lost to the protection, priced as if the
+			// user might tank (see TANK_PRIOR_WEIGHT)
+			tankAware?: true;
 	  };
 
 const zscore = (value: number) =>
@@ -370,6 +386,21 @@ const getPlayers = async ({
 	const traitFactor = (p: Player) =>
 		traitsOn ? getTraitFactor(p, { strategy, team: traitTeam }) : 1;
 
+	// AI Untouchables (setting): the AI team's franchise players cost about twice as much to pry loose
+	const untouchables =
+		pidsRemove.length > 0 &&
+		featureOn("aiUntouchables") &&
+		!g.get("userTids").includes(tid)
+			? getUntouchables(
+					players.map((p) => ({
+						pid: p.pid,
+						value: p.value,
+						age: season - p.born.year,
+					})),
+					(await idb.cache.teams.get(tid))?.strategy,
+				)
+			: undefined;
+
 	// AI GM personalities (setting): how this team's GM sees the player, 1 with the setting off. Loyal GMs ask more for their own
 	// longtime players, ruthless ones less
 	const gmFactor = (p: Player, own: boolean) =>
@@ -396,7 +427,11 @@ const getPlayers = async ({
 		compute: () => Asset,
 	): Asset => {
 		const key = `${side}|${tid}|${tradingPartnerTid}|${p.pid}`;
-		const stamp = [...contextStamp, ...playerStamp(p)];
+		const stamp = [
+			...contextStamp,
+			...playerStamp(p),
+			side === "remove" ? untouchables?.get(p.pid) : undefined,
+		];
 		const cached = memo.playerAssets.get(key);
 		if (cached && sameStamp(cached.stamp, stamp)) {
 			return { ...cached.asset };
@@ -448,6 +483,11 @@ const getPlayers = async ({
 			}
 		}
 
+		const untouchable = untouchables?.get(p.pid);
+		if (untouchable && fudgedValue > 0) {
+			fudgedValue *= UNTOUCHABLE_VALUE_FACTOR;
+		}
+
 		const contract = stashed ? undefined : getContractForValuation(p);
 		return {
 			type: "player",
@@ -459,6 +499,8 @@ const getPlayers = async ({
 			justDrafted: contract
 				? helpers.justDrafted({ draft: p.draft, contract }, phase, season)
 				: false,
+			contractExp: contract?.exp,
+			...(untouchable ? { untouchable } : {}),
 		};
 	}
 
@@ -484,6 +526,7 @@ const getPlayers = async ({
 			justDrafted: contract
 				? helpers.justDrafted({ draft: p.draft, contract }, phase, season)
 				: false,
+			contractExp: contract?.exp,
 		};
 	}
 };
@@ -1175,6 +1218,7 @@ const getPickInfo = async (
 
 	// Draft pick conditions: a new one from this trade, or one already on the pick
 	let probConvey: number | undefined;
+	let tankAware: true | undefined;
 	let swapWithTid: number | undefined;
 	let swapType: "max" | "min" | undefined;
 	if (condition?.type === "swap" && condition.tid !== undefined) {
@@ -1221,8 +1265,38 @@ const getPickInfo = async (
 				protection,
 				probFallbackDelivered,
 			);
-			value = tradeValueToValue(result.tradeValue);
+			let protectedValue = result.tradeValue;
 			probConvey = result.probConvey;
+
+			// The user's own pick, protected, in a trade with the user: the AI's pessimistic projection of user picks (late in the
+			// round) put almost nothing in a top-N range, so protections were free and a user could protect every pick and then
+			// tank. Price the protection from a distribution the user controls instead: the AI's fair projection of the team's
+			// record, mixed with a uniform "might tank" prior that grows with years out. The share of value lost under that
+			// distribution is taken off the (already pessimistic) unprotected value
+			const tank = await getTankAwareProtection({
+				cache,
+				dp,
+				season,
+				pidsAdd,
+				pidsRemove,
+				tid,
+				tradingPartnerTid,
+				tradeValues,
+				protection,
+				probFallbackDelivered,
+			});
+			if (tank) {
+				let total = 0;
+				for (const [i, prob] of probs.entries()) {
+					total += prob * tradeValues[i]!;
+				}
+				if (total > 0 && tank.keptShare < protectedValue / total) {
+					protectedValue = total * tank.keptShare;
+					probConvey = Math.min(probConvey, tank.probConvey);
+					tankAware = true;
+				}
+			}
+			value = tradeValueToValue(protectedValue);
 		} else if (swapWithTid !== undefined && swapType !== undefined) {
 			const otherPick = (
 				await idb.cache.draftPicks.indexGetAll("draftPicksByTid", swapWithTid)
@@ -1320,6 +1394,106 @@ const getPickInfo = async (
 		draftYear: season,
 		probConvey,
 		swap: swapType === "max" ? true : undefined,
+		pickRange: dist.pickProbs ? getPickRange(dist.pickProbs) : undefined,
+		tankAware,
+	};
+};
+
+// 10th to 90th percentile of a pick's place in its round, 1-indexed
+const getPickRange = (pickProbs: number[]): [number, number] => {
+	let cum = 0;
+	let lo: number | undefined;
+	let hi = pickProbs.length;
+	for (const [i, prob] of pickProbs.entries()) {
+		cum += prob;
+		if (lo === undefined && cum >= 0.1) {
+			lo = i + 1;
+		}
+		if (cum >= 0.9) {
+			hi = i + 1;
+			break;
+		}
+	}
+	return [lo ?? 1, hi];
+};
+
+// Weight of the uniform "the user might tank" prior in the tank-aware protection price, by full seasons until the draft. Lower
+// for this season's draft, where much of the record is already set
+export const TANK_PRIOR_WEIGHT = [0.15, 0.3, 0.4, 0.45];
+
+// Tank-aware price of a protection on the user's own pick (see getPickInfo). Undefined when it doesn't apply
+const getTankAwareProtection = async ({
+	cache,
+	dp,
+	season,
+	pidsAdd,
+	pidsRemove,
+	tid,
+	tradingPartnerTid,
+	tradeValues,
+	protection,
+	probFallbackDelivered,
+}: {
+	cache: ValueChangeCache;
+	dp: DraftPick;
+	season: number;
+	pidsAdd: number[];
+	pidsRemove: number[];
+	tid: number;
+	tradingPartnerTid?: number;
+	tradeValues: number[];
+	protection: Pick<DraftPickProtection, "top" | "rollover" | "then">;
+	probFallbackDelivered: number;
+}) => {
+	const userTid = g.get("userTid");
+	const seasonsOut = season - g.get("season");
+	if (
+		tradingPartnerTid !== userTid ||
+		dp.originalTid !== userTid ||
+		tid === userTid ||
+		dp.pick > 0 ||
+		seasonsOut < 0 ||
+		(seasonsOut === 0 && g.get("phase") >= PHASE.PLAYOFFS)
+	) {
+		return;
+	}
+	// The AI's fair projection of the user's record (no user-trade penalty)
+	const fair = await getPickDistribution(
+		cache,
+		dp,
+		season,
+		pidsAdd,
+		pidsRemove,
+		tid,
+		undefined,
+	);
+	const n = tradeValues.length;
+	let fairProbs = fair.pickProbs;
+	if (!fairProbs) {
+		fairProbs = new Array<number>(n).fill(0);
+		fairProbs[
+			helpers.bound(fair.estPick - fair.numPicksBeforeRound - 1, 0, n - 1)
+		] = 1;
+	}
+	const w =
+		TANK_PRIOR_WEIGHT[Math.min(seasonsOut, TANK_PRIOR_WEIGHT.length - 1)]!;
+	const probs = fairProbs.map((prob) => (1 - w) * prob + w / n);
+	let total = 0;
+	for (const [i, prob] of probs.entries()) {
+		total += prob * tradeValues[i]!;
+	}
+	if (total <= 0) {
+		return;
+	}
+	const result = protectedTradeValue(
+		probs,
+		tradeValues,
+		protection,
+		probFallbackDelivered,
+	);
+	return {
+		keptShare: result.tradeValue / total,
+		probConvey: result.probConvey,
 	};
 };
 
@@ -1516,7 +1690,62 @@ export type AssetValueDetail = {
 	// Final value after all adjustments, and the same thing on the trade value scale that gets summed
 	adjustedValue: number;
 	tradeValue: number;
+
+	// Share of trade value lost to an injury (the games he misses out of those left on his contract), 0 if none
+	injuryShare?: number;
+
+	// AI Untouchables: why the team won't trade him
+	untouchable?: string;
+
+	// 2-for-1: an extra player taken in a consolidation trade counts for less (CONSOLIDATION_VALUE_FACTOR)
+	consolidation?: true;
+
+	// Picks: likely range within the round, chance a protected pick conveys, and whether a protection on the user's own pick was
+	// priced as if he might tank
+	pickRange?: [number, number];
+	probConvey?: number;
+	tankAware?: true;
 };
+
+// How much of the trade value of a player is lost to an injury: the games he misses out of the games left on his contract, with
+// this season's games weighted more by contenders (and less by rebuilding teams). Applied to trade value (after the exponent), not
+// to value, which turned a 40 game injury into a 91% discount
+export const getInjuryShare = ({
+	gamesRemaining,
+	gamesLeftThisSeason,
+	futureSeasons,
+	numGames,
+	strategy,
+}: {
+	gamesRemaining: number;
+	gamesLeftThisSeason: number;
+	futureSeasons: number;
+	numGames: number;
+	strategy: string;
+}) => {
+	if (gamesRemaining <= 0) {
+		return 0;
+	}
+	const currentWeight =
+		strategy === "contending" ? 2 : strategy === "rebuilding" ? 0.5 : 1;
+	const lostCurrent = Math.min(gamesRemaining, gamesLeftThisSeason);
+	const lostFuture = Math.min(
+		gamesRemaining - lostCurrent,
+		futureSeasons * numGames,
+	);
+	const total = currentWeight * gamesLeftThisSeason + futureSeasons * numGames;
+	if (total <= 0) {
+		return Math.min(1, gamesRemaining / numGames);
+	}
+	return Math.min(1, (currentWeight * lostCurrent + lostFuture) / total);
+};
+
+// The most of a player's trade value an injury can take
+const MAX_INJURY_SHARE = 0.9;
+
+// 2-for-1 consolidation: a team taking in more players than it sends out counts the extra ones (its least valuable incoming
+// players) at this share of their value. Roster spots and minutes are limited, so two good players are worth less than their sum
+export const CONSOLIDATION_VALUE_FACTOR = 0.92;
 
 const sumValues = (
 	players: Asset[],
@@ -1525,6 +1754,10 @@ const sumValues = (
 	includeInjuries = false,
 	details?: AssetValueDetail[],
 	gm?: GmWeights,
+	// Games this team has left this regular season (0 after it), for injuries
+	gamesLeftThisSeason = 0,
+	// Incoming players counted at CONSOLIDATION_VALUE_FACTOR (2-for-1 trades)
+	consolidationAssets?: Set<Asset>,
 ) => {
 	if (players.length === 0) {
 		return 0;
@@ -1602,24 +1835,33 @@ const sumValues = (
 			gmFactor = playerValue / before;
 		}
 
-		// Normalize for injuries
-		const valueBeforeInjury = playerValue;
-		if (includeInjuries && tid !== g.get("userTid")) {
-			// Gamblers discount injuries less, cautious GMs more (setting)
-			if (!gm) {
-				if (p.injury.gamesRemaining > 75) {
-					playerValue -= playerValue * 0.75;
-				} else {
-					playerValue -= (playerValue * p.injury.gamesRemaining) / 100;
-				}
-			} else {
-				const share =
-					p.injury.gamesRemaining > 75 ? 0.75 : p.injury.gamesRemaining / 100;
-				playerValue -= playerValue * Math.min(0.9, share * gm.injuryFactor);
-			}
+		// 2-for-1: an extra incoming player counts for less
+		const consolidation = consolidationAssets?.has(p) && playerValue > 0;
+		if (consolidation) {
+			playerValue *= CONSOLIDATION_VALUE_FACTOR;
 		}
 
-		injuryPenalty = valueBeforeInjury - playerValue;
+		// Injuries: the share of the games left on his contract that he misses, applied to trade value below. Gamblers discount
+		// injuries less, cautious GMs more (setting)
+		let injuryShare = 0;
+		if (
+			includeInjuries &&
+			tid !== g.get("userTid") &&
+			p.type === "player" &&
+			p.injury.gamesRemaining > 0
+		) {
+			const inSeason = phase <= PHASE.PLAYOFFS;
+			injuryShare = Math.min(
+				MAX_INJURY_SHARE,
+				getInjuryShare({
+					gamesRemaining: p.injury.gamesRemaining,
+					gamesLeftThisSeason: inSeason ? gamesLeftThisSeason : 0,
+					futureSeasons: Math.max(0, (p.contractExp ?? season) - season),
+					numGames: g.get("numGames"),
+					strategy,
+				}) * (gm?.injuryFactor ?? 1),
+			);
+		}
 
 		// Really bad players will just get no PT, but don't to count them as 0 because then AI thinks it can't find a trade
 		if (playerValue < 0) {
@@ -1635,7 +1877,13 @@ const sumValues = (
 			playerValue = Math.max(0, playerValue);
 		}
 
-		const tradeValue = valueToTradeValue(playerValue);
+		let tradeValue = valueToTradeValue(playerValue);
+		if (injuryShare > 0 && tradeValue > 0) {
+			tradeValue *= 1 - injuryShare;
+			// In value units, for the explanation (its share of base value is the share of trade value lost)
+			injuryPenalty = injuryShare * Math.abs(baseValue);
+			playerValue = tradeValueToValue(tradeValue);
+		}
 
 		if (details) {
 			details.push({
@@ -1653,11 +1901,60 @@ const sumValues = (
 				contractsFactor,
 				adjustedValue: playerValue,
 				tradeValue,
+				injuryShare,
+				...(p.type === "player" && p.untouchable
+					? { untouchable: p.untouchable }
+					: {}),
+				...(consolidation ? { consolidation: true as const } : {}),
+				...(p.type === "pick"
+					? {
+							pickRange: p.pickRange,
+							probConvey: p.probConvey,
+							tankAware: p.tankAware,
+						}
+					: {}),
 			});
 		}
 
 		return memo + tradeValue;
 	}, 0);
+};
+
+// Roster spots: players a team would have to release to get back under the maximum roster after taking in more players than it
+// sends out (its least valuable players after the trade). Their trade value is lost
+const getRosterSpotCost = async (
+	tid: number,
+	pidsAdd: number[],
+	pidsRemove: number[],
+) => {
+	const maxRosterSize = g.get("maxRosterSize");
+	const roster = (
+		await idb.cache.players.indexGetAll("playersByTid", tid)
+	).filter((p) => !pidsRemove.includes(p.pid));
+	const values = roster.map((p) => p.value);
+	let numIncoming = 0;
+	for (const pid of pidsAdd) {
+		const p = await idb.cache.players.get(pid);
+		if (p && p.tid !== PLAYER.STASHED) {
+			values.push(p.value);
+			numIncoming += 1;
+		}
+	}
+	const numCut = values.length - maxRosterSize;
+	if (numCut <= 0 || numIncoming <= pidsRemove.length) {
+		return 0;
+	}
+	// Only the cuts this trade causes (a roster already over the limit isn't this trade's fault)
+	const numCutByTrade = Math.min(numCut, numIncoming - pidsRemove.length);
+	values.sort((a, b) => a - b);
+	let cost = 0;
+	for (const value of values.slice(0, numCutByTrade)) {
+		const z = zscore(value);
+		if (z > 0) {
+			cost += valueToTradeValue(z);
+		}
+	}
+	return cost;
 };
 
 export const getEstPicks = async (
@@ -1984,11 +2281,40 @@ export class ValueChangeCalculator {
 			memo: this.memo,
 		});
 
-		// console.log("ADD");
-		const valuesAdd = sumValues(add, strategy, tid, true, details?.add, gm);
-		// console.log("Total", valuesAdd);
+		// Games left this regular season, for how much of a contract an injury costs
+		let gamesLeftThisSeason = 0;
+		if (g.get("phase") <= PHASE.PLAYOFFS) {
+			const teamSeason = await idb.cache.teamSeasons.indexGet(
+				"teamSeasonsBySeasonTid",
+				[g.get("season"), tid],
+			);
+			const gp = teamSeason ? helpers.getTeamSeasonGp(teamSeason) : 0;
+			gamesLeftThisSeason = Math.max(0, g.get("numGames") - gp);
+		}
 
-		// console.log("REMOVE");
+		// 2-for-1 consolidation: the extra incoming players (the least valuable ones) count for less
+		const addPlayers = add.filter((a) => a.type === "player");
+		const numRemovePlayers = remove.filter((a) => a.type === "player").length;
+		let consolidationAssets: Set<Asset> | undefined;
+		if (addPlayers.length > numRemovePlayers && numRemovePlayers > 0) {
+			consolidationAssets = new Set(
+				addPlayers
+					.toSorted((a, b) => a.value - b.value)
+					.slice(0, addPlayers.length - numRemovePlayers),
+			);
+		}
+
+		const valuesAdd = sumValues(
+			add,
+			strategy,
+			tid,
+			true,
+			details?.add,
+			gm,
+			gamesLeftThisSeason,
+			consolidationAssets,
+		);
+
 		const valuesRemove = sumValues(
 			remove,
 			strategy,
@@ -1997,9 +2323,14 @@ export class ValueChangeCalculator {
 			details?.remove,
 			gm,
 		);
-		// console.log("Total", valuesRemove);
 
-		return valuesAdd - valuesRemove;
+		// Roster spots: players it would have to release to make room
+		const rosterSpotCost =
+			pidsAdd.length > pidsRemove.length
+				? await getRosterSpotCost(tid, pidsAdd, pidsRemove)
+				: 0;
+
+		return valuesAdd - valuesRemove - rosterSpotCost;
 	}
 }
 

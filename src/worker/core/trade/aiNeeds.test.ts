@@ -107,6 +107,7 @@ describe("need-driven AI trades", () => {
 			rebuildSell: 0,
 			salaryDump: 1,
 			tradeRequest: 0,
+			starShop: 0,
 		};
 		assert.strictEqual(pickKind(weights, 0.1), "deadlineBuy");
 		assert.strictEqual(pickKind(weights, 0.9), "salaryDump");

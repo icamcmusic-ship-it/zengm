@@ -19,6 +19,28 @@ import {
 import { getStashedPlayers } from "../draftStash/index.ts";
 import { getGmWeights } from "../gm/index.ts";
 import { pickTradeDisabledPlayerException } from "../contract/capExceptions.ts";
+import { PHASE_TEXT } from "../../../common/constants.ts";
+import { reacquireBanUntil } from "./isUntradable.ts";
+import { pickTradeException } from "./tradeExceptions.ts";
+import { rosterLimitsInSeason } from "./rosterLimits.ts";
+
+// Sign-and-Trade (League Extras): base year compensation. A player re-signed to be traded counts, in the trade's salary matching
+// for the team sending him, as the larger of his previous salary and half his new one. Thousands
+export const getMatchingSalaryOut = (
+	p: Pick<Player, "signAndTrade">,
+	amount: number,
+) => {
+	const st = p.signAndTrade;
+	if (
+		!st ||
+		st.season !== g.get("season") ||
+		st.phase !== g.get("phase") ||
+		!featureOn("signAndTrade")
+	) {
+		return amount;
+	}
+	return Math.max(st.prevAmount, amount / 2);
+};
 
 const getTeamOvr = async (playersRaw: Player[]) => {
 	const players = await player.formatAll(playersRaw, {
@@ -70,6 +92,9 @@ const summary = async (teams: TradeTeams): Promise<TradeSummary> => {
 
 	// Calculate properties of the trade
 	const playersAfter: [Player[], Player[]] = [[], []];
+	// Outgoing salary as it counts for salary matching (sign-and-trade), and notes per team
+	const matchingOut: [number, number] = [0, 0];
+	const notes: [string[], string[]] = [[], []];
 	for (const i of [0, 1] as const) {
 		const playersBefore = await idb.cache.players.indexGetAll(
 			"playersByTid",
@@ -117,6 +142,17 @@ const summary = async (teams: TradeTeams): Promise<TradeSummary> => {
 			(memo, p) => memo + p.contract.amount,
 			0,
 		);
+		matchingOut[i] = playersOrdered.reduce((memo, p) => {
+			const amount =
+				s.teams[i].trade.find((p2) => p2.pid === p.pid)?.contract.amount ?? 0;
+			const matching = getMatchingSalaryOut(p, amount * 1000) / 1000;
+			if (matching !== amount) {
+				notes[i].push(
+					`Sign-and-trade: ${p.firstName} ${p.lastName}'s salary counts as ${helpers.formatCurrency(matching, "M")} for salary matching (base year compensation).`,
+				);
+			}
+			return memo + matching;
+		}, 0);
 
 		const picks = await idb.cache.draftPicks.indexGetAll(
 			"draftPicksByTid",
@@ -181,8 +217,8 @@ const summary = async (teams: TradeTeams): Promise<TradeSummary> => {
 			g.get("teamInfoCache")[tids[j]]?.name
 		}`;
 
-		if (s.teams[j].total > 0) {
-			ratios[j] = Math.floor((100 * s.teams[k].total) / s.teams[j].total);
+		if (matchingOut[j] > 0) {
+			ratios[j] = Math.floor((100 * s.teams[k].total) / matchingOut[j]);
 		} else if (s.teams[k].total > 0) {
 			ratios[j] = Infinity;
 		} else {
@@ -214,9 +250,33 @@ const summary = async (teams: TradeTeams): Promise<TradeSummary> => {
 					amount: Math.round(p.contract.amount * 1000),
 					exp: p.contract.exp,
 				})),
-				Math.round(s.teams[j].total * 1000),
+				Math.round(matchingOut[j] * 1000),
 			) !== undefined
 		);
+	};
+	// Trade Exceptions (League Extras): a team over the cap can take in one player whose salary fits a traded player exception
+	const usesTradeException = async (j: 0 | 1) => {
+		const k = j === 0 ? 1 : 0;
+		const t = await idb.cache.teams.get(tids[j]);
+		if (!t) {
+			return false;
+		}
+		const use = pickTradeException(
+			t,
+			Math.round(s.teams[j].payrollBeforeTrade * 1000),
+			s.teams[k].trade.map((p) => ({
+				pid: p.pid,
+				amount: Math.round(p.contract.amount * 1000),
+			})),
+			Math.round(matchingOut[j] * 1000),
+		);
+		if (use) {
+			const p = s.teams[k].trade.find((p2) => p2.pid === use.pid);
+			notes[j].push(
+				`Uses a ${helpers.formatCurrency(use.amount / 1000, "M")} slice of a trade exception to take in ${p?.name ?? "a player"} without matching salary.`,
+			);
+		}
+		return use !== undefined;
 	};
 	const softCapFails: [boolean, boolean] = [false, false];
 	for (const j of [0, 1] as const) {
@@ -224,7 +284,8 @@ const summary = async (teams: TradeTeams): Promise<TradeSummary> => {
 			g.get("salaryCapType") === "soft" &&
 			ratios[j] > softCapTradeSalaryMatch &&
 			overCap[j] &&
-			!(await usesDisabledPlayerException(j));
+			!(await usesDisabledPlayerException(j)) &&
+			!(await usesTradeException(j));
 	}
 	const softCapCondition = softCapFails[0] || softCapFails[1];
 
@@ -270,6 +331,57 @@ const summary = async (teams: TradeTeams): Promise<TradeSummary> => {
 				s.warningAmount = payrollAfterTrade - luxuryPayroll;
 				break;
 			}
+		}
+	}
+
+	// Roster limits and Trade Restrictions, when nothing else is wrong
+	if (!s.warning) {
+		const inSeason = rosterLimitsInSeason(g.get("phase"));
+		const maxRosterSize = g.get("maxRosterSize");
+		for (const j of [0, 1] as const) {
+			const rosterBefore = (
+				await idb.cache.players.indexGetAll("playersByTid", tids[j])
+			).length;
+			// (rights to stashed players abroad aren't on the roster, before or after)
+			const rosterAfter = playersAfter[j].length;
+			if (!inSeason || rosterAfter <= maxRosterSize) {
+				continue;
+			}
+			const userTeam =
+				g.get("userTids").includes(tids[j]) && !g.get("spectator");
+			if (userTeam) {
+				// The user can make it, but has to release someone before the next game
+				notes[j].push(
+					`You'd have ${rosterAfter} players, more than the maximum of ${maxRosterSize}: you'll have to release ${rosterAfter - maxRosterSize} before the next game (their contracts still count).`,
+				);
+			} else if (rosterAfter > rosterBefore) {
+				// AI teams don't take on players they would have to release (dead money)
+				s.warning = `The ${s.teams[j].name} would have ${rosterAfter} players, more than the maximum of ${maxRosterSize}. They won't take on more players than they can keep.`;
+				s.warningAmount = rosterAfter - maxRosterSize;
+				break;
+			}
+		}
+	}
+	if (!s.warning) {
+		for (const i of [0, 1] as const) {
+			const j = i === 0 ? 1 : 0;
+			for (const pid of pids[i]) {
+				const p = await idb.cache.players.get(pid);
+				const ban = p ? reacquireBanUntil(p, tids[j]) : undefined;
+				if (p && ban) {
+					s.warning = `The ${s.teams[j].name} traded ${p.firstName} ${p.lastName} away within the past year, so they can't reacquire him until the ${ban.season} ${(PHASE_TEXT as Record<string, string>)[String(ban.phase)] ?? "season"}.`;
+					break;
+				}
+			}
+			if (s.warning) {
+				break;
+			}
+		}
+	}
+
+	for (const j of [0, 1] as const) {
+		if (notes[j].length > 0) {
+			s.teams[j].notes = notes[j];
 		}
 	}
 

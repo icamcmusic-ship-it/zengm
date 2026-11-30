@@ -73,6 +73,10 @@ export type VTrade = {
 	phase: number;
 	tids: [number, number];
 	assets: [VAsset[], VAsset[]];
+	// Each side's share of the trade value at the time (see the trade event's expectedShare)
+	expected?: [number, number];
+	// The legs of one multi-team trade share this (the first leg's eid)
+	multiId?: number;
 };
 
 export type VTeamSeason = {

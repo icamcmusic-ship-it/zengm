@@ -18,7 +18,16 @@ import { gmStyleLabels } from "../../../common/gmPersonality.ts";
 export type ExplanationEffect = "good" | "bad" | "neutral";
 
 export type ExplanationTerm = {
-	key: "value" | "pick" | "strategy" | "contract" | "injury" | "fit" | "salary";
+	key:
+		| "value"
+		| "pick"
+		| "strategy"
+		| "contract"
+		| "injury"
+		| "fit"
+		| "salary"
+		| "untouchable"
+		| "protection";
 	text: string;
 	effect: ExplanationEffect;
 };
@@ -124,9 +133,14 @@ export const explainAsset = (
 			effect: flip(detail.baseValue > 0 ? "good" : "bad", give),
 		});
 	} else {
+		// The likely range within the round makes the AI's projection visible (and why a protection costs what it does)
+		const range =
+			detail.pickRange && detail.pickRange[1] > detail.pickRange[0]
+				? ` (likely #${detail.pickRange[0]}–${detail.pickRange[1]} of the round)`
+				: "";
 		const pickText =
 			detail.draftPick !== undefined && detail.draftYear !== undefined
-				? `projected around pick #${Math.max(1, Math.round(detail.draftPick))} of the ${detail.draftYear} draft`
+				? `projected around pick #${Math.max(1, Math.round(detail.draftPick))} of the ${detail.draftYear} draft${range}`
 				: "a draft pick";
 		terms.push({
 			key: "pick",
@@ -178,6 +192,32 @@ export const explainAsset = (
 					? `Our GM values ${what} more than most.`
 					: `Our GM values ${what} less than most.`,
 			effect: flip(gf > 1 ? "good" : "bad", give),
+		});
+	}
+
+	if (detail.probConvey !== undefined && detail.probConvey < 0.999) {
+		terms.push({
+			key: "protection",
+			text: detail.tankAware
+				? `Protected: conveys about ${pct(detail.probConvey)} of the time, priced as if you might tank, since your record decides where it lands.`
+				: `Protected: conveys about ${pct(detail.probConvey)} of the time.`,
+			effect: flip("bad", give),
+		});
+	}
+
+	if (detail.untouchable) {
+		terms.push({
+			key: "untouchable",
+			text: `Untouchable (${detail.untouchable.toLowerCase()}): only moved if they're overwhelmed.`,
+			effect: flip("good", give),
+		});
+	}
+
+	if (detail.consolidation) {
+		terms.push({
+			key: "fit",
+			text: "An extra player in a 2-for-1: roster spots and minutes are limited, so he counts for less.",
+			effect: "bad",
 		});
 	}
 

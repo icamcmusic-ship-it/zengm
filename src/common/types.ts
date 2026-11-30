@@ -630,6 +630,16 @@ export type EventBBGMWithoutKey =
 				overall: number;
 				target: number;
 			}[];
+
+			// The legs of one multi-team trade share this id (the eid of the first leg), so they can be shown as one deal
+			multiId?: number;
+
+			// Made in the last week before the trade deadline (Trade Deadline Day recap)
+			deadlineWeek?: true;
+
+			// Each side's share of the deal's trade value at the time, by the AI's math from both teams' points of view (the Trade
+			// Grader's "expected" grade, so a grade doesn't simply reward luck)
+			expectedShare?: [number, number];
 	  }
 	| {
 			type: "freeAgent" | "reSigned";
@@ -2045,6 +2055,9 @@ export type PlayerWithoutKey<PlayerRatings = MinimalPlayerRatings> = {
 	faceAging?: FaceAging;
 	firstName: string;
 	gamesUntilTradable: number;
+	// Sign-and-Trade (League Extras): re-signed to be traded right away. For salary matching in that trade, his outgoing salary
+	// counts as the larger of prevAmount and half his new salary (base year compensation). Only in the season/phase it was set
+	signAndTrade?: { season: number; phase: Phase; prevAmount: number };
 	hgt: number;
 	hof?: 1; // Would rather be boolean, but can't index boolean
 	// Hall of Fame plaque text (without the prime face line) and induction speech, written once at induction or on the first view
@@ -2952,6 +2965,13 @@ export type Team = {
 
 	// Salary cap exceptions used (League Extras: Salary Cap Exceptions)
 	capExceptions?: TeamCapExceptions;
+	// Trade Negotiation (League Extras): the AI GM's patience with the user's offers, in a phase (key) on a day of it
+	tradePatience?: {
+		key: string;
+		day: number;
+		value: number;
+		blockedUntil?: number;
+	};
 	// Coaching staff: the development score the team played a season with, carried into the next (staff/index.ts STAFF_DEV_CARRY)
 	staffDevCarry?: { season: number; score: number };
 	// Front Office Budget (League Extra): levels (1-100) of the two departments that are not budget items. Missing: the team's average
@@ -3349,6 +3369,8 @@ type TradeSummaryTeam = {
 		canHaveCondition?: boolean;
 	}[];
 	total: number;
+	// Informational lines for this team (a trade exception used or created, sign-and-trade salary, roster over the maximum)
+	notes?: string[];
 	trade: (PlayerFiltered<{
 		attrs: ["pid", "name", "contract", "draft"];
 		season: number;

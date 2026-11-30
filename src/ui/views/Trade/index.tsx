@@ -61,6 +61,10 @@ const Trade = (props: View<"trade">) => {
 		forceTrade: false,
 		message: null as string | null,
 		prevTeams: undefined as TradeTeams | undefined,
+		// Trade Negotiation: the AI's counter-offers to a rejected trade
+		counterOffers: undefined as
+			| { teams: TradeTeams; description: string }[]
+			| undefined,
 	});
 
 	const handleChangeAsset: HandleToggle = async (
@@ -287,15 +291,13 @@ const Trade = (props: View<"trade">) => {
 	} = props;
 
 	const handleClickPropose = async () => {
-		const { accepted, explanation, message, undoKey } = await toWorker(
-			"main",
-			"proposeTrade",
-			state.forceTrade,
-		);
+		const { accepted, counterOffers, explanation, message, undoKey } =
+			await toWorker("main", "proposeTrade", state.forceTrade);
 
 		setState((prevState) => ({
 			...prevState,
 			accepted,
+			counterOffers,
 			explanation,
 			message,
 			prevTeams: undefined,
@@ -554,6 +556,39 @@ const Trade = (props: View<"trade">) => {
 									{state.explanation ? (
 										<Explanation explanation={state.explanation} />
 									) : null}
+									{state.counterOffers && state.counterOffers.length > 0 ? (
+										<div className="mt-2 trade-counter-offers">
+											<b>They'd do it this way instead:</b>
+											<ul className="list-unstyled mb-0">
+												{state.counterOffers.map((counter, i) => (
+													<li
+														key={i}
+														className="d-flex align-items-center gap-2 mt-1"
+													>
+														<span>{counter.description}</span>
+														<button
+															className="btn btn-sm btn-secondary ms-auto"
+															onClick={async () => {
+																await toWorker(
+																	"main",
+																	"updateTrade",
+																	counter.teams,
+																);
+																setState((prevState) => ({
+																	...prevState,
+																	counterOffers: undefined,
+																	explanation: undefined,
+																	message: null,
+																}));
+															}}
+														>
+															Load
+														</button>
+													</li>
+												))}
+											</ul>
+										</div>
+									) : null}
 									{state.prevTeams ? (
 										<div className="mt-1 text-end">
 											<button
@@ -586,6 +621,17 @@ const Trade = (props: View<"trade">) => {
 									"mt-3": summary.warning || state.message,
 								})}
 							>
+								{!noTradingAllowed && props.patience ? (
+									<div
+										className="text-center small text-body-secondary mb-1 trade-patience"
+										title="Trade Negotiation: each lowball offer uses up some of this GM's patience (a far-off one more). At 0 he stops taking your calls for a few days. It comes back a point a day."
+									>
+										GM patience:{" "}
+										{props.patience.blockedDays !== undefined
+											? `not taking your calls for ${props.patience.blockedDays} more ${props.patience.blockedDays === 1 ? "day" : "days"}`
+											: `${props.patience.value}/${props.patience.max}`}
+									</div>
+								) : null}
 								{!noTradingAllowed ? (
 									<div className="text-center">
 										<Buttons

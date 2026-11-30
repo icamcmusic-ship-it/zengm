@@ -196,9 +196,11 @@ import getWinner from "../../common/getWinner.ts";
 import formatScoreWithShootout from "../../common/formatScoreWithShootout.ts";
 import { getStats } from "../../common/advancedPlayerSearch.ts";
 import type { LookingFor } from "../core/trade/makeItWork.ts";
+import { signAndTrade } from "../core/trade/signAndTrade.ts";
 import {
 	acceptAiOffer,
 	dismissAiOffer,
+	makeAiOfferWork,
 	requestAiOffers,
 } from "../core/trade/aiOffers.ts";
 import {
@@ -2741,12 +2743,14 @@ const getOffers = async (
 		];
 
 		if (tid !== g.get("userTid")) {
-			const teams2 = await trade.makeItWork(teams, {
-				holdUserConstant: true,
-				maxAssetsToAdd: 4 + userPids.length + userDpids.length,
-				lookingFor,
+			// Repaired like AI trade offers (salary filler, no expensive single players), and dropped if it still breaks the cap or
+			// roster rules, so the Trading Block only shows offers that can actually be accepted
+			const teams2 = await makeAiOfferWork(
+				teams,
 				valueChangeCalculator,
-			});
+				4 + userPids.length + userDpids.length,
+				{ lookingFor, pickConditions: false },
+			);
 
 			if (teams2) {
 				offers.push(teams2);
@@ -4880,6 +4884,21 @@ const setNote = async (info: NoteInfo & { editedNote: string }) => {
 	await toUI("realtimeUpdate", [noteUpdateEvents[info.type]]);
 };
 
+// Sign-and-Trade (League Extras): re-sign him at his asking price and put him in a trade on the Trade page
+const signAndTradePlayer = async (pid: number) => {
+	const result = await signAndTrade(pid);
+	if (typeof result === "string") {
+		return { error: result };
+	}
+	const undoKey = local.undoLog.add(result, [
+		"advanceDay",
+		"leagueChange",
+		"newPhase",
+	]);
+	await toUI("realtimeUpdate", [["playerMovement"]]);
+	return { undoKey };
+};
+
 const reSignAll = async (players: any[]) => {
 	const userTid = g.get("userTid");
 	let negotiations = await idb.cache.negotiations.getAll();
@@ -6769,6 +6788,11 @@ const proposeTrade = async (forceTrade: boolean, conditions: Conditions) => {
 	const { accepted, message } = result;
 	const undo = result.accepted ? result.undo : undefined;
 	const explanation = result.explanation;
+	const counterOffers =
+		!result.accepted && "counterOffers" in result
+			? result.counterOffers
+			: undefined;
+	const patience = "patience" in result ? result.patience : undefined;
 	await toUI("realtimeUpdate", []);
 
 	let undoKey;
@@ -6782,8 +6806,10 @@ const proposeTrade = async (forceTrade: boolean, conditions: Conditions) => {
 
 	return {
 		accepted,
+		counterOffers,
 		explanation,
 		message,
+		patience,
 		undoKey,
 	};
 };
@@ -7239,6 +7265,7 @@ const api = {
 		proposeTrade,
 		ratingsStatsPopoverInfo,
 		reSignAll,
+		signAndTradePlayer,
 		realtimeUpdate,
 		regenerateDraftClass,
 		regenerateAllDraftClasses,

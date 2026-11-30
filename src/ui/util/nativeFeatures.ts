@@ -69,6 +69,8 @@ export const featureForUrl = (
 			return "milestones";
 		case "trade_market":
 			return "tradeMarket";
+		case "trade_value_chart":
+			return "tradeValueChart";
 		case "rumors":
 			return "rumors";
 		case "trade_offers":

@@ -11,6 +11,7 @@ const PRO_ONLY_PAGES = new Set([
 	"trade_offers",
 	"trade_proposals",
 	"trade_market",
+	"trade_value_chart",
 	"trade_three",
 	"saved_trades",
 	"trade_summary",

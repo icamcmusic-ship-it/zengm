@@ -481,6 +481,7 @@ export const MANUAL_SECTIONS: ManualSection[] = [
 					"A player counts for his new team from the trade until he leaves it (re-signing keeps him counting); a pick counts the player drafted with it. Each side gets 3 win shares added before grading, so a swap of bench players grades near even.",
 					"The grade is the side's share of the deal's win shares: 80%+ A+, 70% A, 63% A-, 57% B+, 43–57% B (an even trade is a B for both), 37% B-, 32% C+, 27% C, 22% C-, 15% D, below that F.",
 					"Toggle Regular season + playoffs (default) or Regular season only; Trade Summary and the Transactions list follow your last choice. Tabs: Biggest wins & losses, Report cards (per team), Team report and By season.",
+					"Expected and vs Exp: the grade the trade value at the time said each side would get (the AI's own math), and how much better or worse it turned out, so a grade doesn't simply reward luck. Trades made before this was added show –.",
 				],
 				examples: [
 					{
@@ -1554,6 +1555,8 @@ export const MANUAL_SECTIONS: ManualSection[] = [
 					"Request offers: pick players or picks and ask every AI team what it would give; the best answers show up as offers.",
 					"Offers also expire when the phase changes, the AI team loses a player, or a player or pick in the offer moves.",
 					"Trade Market availability (0–100) comes from strategy, age, contract and role on the team, with reasons (\"Veteran on a rebuilding team. Contract they'd like to shed\"); the asking price is relative to the team's own next first round pick.",
+					"Offers say why the team is calling now when something stands out: an injured regular at his position, no depth there, or the race it's in.",
+					"Trading Block offers are only shown when they can actually be accepted (salary cap and roster rules), so you may see fewer of them.",
 				],
 				images: [
 					img(
@@ -1604,6 +1607,7 @@ export const MANUAL_SECTIONS: ManualSection[] = [
 				],
 				tips: [
 					"Adding protection to a pick you send makes the AI value it less; it may ask you to loosen it (drop the last rollover year) in its counter.",
+					'Protections on your own picks are priced as if you might tank, since your record decides where they land: a top 3 protection on a pick a few years out costs a real share of its value. The Trade page shows the price next to the protection ("Worth 45% of the unconditional pick to them") as you build it, and Why? shows each pick\'s likely range.',
 				],
 			},
 			{
@@ -1641,6 +1645,77 @@ export const MANUAL_SECTIONS: ManualSection[] = [
 				toggle: CORE,
 				body: [
 					"AI-to-AI trades are driven by team needs (contenders buy veterans before the deadline, rebuilding teams sell them for picks and young players, teams over the tax dump salary into cap space) and must be fair for both teams. The reason is written into the transaction. AI teams also manage cash more realistically.",
+				],
+				how: [
+					"The trade deadline is busy: AI teams make many more trade attempts in the last two weeks, most of them in the last week, so about half of the season's trades come in deadline week.",
+					'Stars move now and then: a rebuilding team (or a losing contender at the deadline) shops a star who doesn\'t fit its timeline to a contender, which pays with good players and picks ("Blockbuster: ..."). Expect one or two a season.',
+					"AI teams never take on more players than they can keep (no surprise releases and dead money the next day), three-team deals happen all at once or not at all, and an AI team doesn't flip a player it just acquired.",
+					"How AI teams value assets: an injury costs the share of his remaining contract he misses (a long injury on a 4-year deal costs much less than on an expiring one); in a 2-for-1, the extra player counts for less and the roster spot has a cost.",
+				],
+			},
+			{
+				title: "Trade negotiation and counter-offers",
+				where: "Trade page, after a rejected trade",
+				toggle: sw("Trade Negotiation", "on", "on"),
+				body: [
+					"When an AI team turns your trade down, it answers with up to two concrete counter-offers you can load with one click: what it would want added, or what it would give back less of.",
+				],
+				how: [
+					"Each AI general manager has patience (shown under the trade buttons, 2 to 7 depending on his personality). A lowball offer uses some of it, a far-off one more; at 0 he stops taking your calls for 3 days. A point comes back every day, and it resets each phase.",
+				],
+			},
+			{
+				title: "Trade restrictions",
+				toggle: sw("Trade Restrictions", "on", "off"),
+				body: [
+					"NBA-style limits on flipping players: a player traded during the season can't be traded again for about 6 games (in the offseason, until the next phase), a team can't reacquire a player it traded away within the past year, and free agents can't be traded for about 27 games after signing (longer for a re-signing with a big raise).",
+				],
+			},
+			{
+				title: "Trade deadline day",
+				toggle: sw("Trade Deadline Day", "on", "on"),
+				body: [
+					"When the trade deadline passes, the news feed recaps deadline week: how many trades and players moved, the biggest name, and the winners and sellers by the AI's own trade values.",
+				],
+			},
+			{
+				title: "Sign-and-trade",
+				where: "Players → Re-sign Players (re-signing phase): Sign & trade",
+				toggle: sw("Sign-and-Trade", "on", "on"),
+				body: [
+					"Re-sign one of your own free agents at his asking price and trade him right away: he goes straight into a trade on the Trade page, with no signing lock.",
+				],
+				how: [
+					"For salary matching in that trade his salary counts as the larger of his old salary and half his new one (base year compensation), noted under the trade summary.",
+				],
+			},
+			{
+				title: "Trade exceptions",
+				toggle: sw("Trade Exceptions", "on", "off"),
+				body: [
+					"With a soft cap, a team over the cap that sends out more salary than it takes back in a trade keeps a traded player exception for the difference, good for a year. Later it can take in a player whose salary fits it without matching salaries. AI teams use them too.",
+				],
+				how: [
+					"The trade summary says when a trade uses an exception. Using one takes the player's salary off it and what's left stays until it expires.",
+				],
+			},
+			{
+				title: "Untouchables",
+				where: "Trade page (red Untouchable badge), Trade Value Chart",
+				toggle: sw("AI Untouchables", "on", "off"),
+				body: [
+					"Each AI team marks up to two franchise players as untouchable: the best player of a contender, or a young star it's building around. It only trades them if you overwhelm it, at about twice their usual trade value.",
+				],
+			},
+			{
+				title: "Trade Value Chart",
+				where: "Trading Block → Trade Value Chart",
+				toggle: sw("Trade Value Chart", "on", "on"),
+				body: [
+					"Every player and first round pick in the league, ranked by the trade value a team of your choice puts on it, with the same terms as the Why? explanations. It's the AI's own math, so you can see what it would take before you call.",
+				],
+				tips: [
+					"Pick the team you want to trade with in the menu: a rebuilding team ranks picks and young players higher than a contender does.",
 				],
 			},
 		],

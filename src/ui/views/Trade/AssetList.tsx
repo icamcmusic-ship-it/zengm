@@ -80,18 +80,28 @@ const genPlayerRows = (
 						/>
 					),
 				},
-				p.stashed
+				p.stashed || ("untouchable" in p && p.untouchable)
 					? {
 							...nameLabels,
 							value: (
 								<>
 									{nameLabels.value}{" "}
-									<span
-										className="badge bg-secondary"
-										title="Draft rights to a player playing overseas. He takes no roster spot and no salary until he is brought over."
-									>
-										Stashed
-									</span>
+									{p.stashed ? (
+										<span
+											className="badge bg-secondary"
+											title="Draft rights to a player playing overseas. He takes no roster spot and no salary until he is brought over."
+										>
+											Stashed
+										</span>
+									) : null}
+									{"untouchable" in p && p.untouchable ? (
+										<span
+											className="badge bg-danger untouchable-badge"
+											title={`Untouchable: ${p.untouchable}. They only trade him if they're overwhelmed (about twice his usual trade value).`}
+										>
+											Untouchable
+										</span>
+									) : null}
 								</>
 							),
 						}

@@ -10,6 +10,10 @@ import { defineView } from "../util/defineView.ts";
 import { getStashedPlayers } from "../core/draftStash/index.ts";
 import { needsByPid } from "../core/player/archetypeNeeds.ts";
 import type { Need } from "../../common/archetypeFit.ts";
+import { featureOn } from "../util/nativeFeatures.ts";
+import { getUntouchables } from "../../common/untouchables.ts";
+import { getPatience, negotiationOn } from "../core/trade/negotiation.ts";
+import { ValueChangeCalculator } from "../core/team/ValueChangeCalculator.ts";
 
 const getSummaryTeam = (summary: TradeSummary, i: 0 | 1) => {
 	return {
@@ -19,9 +23,47 @@ const getSummaryTeam = (summary: TradeSummary, i: 0 | 1) => {
 		payrollAfterTrade: summary.teams[i].payrollAfterTrade,
 		total: summary.teams[i].total,
 		trade: summary.teams[i].trade,
-		picks: summary.teams[i].picks,
+		picks: summary.teams[i]
+			.picks as (TradeSummary["teams"][0]["picks"][number] & {
+			// Protection builder: the AI's value of this pick with its new condition, as a share of its value without it
+			aiValueShare?: number;
+		})[],
+		notes: summary.teams[i].notes,
 		other: i === 0 ? (1 as const) : (0 as const), // Index of other team
 	};
+};
+
+// Protection builder: how much each of the user's picks with a new protection or swap is worth to the AI team, compared to the
+// same pick without it, so the user sees the price of a protection while building it
+const addPickConditionValues = async (
+	summaryTeam: ReturnType<typeof getSummaryTeam>,
+	teams: TradeTeams,
+) => {
+	const conditions = teams[0].pickConditions ?? [];
+	if (conditions.length === 0 || g.get("userTids").includes(teams[1].tid)) {
+		return;
+	}
+	const valueChangeCalculator = new ValueChangeCalculator();
+	for (const pick of summaryTeam.picks) {
+		const condition = conditions.find((c) => c.dpid === pick.dpid);
+		if (!condition) {
+			continue;
+		}
+		const evaluate = (withCondition: boolean) =>
+			valueChangeCalculator.evaluate({
+				tid: teams[1].tid,
+				pidsAdd: [],
+				pidsRemove: [],
+				dpidsAdd: [pick.dpid],
+				dpidsRemove: [],
+				tradingPartnerTid: teams[0].tid,
+				pickConditions: withCondition ? [condition] : [],
+			});
+		const without = await evaluate(false);
+		if (without > 0) {
+			pick.aiValueShare = Math.max(0, (await evaluate(true)) / without);
+		}
+	}
 };
 
 // This relies on vars being populated, so it can't be called in parallel with updateTrade
@@ -38,6 +80,7 @@ export const getSummary = async (teams: TradeTeams) => {
 		warningAmount: summary.warningAmount,
 		teams: [getSummaryTeam(summary, 0), getSummaryTeam(summary, 1)] as const,
 	};
+	await addPickConditionValues(summary2.teams[0], teams);
 	return summary2;
 };
 
@@ -182,8 +225,24 @@ export default defineView({
 
 		// Archetypes: the user's roster needs each of his players fills ("Fills a need")
 		const needs = await needsByPid(otherRosterAll);
+		// AI Untouchables: the franchise players this team only trades when overwhelmed
+		const untouchables = featureOn("aiUntouchables")
+			? getUntouchables(
+					otherRosterAll
+						.filter((p) => p.tid === otherTid)
+						.map((p) => ({
+							pid: p.pid,
+							value: p.value,
+							age: g.get("season") - p.born.year,
+						})),
+					t.strategy,
+				)
+			: undefined;
 		const otherRosterWithIncluded = otherRoster.map((p) => ({
 			...p,
+			...(untouchables?.has(p.pid)
+				? { untouchable: untouchables.get(p.pid) }
+				: {}),
 			stashed: isStashed(otherRosterAll, p.pid),
 			included: teams[1].pids.includes(p.pid),
 			excluded: teams[1].pidsExcluded.includes(p.pid),
@@ -249,6 +308,8 @@ export default defineView({
 			numDraftRounds: g.get("numDraftRounds"),
 			multiTeamMode: g.get("userTids").length > 1,
 			resetMessage: updateEvents.has("undoTrade"),
+			// Trade Negotiation: the GM's patience with the user's offers
+			patience: negotiationOn() ? await getPatience(otherTid) : undefined,
 		};
 	},
 });

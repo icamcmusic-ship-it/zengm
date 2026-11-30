@@ -94,5 +94,7 @@ export const toVTrade = (e: EventBBGM): VTrade | undefined => {
 		phase: e.phase,
 		tids: [e.tids[0], e.tids[1]],
 		assets: [side(0), side(1)],
+		...(e.expectedShare ? { expected: e.expectedShare } : {}),
+		...(e.multiId !== undefined ? { multiId: e.multiId } : {}),
 	};
 };

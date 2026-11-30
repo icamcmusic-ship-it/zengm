@@ -3,6 +3,9 @@ import { idb } from "../../db/index.ts";
 import { g, helpers, local } from "../../util/index.ts";
 import { PLAYER } from "../../../common/constants.ts";
 import { team } from "../index.ts";
+import { getDaysToDeadline } from "./deadline.ts";
+import { getDayScale } from "../season/scheduleDayScale.ts";
+import { tradedThisSeasonPhase } from "./isUntradable.ts";
 import isUntradable from "./isUntradable.ts";
 import makeItWork, { withStartingProtections } from "./makeItWork.ts";
 import processTrade from "./processTrade.ts";
@@ -21,8 +24,11 @@ import {
 	getLegs,
 	getTeamFlows,
 	summaryMulti,
+	validateAssets,
 	type MultiTeamTrade,
 } from "./multiTeam.ts";
+import get from "./get.ts";
+import { getRosterLimitProblem, tradeRosterProblem } from "./rosterLimits.ts";
 import getPayrolls from "../team/getPayrolls.ts";
 import getPayroll from "../team/getPayroll.ts";
 import {
@@ -38,7 +44,10 @@ import {
 	getRationale,
 	getSalaryDumpCandidates,
 	getSalaryFillerPids,
+	getStarCandidates,
+	getStarLine,
 	getVeteranCandidates,
+	DEADLINE_WEEK_DAYS,
 	gmTradeWeight,
 	isBuyer,
 	isSeller,
@@ -49,6 +58,12 @@ import {
 	type NeedTradeKind,
 	type TeamNeedInfo,
 } from "./aiNeeds.ts";
+
+// Why AI-to-AI trade attempts end, counted for the trade audit script (tradeAudit.script.test.ts) and debugging. Cheap
+export const aiTradeStats: Record<string, number> = {};
+const stat = (key: string) => {
+	aiTradeStats[key] = (aiTradeStats[key] ?? 0) + 1;
+};
 
 export const getAITids = async () => {
 	const teams = await idb.cache.teams.getAll();
@@ -150,6 +165,108 @@ export const parityTradeOk = async (teams: TradeTeams) => {
 	return after - before[better]! < PARITY_MAX_OVR_GAIN;
 };
 
+// League Parity for a multi-team trade: no team that was the best in the trade may gain PARITY_MAX_OVR_GAIN or more
+export const parityMultiOk = async (trade: MultiTeamTrade) => {
+	if (!featureOn("parityBalance")) {
+		return true;
+	}
+	const flows = getTeamFlows(trade);
+	const before = new Map<number, number>();
+	for (const flow of flows) {
+		before.set(flow.tid, await teamOvrAfter(flow.tid, [], []));
+	}
+	const best = Math.max(...before.values());
+	for (const flow of flows) {
+		if (before.get(flow.tid)! < best) {
+			continue;
+		}
+		const after = await teamOvrAfter(flow.tid, flow.pidsIn, flow.pidsOut);
+		if (after - best >= PARITY_MAX_OVR_GAIN) {
+			return false;
+		}
+	}
+	return true;
+};
+
+// AI-to-AI trades don't flip a player acquired in a trade earlier in the same phase (7 such re-trades in 5 seasons before)
+const aiCanTrade = (p: Player) =>
+	!isUntradable(p).untradable && !tradedThisSeasonPhase(p);
+
+// Contenders trade more than they used to (they were only ~1 in 5 trade sides)
+const CONTENDER_INITIATE_WEIGHT = 1.5;
+
+// Share of random attempts where the partner has the other strategy (a contender calls a rebuilding team, or the reverse)
+const COMPLEMENTARY_PARTNER_PROB = 0.5;
+
+// Random trades: how strongly the player put up for trade is weighted by value (value^this). Linear weighting almost never
+// picked a star, since values only range from about 40 to 75
+const RANDOM_ASSET_VALUE_POWER = 4;
+
+// Random trades: the initiating team rejects a trade it wins by more than this share of what it gets ("weird" lopsided trades),
+// and never less than this absolute amount. A fixed 15 rejected almost every trade with a star in it, as star trade values are big
+const WEIRD_TRADE_MIN = 15;
+const WEIRD_TRADE_SHARE = 0.5;
+
+// A random trade that broke the salary cap rules, built again without the partner's players whose salary alone is more than the
+// initiating team can take back for what it sends (like makeAiOfferWork's second pass)
+const repairRandomSalary = async (
+	teams0: TradeTeams,
+	valueChangeCalculator: ValueChangeCalculator,
+	tid: number,
+	otherTid: number,
+) => {
+	const salaryCapType = g.get("salaryCapType");
+	if (salaryCapType === "none") {
+		return;
+	}
+	let outgoing = 0;
+	for (const pid of teams0[0].pids) {
+		const p = await idb.cache.players.get(pid);
+		outgoing += p ? (getContractSummary(p)?.amount ?? 0) : 0;
+	}
+	const limit =
+		salaryCapType === "hard"
+			? outgoing
+			: (outgoing * g.get("softCapTradeSalaryMatch")) / 100 + 100;
+	const tooExpensive = (
+		await idb.cache.players.indexGetAll("playersByTid", otherTid)
+	)
+		.filter((p) => (getContractSummary(p)?.amount ?? 0) > limit)
+		.map((p) => p.pid);
+	if (tooExpensive.length === 0) {
+		return;
+	}
+	const teams = await makeItWork(
+		await withStartingProtections([
+			teams0[0],
+			{
+				...teams0[1],
+				pidsExcluded: [...teams0[1].pidsExcluded, ...tooExpensive],
+			},
+		]),
+		{
+			holdUserConstant: false,
+			maxAssetsToAdd: 5,
+			valueChangeCalculator,
+			aiPickConditions: true,
+			rosterLimitTids: [tid, otherTid],
+			excludeRecentlyTraded: true,
+		},
+	);
+	if (
+		!teams ||
+		(teams[0].pids.length === 0 && teams[1].pids.length === 0) ||
+		teams[1].pids.length + teams[1].dpids.length === 0
+	) {
+		return;
+	}
+	const s = await summary(teams);
+	if (s.warning) {
+		return;
+	}
+	return { teams, summary: s };
+};
+
 const attempt = async (
 	valueChangeCalculator: ValueChangeCalculator,
 ): Promise<false | [number, number] | "unfair"> => {
@@ -166,17 +283,36 @@ const attempt = async (
 			? (tid2: number) => gms.get(tid2)?.tradeWeight ?? 1
 			: undefined;
 
-	const tid = weight ? choice(aiTids, weight) : choice(aiTids);
-	const otherTids = aiTids.filter((tid2) => tid !== tid2);
+	const strategies = new Map(
+		(await idb.cache.teams.getAll()).map((t) => [t.tid, t.strategy]),
+	);
+	const tid = choice(
+		aiTids,
+		(tid2) =>
+			(weight ? weight(tid2) : 1) *
+			(strategies.get(tid2) === "contending" ? CONTENDER_INITIATE_WEIGHT : 1),
+	);
+	let otherTids = aiTids.filter((tid2) => tid !== tid2);
+	if (Math.random() < COMPLEMENTARY_PARTNER_PROB) {
+		const complementary = otherTids.filter(
+			(tid2) => strategies.get(tid2) !== strategies.get(tid),
+		);
+		if (complementary.length > 0) {
+			otherTids = complementary;
+		}
+	}
 
 	if (otherTids.length === 0) {
+		stat("random.noPartner");
 		return false;
 	}
 
 	const otherTid = weight ? choice(otherTids, weight) : choice(otherTids);
 	const players = (
 		await idb.cache.players.indexGetAll("playersByTid", tid)
-	).filter((p) => !isUntradable(p).untradable);
+	).filter((p) => aiCanTrade(p));
+	const assetWeight = (p: Player) =>
+		Math.max(0, p.value / 50) ** RANDOM_ASSET_VALUE_POWER;
 	const draftPicks = await idb.cache.draftPicks.indexGetAll(
 		"draftPicksByTid",
 		tid,
@@ -192,7 +328,7 @@ const attempt = async (
 
 	if ((r < 0.7 || draftPicks.length === 0) && players.length > 0) {
 		// Weight by player value - good player more likely to be in trade
-		const p = choice(players, (p) => p.value);
+		const p = choice(players, assetWeight);
 		if (!p) {
 			return false;
 		}
@@ -201,7 +337,7 @@ const attempt = async (
 		dpids.push(choice(draftPicks).dpid);
 	} else {
 		// Weight by player value - good player more likely to be in trade
-		const p = choice(players, (p) => p.value);
+		const p = choice(players, assetWeight);
 		const dp = choice(draftPicks);
 		if (!p || !dp) {
 			return false;
@@ -227,30 +363,55 @@ const attempt = async (
 		},
 	];
 
-	const teams = await makeItWork(await withStartingProtections(teams0), {
+	let teams = await makeItWork(await withStartingProtections(teams0), {
 		holdUserConstant: false,
 		maxAssetsToAdd: 5,
 		valueChangeCalculator,
 		aiPickConditions: true,
+		rosterLimitTids: [tid, otherTid],
+		excludeRecentlyTraded: true,
 	});
 
 	if (!teams) {
+		stat("random.makeItWorkFailed");
 		return false;
 	}
 
 	// Don't do trades of just picks, it's weird usually
 	if (teams[0].pids.length === 0 && teams[1].pids.length === 0) {
+		stat("random.onlyPicks");
 		return false;
 	}
 
 	// Don't do trades for nothing, it's weird usually
 	if (teams[1].pids.length === 0 && teams[1].dpids.length === 0) {
+		stat("random.nothingBack");
 		return false;
 	}
 
-	const tradeSummary = await summary(teams);
+	let tradeSummary = await summary(teams);
 
+	// Salary cap: try again without the partner's players whose salary alone breaks the matching rule for what the initiating team
+	// sends. Over the seasons more teams are over the cap, and this was most of why random trades faded away
 	if (tradeSummary.warning) {
+		const repaired = await repairRandomSalary(
+			teams0,
+			valueChangeCalculator,
+			tid,
+			otherTid,
+		);
+		if (!repaired) {
+			stat("random.summaryWarning");
+			return false;
+		}
+		stat("random.salaryRepaired");
+		teams = repaired.teams;
+		tradeSummary = repaired.summary;
+	}
+
+	// Roster limits: no auto-release (and dead money) the next day
+	if (await tradeRosterProblem(teams)) {
+		stat("random.rosterLimit");
 		return false;
 	}
 
@@ -264,26 +425,46 @@ const attempt = async (
 		tradingPartnerTid: undefined,
 		pickConditions: getTradePickConditions(teams),
 	});
-	if (Math.abs(dv2) > 15) {
-		return false;
+	// The initiating team must not lose much (the other team gains, from makeItWork). This used to allow losing up to 15 without
+	// Realistic AI Economy, which let AI teams make clearly bad trades
+	if (dv2 < FAIR_TRADE_MIN_DV) {
+		stat("random.initiatorLoses");
+		return "unfair";
 	}
 
-	// Realistic AI Economy: the initiating team must not lose much either (the other team gains, from makeItWork)
-	if (featureOn("realisticEconomy")) {
-		if (dv2 < FAIR_TRADE_MIN_DV) {
-			return "unfair";
+	// Nor win by too much, which is usually a weird trade. Relative to the size of the trade, so star trades can happen
+	if (dv2 > WEIRD_TRADE_MIN) {
+		const incoming = await valueChangeCalculator.evaluate({
+			tid: teams[0].tid,
+			pidsAdd: teams[1].pids,
+			pidsRemove: [],
+			dpidsAdd: teams[1].dpids,
+			dpidsRemove: [],
+			tradingPartnerTid: undefined,
+			pickConditions: getTradePickConditions(teams),
+		});
+		if (dv2 > Math.max(WEIRD_TRADE_MIN, WEIRD_TRADE_SHARE * incoming)) {
+			stat("random.lopsided");
+			return false;
 		}
+	}
+
+	// Realistic AI Economy: soft salary matching without a cap
+	if (featureOn("realisticEconomy")) {
 		if (!(await realisticSalaryMatchOk(teams))) {
+			stat("random.salaryMatch");
 			return "unfair";
 		}
 	}
 
 	if (!(await parityTradeOk(teams))) {
+		stat("random.parity");
 		return "unfair";
 	}
 
 	const finalTids: [number, number] = [teams[0].tid, teams[1].tid];
 	await processTrade(teams, undefined);
+	stat("random.done");
 
 	return finalTids;
 };
@@ -335,7 +516,43 @@ export const getNeedInfo = async (aiTids: number[]) => {
 		salaryCap: g.get("salaryCap"),
 		luxuryPayroll: g.get("luxuryPayroll"),
 		salaryCapType: g.get("salaryCapType"),
+		daysToDeadline: await getDaysToDeadline(),
 	};
+
+	// Stars that selling teams would shop (starShop trades)
+	const allPlayers = await idb.cache.players.indexGetAll("playersByTid", [
+		0,
+		Infinity,
+	]);
+	const starLine = getStarLine(
+		allPlayers.map((p) => p.value),
+		g.get("numActiveTeams"),
+	);
+	const starsBySeller = new Map<number, CandidatePlayer[]>();
+	for (const t of infos) {
+		if (!isSeller(t, ctx)) {
+			continue;
+		}
+		const stars = getStarCandidates(
+			toCandidates(
+				allPlayers.filter(
+					(p) =>
+						p.tid === t.tid &&
+						p.value >= starLine &&
+						!isUntradable(p).untradable,
+				),
+			),
+			starLine,
+			t.strategy,
+		);
+		if (stars.length > 0) {
+			starsBySeller.set(t.tid, stars);
+		}
+	}
+	ctx.numStarsAvailable = Array.from(starsBySeller.values()).reduce(
+		(sum, stars) => sum + stars.length,
+		0,
+	);
 
 	// Stars on AI teams who asked to be traded (Trade Requests setting)
 	const requesters: Player[] = [];
@@ -355,8 +572,10 @@ export const getNeedInfo = async (aiTids: number[]) => {
 		ctx.numTradeRequests = requesters.length;
 	}
 
-	return { infos, ctx, requesters };
+	return { infos, ctx, requesters, starsBySeller };
 };
+
+export { getDaysToDeadline };
 
 const toCandidates = (players: Player[]): CandidatePlayer[] =>
 	players.map((p) => {
@@ -535,6 +754,21 @@ const threeTeamAttempt = async ({
 		return;
 	}
 
+	// The same gates as a 2-team AI trade: roster limits (also in the offseason) and League Parity. Salary matching without a cap
+	// doesn't apply (no 3-team trades then)
+	if (
+		(await getRosterLimitProblem(
+			getTeamFlows(trade).map((flow) => ({
+				tid: flow.tid,
+				playersIn: flow.pidsIn.length,
+				playersOut: flow.pidsOut.length,
+			})),
+		)) ||
+		!(await parityMultiOk(trade))
+	) {
+		return;
+	}
+
 	// Each team, with what it gets and gives in the whole trade
 	for (const flow of getTeamFlows(trade)) {
 		const dv = await valueChangeCalculator.evaluate({
@@ -576,7 +810,7 @@ export const needAttempt = async (
 		return undefined;
 	};
 
-	const { infos, ctx, requesters } = await getNeedInfo(aiTids);
+	const { infos, ctx, requesters, starsBySeller } = await getNeedInfo(aiTids);
 	const kind = forceKind ?? pickKind(getKindWeights(infos, ctx), Math.random());
 	if (!kind) {
 		return fail("noKind");
@@ -603,12 +837,29 @@ export const needAttempt = async (
 	if (
 		kind === "deadlineBuy" ||
 		kind === "rebuildSell" ||
-		kind === "tradeRequest"
+		kind === "tradeRequest" ||
+		kind === "starShop"
 	) {
 		let seller: TeamNeedInfo | undefined;
 		let buyer: TeamNeedInfo | undefined;
 		let vet: CandidatePlayer | undefined;
-		if (kind === "tradeRequest") {
+		if (kind === "starShop") {
+			// A selling team shops a star to a contender, which pays with real talent and picks
+			seller = choice(
+				infos.filter((t) => starsBySeller.has(t.tid)),
+				gmTradeWeight,
+			);
+			buyer = choice(
+				infos.filter((t) => t.tid !== seller?.tid && isBuyer(t)),
+				(t) => (0.2 + (t.winp ?? 0.5)) ** 2 * gmTradeWeight(t),
+			);
+			vet = seller
+				? choice(starsBySeller.get(seller.tid) ?? [], (p) => p.value)
+				: undefined;
+			if (!seller || !buyer || !vet) {
+				return fail("noStar");
+			}
+		} else if (kind === "tradeRequest") {
 			// Shop a player who asked out to any other AI team. Contenders and winning teams are likelier buyers, but anyone can bid
 			const requester = choice(requesters, (p) => p.value);
 			seller = infos.find((t) => t.tid === requester?.tid);
@@ -642,7 +893,7 @@ export const needAttempt = async (
 
 			const sellerPlayers = (
 				await idb.cache.players.indexGetAll("playersByTid", seller.tid)
-			).filter((p) => !isUntradable(p).untradable);
+			).filter((p) => aiCanTrade(p));
 			const vets = getVeteranCandidates(toCandidates(sellerPlayers));
 			vet = choice(vets, (p) => p.value);
 			if (!vet) {
@@ -652,10 +903,10 @@ export const needAttempt = async (
 
 		const buyerPlayers = (
 			await idb.cache.players.indexGetAll("playersByTid", buyer.tid)
-		).filter((p) => !isUntradable(p).untradable);
+		).filter((p) => aiCanTrade(p));
 		const protectedPids = getBuyerProtected(
 			toCandidates(buyerPlayers),
-			kind === "tradeRequest" ? 2 : 5,
+			kind === "tradeRequest" || kind === "starShop" ? 2 : 5,
 		);
 
 		// A buyer over the cap has to send salary back
@@ -703,7 +954,7 @@ export const needAttempt = async (
 
 		const dumperPlayers = (
 			await idb.cache.players.indexGetAll("playersByTid", dumper.tid)
-		).filter((p) => !isUntradable(p).untradable);
+		).filter((p) => aiCanTrade(p));
 		const candidates = getSalaryDumpCandidates(
 			toCandidates(dumperPlayers),
 			g.get("season"),
@@ -760,9 +1011,12 @@ export const needAttempt = async (
 
 	const teams = await makeItWork(teams0, {
 		holdUserConstant,
-		maxAssetsToAdd: 4,
+		// A star costs a bigger package
+		maxAssetsToAdd: kind === "starShop" ? 6 : 4,
 		valueChangeCalculator,
 		aiPickConditions: true,
+		rosterLimitTids: [mainTid, otherTid],
+		excludeRecentlyTraded: true,
 	});
 	if (!teams) {
 		return fail("makeItWorkFailed");
@@ -778,6 +1032,11 @@ export const needAttempt = async (
 	const tradeSummary = await summary(teams);
 	if (tradeSummary.warning) {
 		return (await tryThreeTeam()) ?? fail("salaryCapWarning");
+	}
+
+	// Roster limits: no auto-release (and dead money) the next day
+	if (await tradeRosterProblem(teams)) {
+		return (await tryThreeTeam()) ?? fail("rosterLimit");
 	}
 
 	// The main team needs to be OK with this too. A salary dump is allowed to cost some value, that's the point of it
@@ -835,16 +1094,75 @@ export const needAttempt = async (
 	return { kind, teams, note };
 };
 
-// An AI-only multi-team trade: one trade event per leg, like processMulti, with the deal's own note. No undo, and rosters are sorted
-// like after any AI-to-AI trade
+// An AI-only multi-team trade: one trade event per leg, like processMulti, with the deal's own note. Atomic: every asset is checked
+// before anything moves, and if a leg fails the legs already done are undone, so there is never half a trade. Rosters are sorted
+// like after any AI-to-AI trade. Returns whether the trade happened
 export const processMultiAi = async (trade: MultiTeamTrade, note: string) => {
-	for (const leg of getLegs(trade)) {
-		await processTrade(leg, undefined, { note });
+	const invalid = await validateAssets(trade);
+	if (invalid) {
+		stat("multi.invalid");
+		return false;
 	}
+
+	// processTrade's undo resets the user's trade page to the leg, so remember what was there
+	const tradeBefore = helpers.deepCopy(await get());
+	const undos: Awaited<ReturnType<typeof processTrade>>[] = [];
+	const eids: number[] = [];
+	try {
+		for (const leg of getLegs(trade)) {
+			undos.push(
+				await processTrade(leg, undefined, {
+					note,
+					multiId: eids[0],
+					onEid: (eid) => eids.push(eid),
+				}),
+			);
+		}
+		// The first leg's event id links them all (the first leg was logged before it was known)
+		const first =
+			eids[0] !== undefined ? await idb.cache.events.get(eids[0]) : undefined;
+		if (first && first.type === "trade") {
+			first.multiId = eids[0];
+			await idb.cache.events.put(first);
+		}
+	} catch (error) {
+		for (const undo of undos.toReversed()) {
+			await undo();
+		}
+		await idb.cache.trade.put(tradeBefore);
+		stat("multi.rolledBack");
+		console.error("3-team AI trade rolled back", error);
+		return false;
+	}
+	stat("multi.done");
+	return true;
 };
 
-// Share of AI-to-AI trade attempts that are need-driven, when that setting is enabled
+// Share of AI-to-AI trade attempts that are need-driven, when that setting is enabled. Higher in deadline week, when buyers and
+// sellers drive the market
 const NEED_ATTEMPT_SHARE = 0.5;
+const NEED_ATTEMPT_SHARE_DEADLINE_WEEK = 0.75;
+
+// Trade deadline surge: how many times the usual number of AI-to-AI trade attempts are made, by days with games left before the
+// deadline. About half of in-season trades happen in the last week, like the NBA
+export const getDeadlineSurge = (daysToDeadline: number | undefined) => {
+	if (daysToDeadline === undefined) {
+		return 1;
+	}
+	if (daysToDeadline <= 1) {
+		return 20;
+	}
+	if (daysToDeadline <= 3) {
+		return 12;
+	}
+	if (daysToDeadline <= 7) {
+		return 8;
+	}
+	if (daysToDeadline <= 14) {
+		return 1.5;
+	}
+	return 1;
+};
 
 const DEFAULT_NUM_TEAMS = 30;
 
@@ -862,6 +1180,18 @@ const betweenAiTeams = async () => {
 	if (g.get("numActiveTeams") < DEFAULT_NUM_TEAMS) {
 		float *= g.get("numActiveTeams") / DEFAULT_NUM_TEAMS;
 	}
+	const daysToDeadline = await getDaysToDeadline();
+	const surge = getDeadlineSurge(daysToDeadline);
+	if (surge > 1) {
+		// With the realistic schedule length, daily processes only run on some days (getDayScale), so the surge per day that runs is
+		// bigger, to make the same number of attempts per calendar day
+		float *= surge / getDayScale();
+	}
+	stat(`days.surge${surge}`);
+	const needShare =
+		daysToDeadline !== undefined && daysToDeadline <= DEADLINE_WEEK_DAYS
+			? NEED_ATTEMPT_SHARE_DEADLINE_WEEK
+			: NEED_ATTEMPT_SHARE;
 	let numAttempts = Math.floor(float);
 	const remainder = float % 1;
 	if (remainder > 0 && Math.random() < remainder) {
@@ -874,12 +1204,22 @@ const betweenAiTeams = async () => {
 
 		for (let i = 0; i < numAttempts; i++) {
 			let tradeTids: number[] | false | undefined;
-			if (featureOn("aiNeedTrades") && Math.random() < NEED_ATTEMPT_SHARE) {
+			if (featureOn("aiNeedTrades") && Math.random() < needShare) {
 				const aiTids = await getAITids();
-				const result = await needAttempt(valueChangeCalculator, aiTids);
+				const failures: string[] = [];
+				const result = await needAttempt(
+					valueChangeCalculator,
+					aiTids,
+					undefined,
+					failures,
+				);
+				for (const reason of failures) {
+					stat(`need.${reason}`);
+				}
 				if (result && "multi" in result) {
-					tradeTids = result.multi.tids;
-					await processMultiAi(result.multi, result.note);
+					if (await processMultiAi(result.multi, result.note)) {
+						tradeTids = result.multi.tids;
+					}
 				} else if (
 					result &&
 					(await realisticSalaryMatchOk(result.teams)) &&
@@ -887,6 +1227,9 @@ const betweenAiTeams = async () => {
 				) {
 					tradeTids = [result.teams[0].tid, result.teams[1].tid];
 					await processTrade(result.teams, undefined, { note: result.note });
+					stat(`need.done.${result.kind}`);
+				} else if (result) {
+					stat("need.parityOrSalary");
 				}
 			} else {
 				const res = await attempt(valueChangeCalculator);

@@ -35,6 +35,98 @@ import {
 	recordTradeDisabledPlayerException,
 } from "../contract/capExceptions.ts";
 import getPayroll from "../team/getPayroll.ts";
+import { featureOn } from "../../util/nativeFeatures.ts";
+import { ValueChangeCalculator } from "../team/ValueChangeCalculator.ts";
+import {
+	grantTradeException,
+	pickTradeException,
+	tradeExceptionAmount,
+	tradeExceptionsEnabled,
+	spendTradeException,
+} from "./tradeExceptions.ts";
+import { getMatchingSalaryOut } from "./summary.ts";
+import { DEADLINE_WEEK, getDaysToDeadline } from "./deadline.ts";
+
+export const assertOwnership = async (
+	tids: readonly [number, number],
+	pids: readonly [number[], number[]],
+	dpids: readonly [number[], number[]],
+) => {
+	const seenPids = new Set<number>();
+	const seenDpids = new Set<number>();
+	for (const j of [0, 1] as const) {
+		for (const pid of pids[j]) {
+			if (seenPids.has(pid)) {
+				throw new Error(`Player ${pid} is in the trade twice`);
+			}
+			seenPids.add(pid);
+			const p = await idb.cache.players.get(pid);
+			if (!p || getRightsTid(p) !== tids[j]) {
+				throw new Error(
+					`Player ${pid} does not belong to team ${tids[j]}, so it can't trade him`,
+				);
+			}
+		}
+		for (const dpid of dpids[j]) {
+			if (seenDpids.has(dpid)) {
+				throw new Error(`Draft pick ${dpid} is in the trade twice`);
+			}
+			seenDpids.add(dpid);
+			const dp = await idb.cache.draftPicks.get(dpid);
+			if (!dp || dp.tid !== tids[j]) {
+				throw new Error(
+					`Draft pick ${dpid} does not belong to team ${tids[j]}, so it can't trade it`,
+				);
+			}
+		}
+	}
+};
+
+// Each side's share of the trade value, by the AI's math from each team's point of view, averaged: 0.5 each for a trade both teams
+// see as even. Before the assets move
+export const getExpectedShare = async (
+	teams: TradeTeams,
+): Promise<[number, number] | undefined> => {
+	const vcc = new ValueChangeCalculator({ quick: true });
+	const shares: number[] = [];
+	for (const j of [0, 1] as const) {
+		const k = j === 0 ? 1 : 0;
+		const conditions = getTradePickConditions(teams);
+		const got = await vcc.evaluate({
+			tid: teams[j].tid,
+			pidsAdd: teams[k].pids,
+			pidsRemove: [],
+			dpidsAdd: teams[k].dpids,
+			dpidsRemove: [],
+			tradingPartnerTid: teams[k].tid,
+			pickConditions: conditions,
+		});
+		const gave = -(await vcc.evaluate({
+			tid: teams[j].tid,
+			pidsAdd: [],
+			pidsRemove: teams[j].pids,
+			dpidsAdd: [],
+			dpidsRemove: teams[j].dpids,
+			tradingPartnerTid: teams[k].tid,
+			pickConditions: conditions,
+		}));
+		const total = Math.max(0, got) + Math.max(0, gave);
+		if (total <= 0) {
+			return;
+		}
+		shares.push(Math.max(0, got) / total);
+	}
+	const share0 = (shares[0]! + (1 - shares[1]!)) / 2;
+	return [
+		Math.round(share0 * 1000) / 1000,
+		Math.round((1 - share0) * 1000) / 1000,
+	];
+};
+
+// Trade Restrictions (League Extras): games a player traded during the season can't be traded again. In the offseason the
+// lock is the rest of the phase instead (isUntradable)
+export const getTradedPlayerLockGames = () =>
+	Math.max(1, Math.round(0.07 * g.get("numGames")));
 
 const processTrade = async (
 	rawTeams: TradeTeams,
@@ -45,11 +137,29 @@ const processTrade = async (
 			EventBBGMWithoutKey,
 			{ type: "trade" }
 		>["draftNightMoves"];
+		// Links the legs of one multi-team trade (Transactions and Trade Grader show them together)
+		multiId?: number;
+		// Called with the trade event's id
+		onEid?: (eid: number) => void;
 	} = {},
 ) => {
 	const tids: [number, number] = [rawTeams[0].tid, rawTeams[1].tid];
 	const pids: [number[], number[]] = [rawTeams[0].pids, rawTeams[1].pids];
 	const dpids: [number[], number[]] = [rawTeams[0].dpids, rawTeams[1].dpids];
+
+	// The single choke point for every trade, so it checks ownership itself rather than trusting its caller: a stale or
+	// mis-built trade must not move a third team's player or pick, or the same asset twice
+	await assertOwnership(tids, pids, dpids);
+
+	// Trade Grader: each side's share of the trade value at the time, for its "expected" grade
+	let expectedShare: [number, number] | undefined;
+	if (__SPORT === "basketball" && featureOn("tradeGrader")) {
+		try {
+			expectedShare = await getExpectedShare(rawTeams);
+		} catch (error) {
+			console.error(error);
+		}
+	}
 
 	// Picks traded with a new condition. For a swap, the pick itself stays put and only the swap right moves
 	const conditions = new Map(
@@ -72,6 +182,7 @@ const processTrade = async (
 	];
 
 	const playerTransactionInfo = new Map<Player, { fromTid: number }>();
+	const playersToSaveAll: Player[] = [];
 
 	const undoInfoPlayers = new Map<
 		number,
@@ -80,6 +191,7 @@ const processTrade = async (
 			ptModifier: number;
 			rosterOrder: number;
 			loadManagement?: true;
+			gamesUntilTradable: number;
 		}
 	>();
 	type UndoInfoTeams = {
@@ -144,6 +256,69 @@ const processTrade = async (
 		}
 	}
 
+	// Trade Exceptions (League Extras): an exception used to take in a player without matching salary, and a new one for salary
+	// sent out and not taken back, worked out before the players move and recorded after. Undo restores both teams' exceptions
+	const tradeExceptionChanges: {
+		tid: number;
+		use?: { id: number; amount: number };
+		grant: number;
+	}[] = [];
+	const capExceptionsBefore = new Map<number, Team["capExceptions"]>();
+	if (tradeExceptionsEnabled()) {
+		for (const j of [0, 1] as const) {
+			const k = j === 0 ? 1 : 0;
+			const t = await idb.cache.teams.get(tids[j]);
+			if (!t) {
+				continue;
+			}
+			capExceptionsBefore.set(tids[j], helpers.deepCopy(t.capExceptions));
+			const amountOf = (p: Player) => getContractSummary(p)?.amount ?? 0;
+			const out = await idb.merged.players.getAll({ pids: pids[j] });
+			const received = (await idb.merged.players.getAll({ pids: pids[k] }))
+				.filter((p) => p.tid !== PLAYER.STASHED)
+				.map((p) => ({ pid: p.pid, amount: amountOf(p) }));
+			const sentTotal = out
+				.filter((p) => p.tid !== PLAYER.STASHED)
+				.reduce((sum, p) => sum + amountOf(p), 0);
+			const sentMatching = out
+				.filter((p) => p.tid !== PLAYER.STASHED)
+				.reduce((sum, p) => sum + getMatchingSalaryOut(p, amountOf(p)), 0);
+			const receivedTotal = received.reduce((sum, p) => sum + p.amount, 0);
+			const payrollBefore = await getPayroll(tids[j]);
+			const payrollAfter = payrollBefore + receivedTotal - sentTotal;
+			let use;
+			if (
+				payrollAfter > g.get("salaryCap") &&
+				!(
+					sentMatching > 0 &&
+					Math.floor((100 * receivedTotal) / sentMatching) <=
+						g.get("softCapTradeSalaryMatch")
+				) &&
+				!disabledPlayerUses.some((x) => x.tid === tids[j])
+			) {
+				const picked = pickTradeException(
+					t,
+					payrollBefore,
+					received,
+					sentMatching,
+				);
+				if (picked) {
+					use = { id: picked.id, amount: picked.amount };
+				}
+			}
+			const grant = tradeExceptionAmount({
+				payrollAfter,
+				sentTotal,
+				receivedTotal,
+				salaryCap: g.get("salaryCap"),
+				minContract: g.get("minContract"),
+			});
+			if (use || grant > 0) {
+				tradeExceptionChanges.push({ tid: tids[j], use, grant });
+			}
+		}
+	}
+
 	for (const j of [0, 1] as const) {
 		const k = j === 0 ? 1 : 0;
 
@@ -183,9 +358,17 @@ const processTrade = async (
 				ptModifier: p.ptModifier,
 				rosterOrder: p.rosterOrder,
 				...(p.loadManagement ? { loadManagement: true as const } : {}),
+				gamesUntilTradable: p.gamesUntilTradable,
 			});
 
-			// p.gamesUntilTradable = 14; // Don't make traded players untradable
+			// Trade Restrictions (League Extras): a player traded in season can't be flipped right away (the offseason lock is in
+			// isUntradable). Stock BBGM doesn't make traded players untradable
+			if (featureOn("tradeRestrictions") && duringSeason && !stashed) {
+				p.gamesUntilTradable = Math.max(
+					p.gamesUntilTradable ?? 0,
+					getTradedPlayerLockGames(),
+				);
+			}
 			p.ptModifier = 1; // Reset
 			delete p.shotPlan;
 			delete p.shotProfile;
@@ -250,6 +433,7 @@ const processTrade = async (
 			}
 		}
 		await idb.cache.players.putAll(playersToSave);
+		playersToSaveAll.push(...playersToSave);
 
 		if (teamSeason) {
 			await idb.cache.teamSeasons.put(teamSeason);
@@ -354,6 +538,12 @@ const processTrade = async (
 		pidsEvent = [maxPid, ...pidsEvent.filter((pid) => pid !== maxPid)];
 	}
 
+	// Trade Deadline Day: deadline week's trades are recapped when the deadline passes
+	const daysToDeadline =
+		featureOn("tradeDeadlineDay") && g.get("phase") === PHASE.REGULAR_SEASON
+			? await getDaysToDeadline()
+			: undefined;
+
 	const eid = await logEvent({
 		type: "trade",
 		showNotification: false,
@@ -367,7 +557,13 @@ const processTrade = async (
 		...(options.draftNightMoves
 			? { draftNightMoves: options.draftNightMoves }
 			: {}),
+		...(options.multiId !== undefined ? { multiId: options.multiId } : {}),
+		...(expectedShare ? { expectedShare } : {}),
+		...(daysToDeadline !== undefined && daysToDeadline <= DEADLINE_WEEK
+			? { deadlineWeek: true as const }
+			: {}),
 	});
+	options.onEid?.(eid);
 
 	// Can only do this now, after we know the eid
 	for (const [p, info] of playerTransactionInfo) {
@@ -386,6 +582,23 @@ const processTrade = async (
 
 	for (const use of disabledPlayerUses) {
 		await recordTradeDisabledPlayerException(use.tid, use.pid, use.amount);
+	}
+
+	for (const change of tradeExceptionChanges) {
+		if (change.use) {
+			await spendTradeException(change.tid, change.use.id, change.use.amount);
+		}
+		if (change.grant > 0) {
+			await grantTradeException(change.tid, change.grant, eid);
+		}
+	}
+
+	// Sign-and-trade: the base year compensation rule was for this trade only
+	for (const p of playersToSaveAll) {
+		if (p.signAndTrade) {
+			delete p.signAndTrade;
+			await idb.cache.players.put(p);
+		}
 	}
 
 	await toUI("realtimeUpdate", [["playerMovement"]]);
@@ -522,6 +735,19 @@ const processTrade = async (
 					teamSeason.numPlayersTradedAway = undoInfoTeam.numPlayersTradedAway;
 					await idb.cache.teamSeasons.put(teamSeason);
 				}
+			}
+		}
+
+		// Give back trade exceptions used or created in it
+		for (const [tid, before] of capExceptionsBefore) {
+			const t = await idb.cache.teams.get(tid);
+			if (t) {
+				if (before) {
+					t.capExceptions = before;
+				} else {
+					delete t.capExceptions;
+				}
+				await idb.cache.teams.put(t);
 			}
 		}
 

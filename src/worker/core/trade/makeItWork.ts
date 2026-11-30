@@ -6,7 +6,7 @@ import type {
 	Player,
 	TradeTeams,
 } from "../../../common/types.ts";
-import isUntradable from "./isUntradable.ts";
+import isUntradable, { tradedThisSeasonPhase } from "./isUntradable.ts";
 import {
 	getAcceptableProtections,
 	getProtectionLoosenings,
@@ -15,12 +15,17 @@ import {
 } from "../../../common/draftPickConditions.ts";
 import { featureOn } from "../../util/nativeFeatures.ts";
 import { getNumPicksPerRound } from "./getPickValues.ts";
-import { helpers } from "../../util/index.ts";
+import { g, helpers } from "../../util/index.ts";
 import { COMPOSITE_WEIGHTS, POSITIONS } from "../../../common/constants.ts";
 import { compositeWeightsFor } from "../../../common/expandedRatings.ts";
 import { expandedRatingsApply } from "../player/expandedRatings.ts";
 import { last } from "../../../common/utils.ts";
 import type { ValueChangeCalculator } from "../team/ValueChangeCalculator.ts";
+import {
+	getRosterCount,
+	rosterLimitProblem,
+	rosterLimitsInSeason,
+} from "./rosterLimits.ts";
 
 export type LookingFor = {
 	positions: Set<string>;
@@ -239,6 +244,8 @@ const tryAddAsset = async (
 	firstTry: boolean,
 	lookingFor?: LookingFor,
 	aiPickConditions?: boolean,
+	rosterLimitTids?: number[],
+	excludeRecentlyTraded?: boolean,
 ): Promise<TradeTeams | undefined> => {
 	let assets: Asset[] = [];
 
@@ -396,6 +403,55 @@ const tryAddAsset = async (
 				});
 			}
 		}
+	}
+
+	if (excludeRecentlyTraded) {
+		assets = assets.filter(
+			(asset) => asset.type !== "player" || !tradedThisSeasonPhase(asset.p),
+		);
+	}
+
+	// Roster limits (AI teams): don't add a player that would leave a team over the maximum (or, in season, under the minimum)
+	if (rosterLimitTids && rosterLimitTids.length > 0) {
+		const inSeason = rosterLimitsInSeason(g.get("phase"));
+		const sizes = [
+			{
+				tid: teams[0].tid,
+				before: await getRosterCount(teams[0].tid),
+				out: teams[0].pids.length,
+			},
+			{
+				tid: teams[1].tid,
+				before: await getRosterCount(teams[1].tid),
+				out: teams[1].pids.length,
+			},
+		] as const;
+		const ok = (i: 0 | 1, extraIn: number, extraOut: number) => {
+			const t = sizes[i];
+			if (!rosterLimitTids.includes(t.tid)) {
+				return true;
+			}
+			const other = sizes[i === 0 ? 1 : 0];
+			return (
+				rosterLimitProblem({
+					before: t.before,
+					playersIn: other.out + extraIn,
+					playersOut: t.out + extraOut,
+					maxRosterSize: g.get("maxRosterSize"),
+					minRosterSize: g.get("minRosterSize"),
+					inSeason,
+				}) === undefined
+			);
+		};
+		assets = assets.filter((asset) => {
+			if (asset.type !== "player") {
+				return true;
+			}
+			// Moving from teams[0] to teams[1], or the other way
+			return asset.tid === teams[0].tid
+				? ok(0, 0, 1) && ok(1, 1, 0)
+				: ok(1, 0, 1) && ok(0, 1, 0);
+		});
 	}
 
 	// If there are no more to try, stop
@@ -614,6 +670,8 @@ const makeItWork = async (
 		maxAssetsToAdd = Infinity,
 		valueChangeCalculator,
 		aiPickConditions = false,
+		rosterLimitTids,
+		excludeRecentlyTraded,
 	}: {
 		holdUserConstant: boolean;
 		lookingFor?: LookingFor;
@@ -621,6 +679,10 @@ const makeItWork = async (
 		valueChangeCalculator: ValueChangeCalculator;
 		// Let the AI team (teams[1]) give its 1st round picks with protections, or only swap rights (draftPickConditions setting)
 		aiPickConditions?: boolean;
+		// Teams whose roster limits the added players must respect (rosterLimits.ts): the AI teams in AI-to-AI trades and AI offers
+		rosterLimitTids?: number[];
+		// AI-to-AI trades: don't add players acquired in a trade earlier in this phase
+		excludeRecentlyTraded?: boolean;
 	},
 ): Promise<TradeTeams | undefined> => {
 	let initialSign: -1 | 1;
@@ -655,6 +717,8 @@ const makeItWork = async (
 			added === 0,
 			lookingFor,
 			aiPickConditions && featureOn("draftPickConditions"),
+			rosterLimitTids,
+			excludeRecentlyTraded,
 		);
 
 		if (!newTeams) {
@@ -706,11 +770,15 @@ const makeItWork = async (
 				// Run another round of makeItWork in the opposite direction, which will make the end result of this stable (clicking the "What would make this deal work?" button won't do anything)
 				const newMaxAssetsToAdd = maxAssetsToAdd - added;
 				if (newMaxAssetsToAdd > 0) {
+					// lookingFor goes along, so the balancing pass also gives what the user asked for (positions, skills, picks)
 					return makeItWork(newTeams, {
 						holdUserConstant,
+						lookingFor,
 						maxAssetsToAdd: newMaxAssetsToAdd,
 						valueChangeCalculator,
 						aiPickConditions,
+						rosterLimitTids,
+						excludeRecentlyTraded,
 					});
 				}
 				return newTeams;

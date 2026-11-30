@@ -10,6 +10,14 @@ import { idb } from "../../db/index.ts";
 import { hashSavedTrade } from "../../../common/hashSavedTrade.ts";
 import { ValueChangeCalculator } from "../team/ValueChangeCalculator.ts";
 import explain from "./explain.ts";
+import {
+	getCounterOffers,
+	getPatience,
+	negotiationOn,
+	spendPatience,
+	type CounterOffer,
+	type Patience,
+} from "./negotiation.ts";
 
 /**
  * Proposes the current trade in the database.
@@ -20,7 +28,11 @@ import explain from "./explain.ts";
  * @param {boolean} forceTrade When true (like in God Mode), this trade is accepted regardless of the AI
  * @return {Promise.<boolean, string>} Resolves to an array. The first argument is a boolean for whether the trade was accepted or not. The second argument is a string containing a message to be dispalyed to the user.
  */
-const propose = async (forceTrade: boolean = false) => {
+const propose = async (
+	forceTrade: boolean = false,
+	// AI trade offers accepted by the user skip the negotiation (patience, counter-offers)
+	{ fromAiOffer = false }: { fromAiOffer?: boolean } = {},
+) => {
 	if (
 		g.get("phase") >= PHASE.AFTER_TRADE_DEADLINE &&
 		g.get("phase") <= PHASE.PLAYOFFS
@@ -46,6 +58,20 @@ const propose = async (forceTrade: boolean = false) => {
 
 	if (s.warning && !forceTrade) {
 		return { accepted: false as const, message: null, explanation: undefined };
+	}
+
+	// Trade Negotiation: a GM whose patience ran out isn't taking calls
+	const negotiation = negotiationOn() && !forceTrade && !fromAiOffer;
+	if (negotiation) {
+		const patience = await getPatience(teams[1].tid);
+		if (patience.blockedDays !== undefined) {
+			return {
+				accepted: false as const,
+				message: `Trade rejected! "I'm not taking your calls right now. Too many lowball offers." Try again in ${patience.blockedDays} ${patience.blockedDays === 1 ? "day" : "days"}.`,
+				explanation: undefined,
+				patience,
+			};
+		}
 	}
 
 	const dv = await new ValueChangeCalculator().evaluate({
@@ -105,10 +131,29 @@ const propose = async (forceTrade: boolean = false) => {
 		console.error(error);
 	}
 
+	// Trade Negotiation: patience goes down with lowball offers, and the GM answers with counter-offers
+	let counterOffers: CounterOffer[] | undefined;
+	let patience: Patience | undefined;
+	if (negotiation) {
+		patience = await spendPatience(teams[1].tid, dv);
+		if (patience && patience.blockedDays === undefined) {
+			try {
+				counterOffers = await getCounterOffers(teams);
+			} catch (error) {
+				console.error(error);
+			}
+		}
+		if (patience?.blockedDays !== undefined) {
+			message = `${message} And that's enough for now: I'm done taking your calls for a few days.`;
+		}
+	}
+
 	return {
 		accepted: false as const,
 		message: `Trade rejected! "${message}"`,
 		explanation,
+		counterOffers,
+		patience,
 	};
 };
 
