@@ -149,6 +149,7 @@ type Key =
 	| "dh"
 	| "draftLotteryCustomNumPicks"
 	| "draftLotteryCustomChances"
+	| "draftLotteryCustomMaxJump"
 	| "passFactor"
 	| "rushYdsFactor"
 	| "passYdsFactor"
@@ -390,6 +391,7 @@ export const getInitialSettings = (): Settings => {
 		dh: g.get("dh"),
 		draftLotteryCustomNumPicks: g.get("draftLotteryCustomNumPicks"),
 		draftLotteryCustomChances: g.get("draftLotteryCustomChances"),
+		draftLotteryCustomMaxJump: g.get("draftLotteryCustomMaxJump"),
 		passFactor: g.get("passFactor"),
 		rushYdsFactor: g.get("rushYdsFactor"),
 		passYdsFactor: g.get("passYdsFactor"),

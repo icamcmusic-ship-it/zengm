@@ -1,6 +1,6 @@
 import { PHASE } from "../../../common/constants.ts";
 import { player, league, team } from "../index.ts";
-import getRookieSalaries from "./getRookieSalaries.ts";
+import { getRookieSalary } from "./getRookieSalaries.ts";
 import { idb } from "../../db/index.ts";
 import { g, helpers, local, logEvent } from "../../util/index.ts";
 import type { DraftPick, FlatContractInfo } from "../../../common/types.ts";
@@ -9,6 +9,8 @@ import getRookieContractLength from "./getRookieContractLength.ts";
 import { last } from "../../../common/utils.ts";
 import { canBeDrafted } from "./canBeDrafted.ts";
 import { storeScoutedArchetype } from "../player/archetype.ts";
+import { featureOn } from "../../util/nativeFeatures.ts";
+import { addRookieScaleOptions } from "../contract/rookieScale.ts";
 
 /**
  * Select a player for the current drafting team.
@@ -104,11 +106,9 @@ const selectPlayer = async (dp: DraftPick, pid: number, why?: string[]) => {
 				exp: g.get("season"),
 			});
 		} else {
-			const rookieSalaries = getRookieSalaries();
-			const i = dp.pick - 1 + g.get("numActiveTeams") * (dp.round - 1);
-
+			// (clamped to the scale table, which follows the current number of teams and rounds)
 			const contractDemand: FlatContractInfo = {
-				amount: rookieSalaries[i]!,
+				amount: getRookieSalary(dp.round, dp.pick),
 				exp: g.get("season"),
 				rookie: true,
 			};
@@ -119,13 +119,15 @@ const selectPlayer = async (dp: DraftPick, pid: number, why?: string[]) => {
 			} else {
 				// Auto sign in soft/no cap
 				contractDemand.exp += getRookieContractLength(dp.round);
-				addContract(
-					p,
-					createContract({
-						contract: contractDemand,
-						type: "rookie",
-					}),
-				);
+				const contract = createContract({
+					contract: contractDemand,
+					type: "rookie",
+				});
+				// Contract options setting: the rookie scale's team options (first round 2 + 2, second round 1 + 1)
+				if (featureOn("contractOptions")) {
+					addRookieScaleOptions(contract, dp.round);
+				}
+				addContract(p, contract);
 			}
 		}
 	}
@@ -140,13 +142,15 @@ const selectPlayer = async (dp: DraftPick, pid: number, why?: string[]) => {
 		player.setJerseyNumber(p, await player.genJerseyNumber(p));
 	}
 
-	const pickNum =
-		dp.pick +
-		(dp.round - 1) *
-			(g.get("phase") === PHASE.EXPANSION_DRAFT &&
-			expansionDraft.phase === "draft"
-				? expansionDraft.expansionTids.length
-				: g.get("numActiveTeams"));
+	// Overall pick number for the news: a round can't be shorter than the picks already numbered in it (the number of teams can change
+	// in the middle of a draft)
+	const roundSize = Math.max(
+		1,
+		g.get("phase") === PHASE.EXPANSION_DRAFT && expansionDraft.phase === "draft"
+			? expansionDraft.expansionTids.length
+			: g.get("numActiveTeams"),
+	);
+	const pickNum = Math.max(1, dp.pick) + Math.max(0, dp.round - 1) * roundSize;
 	const draftName =
 		g.get("phase") === PHASE.FANTASY_DRAFT
 			? `${g.get("season")} fantasy draft`

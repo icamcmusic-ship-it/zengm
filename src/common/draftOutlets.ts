@@ -185,7 +185,8 @@ const OUTLET_SD = 0.3;
 // information than paid scouting
 export const PERCEPTION_SD = 0.27;
 
-const perceptionError = (seed: string, draftYear: number, pid: number) =>
+// (also part of every AI front office's read of him, worker/core/draft/aiScouting.ts: teams hear what the media hears)
+export const perceptionError = (seed: string, draftYear: number, pid: number) =>
 	new Rng(`outletPerception|${seed}|${draftYear}|${pid}`).normal(0, 1);
 
 /**

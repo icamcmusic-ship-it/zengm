@@ -51,6 +51,8 @@ const LOTTERY_REFORM: Partial<Record<DraftType, DraftType>> = {
 	nba1990: "nba1994",
 	nba1994: "nba2019",
 	nba2019: "nba2027",
+	// The NHL's own step (2021: two draws, a winner moves up at most 10 spots)
+	nhl2017: "nhl2021",
 };
 
 const MAX_LUXURY_TAX = 3;

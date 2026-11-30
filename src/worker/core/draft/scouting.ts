@@ -7,6 +7,7 @@ import { idb } from "../../db/index.ts";
 import { g, helpers } from "../../util/index.ts";
 import { finances, player } from "../index.ts";
 import { featureOn } from "../../util/nativeFeatures.ts";
+import { getWorkoutDeclineReason } from "./workouts.ts";
 
 /**
  * The scouting system: every season the user's scouting budget gives a number of scouting points to spend on individual prospects. A scout assignment or a workout shrinks that prospect's rating fuzz (what the user sees, AI teams always see true ratings), and the scout report gives confidence ranges that narrow with each one. Prospects nobody scouted keep the global fuzz from the scouting budget.
@@ -72,6 +73,13 @@ export const scoutProspect = async (
 		return { error: "Only draft prospects can be scouted." };
 	}
 	const action = SCOUTING_ACTIONS[type];
+	// A top prospect may decline a private workout with a team picking far below where he projects (workouts.ts)
+	if (type === "workout") {
+		const declined = await getWorkoutDeclineReason(p);
+		if (declined) {
+			return { error: declined };
+		}
+	}
 	const { remaining } = await getScoutingStatus();
 	if (remaining < action.points) {
 		return {

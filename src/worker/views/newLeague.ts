@@ -361,6 +361,10 @@ export const getDefaultSettings = () => {
 			defaultGameAttributes,
 			"draftLotteryCustomChances",
 		),
+		draftLotteryCustomMaxJump: unwrapGameAttribute(
+			defaultGameAttributes,
+			"draftLotteryCustomMaxJump",
+		),
 		passFactor: unwrapGameAttribute(defaultGameAttributes, "passFactor"),
 		rushYdsFactor: unwrapGameAttribute(defaultGameAttributes, "rushYdsFactor"),
 		passYdsFactor: unwrapGameAttribute(defaultGameAttributes, "passYdsFactor"),

@@ -6,7 +6,7 @@ import { g } from "../../util/index.ts";
 import { draft } from "../index.ts";
 import { DEFAULT_LEVEL } from "../../../common/budgetLevels.ts";
 
-test("generate 70 players for the draft", async () => {
+test("generate 90 players for the draft", async () => {
 	resetG();
 	await resetCache({});
 	idb.league = mockIDBLeague();
@@ -15,7 +15,7 @@ test("generate 70 players for the draft", async () => {
 		"playersByDraftYearRetiredYear",
 		[[g.get("season")], [g.get("season"), Infinity]],
 	);
-	assert.strictEqual(players.length, 70); // 70 players in a draft class
+	assert.strictEqual(players.length, 90); // 90 players in a draft class (1.5 per pick, docs/audit-draft.md item 8)
 
 	for (const p of players) {
 		assert.strictEqual(p.tid, PLAYER.UNDRAFTED);

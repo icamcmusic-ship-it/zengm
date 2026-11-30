@@ -9,6 +9,9 @@ import { getDraftTeamsByTid } from "./draftHistory.ts";
 import { bySport } from "../../common/sportFunctions.ts";
 import { defineView } from "../util/defineView.ts";
 import { getPreDraftRanks } from "../core/draft/preDraftRanks.ts";
+import { getStashBlockedReason } from "../core/draftStash/index.ts";
+import { getClassBoards } from "../core/draftOutlets/index.ts";
+import { featureOn } from "../util/nativeFeatures.ts";
 
 const processInputs = () => {
 	if (
@@ -166,6 +169,19 @@ export default defineView({
 				};
 			});
 
+			// Draft-and-stash: the user's picks that can be stashed right from the draft table
+			const stashablePids = new Set<number>();
+			if (!isFantasyOrExpansionDraft && !g.get("spectator")) {
+				for (const p of draftedRaw) {
+					if (
+						g.get("userTids").includes(p.tid) &&
+						getStashBlockedReason(p) === undefined
+					) {
+						stashablePids.add(p.pid);
+					}
+				}
+			}
+
 			let undraftedRaw: Player[];
 
 			if (fantasyDraft) {
@@ -275,10 +291,76 @@ export default defineView({
 				preDraftRank: preDraftRanks?.get(p.pid)?.r,
 			}));
 
+			// Live board: the best player left on your draft board (or your scouts' list), and who the consensus big board has going at your
+			// next pick (the k-th best left by consensus, k = picks until yours), never from true value
+			let liveBoard:
+				| {
+						best?: { pid: number; name: string; onBoard: boolean };
+						projected?: { pid: number; name: string; consensusRank: number };
+						picksUntil: number;
+				  }
+				| undefined;
+			const userPickIndex = draftPicks.findIndex((dp) =>
+				g.get("userTids").includes(dp.tid),
+			);
+			if (
+				!isFantasyOrExpansionDraft &&
+				!g.get("spectator") &&
+				userPickIndex >= 0 &&
+				undraftedRaw.length > 0
+			) {
+				const nameOf = (pid: number) => {
+					const p = undraftedPlayers.find((p2) => p2.pid === pid);
+					return p ? `${p.firstName} ${p.lastName}` : "";
+				};
+				let best: NonNullable<typeof liveBoard>["best"];
+				if (featureOn("draftBoard")) {
+					const onBoard = undraftedRaw
+						.filter((p) => p.draftBoard?.rank !== undefined)
+						.sort((a, b) => a.draftBoard!.rank! - b.draftBoard!.rank!)[0];
+					if (onBoard) {
+						best = {
+							pid: onBoard.pid,
+							name: nameOf(onBoard.pid),
+							onBoard: true,
+						};
+					}
+				}
+				if (!best && undraftedPlayers[0]) {
+					best = {
+						pid: undraftedPlayers[0].pid,
+						name: nameOf(undraftedPlayers[0].pid),
+						onBoard: false,
+					};
+				}
+				let projected: NonNullable<typeof liveBoard>["projected"];
+				const consensus = (
+					await getClassBoards(g.get("season")).catch(() => undefined)
+				)?.consensus;
+				if (consensus && consensus.size > 0) {
+					const byConsensus = undraftedRaw
+						.filter((p) => consensus.has(p.pid))
+						.sort(
+							(a, b) => consensus.get(a.pid)!.rank - consensus.get(b.pid)!.rank,
+						);
+					const p =
+						byConsensus[Math.min(userPickIndex, byConsensus.length - 1)];
+					if (p) {
+						projected = {
+							pid: p.pid,
+							name: nameOf(p.pid),
+							consensusRank: consensus.get(p.pid)!.rank,
+						};
+					}
+				}
+				liveBoard = { best, projected, picksUntil: userPickIndex };
+			}
+
 			// Placeholders for remaining picks
 			const drafted = [
 				...draftedPlayers.map((p, i) => ({
 					...p,
+					stashable: stashablePids.has(p.pid),
 					preDraftRank: preDraftRanks?.get(p.pid)?.r,
 					// The pick he went at, counting every player taken (drafted players are sorted by round and pick)
 					overallPick: i + 1,
@@ -313,6 +395,7 @@ export default defineView({
 				fantasyDraft,
 				// Frozen Pre-draft Ranks setting: the ranks are the class's at the start of the draft
 				frozenRanks: preDraftRanks !== undefined,
+				liveBoard,
 				stats,
 				teamsByTid,
 				undrafted,

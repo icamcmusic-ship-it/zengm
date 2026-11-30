@@ -153,7 +153,18 @@ describe("linked college league", () => {
 			).filter((p) => p.draft.year === 2025);
 			const linked = prospects.filter((p) => p.linkedCollege);
 			assert.lengthOf(linked, classSize, "prospects from the college league");
-			assert.lengthOf(prospects, classSize, "no generated prospects left");
+			// The class is topped up to its target size (1.5 per pick) with generated lower-tail prospects, as any imported class
+			assert.lengthOf(
+				prospects,
+				Math.round(2 * g.get("numActiveTeams") * 1.5),
+				"the imported class plus the lower-tail top-up",
+			);
+			// (the top-up is nerfed halfway toward the worst of the class, so it sits below the linked class's best)
+			const generatedLeft = prospects.filter((p) => !p.linkedCollege);
+			assert.isBelow(
+				Math.max(...generatedLeft.map((p) => p.value)),
+				Math.max(...linked.map((p) => p.value)),
+			);
 			let withAwards = 0;
 			for (const p of linked) {
 				const college = collegeByPid.get(p.linkedCollege!.pid);
@@ -286,7 +297,10 @@ describe("linked college league", () => {
 			assert.strictEqual(view.linkedCollege.name, "My college league");
 			assert.isTrue(view.canLink);
 			assert.isTrue(
-				view.seasons[0].players.every((p: any) => schools.has(p.linkedSchool)),
+				// (the lower-tail top-up has no linked school)
+				view.seasons[0].players
+					.filter((p: any) => p.linkedSchool !== undefined)
+					.every((p: any) => schools.has(p.linkedSchool)),
 			);
 
 			// Not twice for the same draft
@@ -297,10 +311,13 @@ describe("linked college league", () => {
 			// The draft: they are drafted into the pro league
 			await phase.newPhase(PHASE.DRAFT, {});
 			await draft.runPicks({ type: "untilEnd" }, {});
-			const drafted = (await idb.cache.players.getAll()).filter(
-				(p) => p.linkedCollege && p.tid >= 0,
+			// Every pick is made; nearly all from the linked class (AI teams draft on their own reads, so a top-up prospect can go late)
+			const draftedAll = (await idb.cache.players.getAll()).filter(
+				(p) => p.draft.year === 2025 && p.draft.round > 0,
 			);
-			assert.strictEqual(drafted.length, 2 * g.get("numActiveTeams"));
+			assert.strictEqual(draftedAll.length, 2 * g.get("numActiveTeams"));
+			const drafted = draftedAll.filter((p) => p.linkedCollege);
+			assert.isAtLeast(drafted.length, 2 * g.get("numActiveTeams") - 10);
 			for (const p of drafted) {
 				assert.strictEqual(p.draft.year, 2025);
 				assert.isAbove(p.draft.pick, 0);

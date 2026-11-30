@@ -246,6 +246,15 @@ const Row = ({
 
 	const userTeam = tid === userTid;
 
+	// Best and worst pick this seed can get (max jump / max drop), from the odds
+	const possible = range(NUM_PICKS).filter(
+		(j) => (probs[i]?.[j] ?? 0) > 0.00005,
+	);
+	const pickRange =
+		possible.length > 1
+			? `${possible[0]! + 1}-${possible.at(-1)! + 1}`
+			: undefined;
+
 	let revealedPickNumber = null;
 	const pickCols = range(NUM_PICKS).map((j) => {
 		const prob = probs[i]![j];
@@ -337,7 +346,12 @@ const Row = ({
 				)}
 				{usePts ? `)` : null}
 			</td>
-			<td>{chances}</td>
+			<td title={pickRange ? `Can pick from ${pickRange}` : undefined}>
+				{chances}
+				{pickRange ? (
+					<span className="text-body-secondary small ms-1">({pickRange})</span>
+				) : null}
+			</td>
 			{pickCols}
 		</tr>
 	);

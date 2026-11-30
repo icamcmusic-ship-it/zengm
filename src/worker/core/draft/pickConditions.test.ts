@@ -211,6 +211,110 @@ describe("resolvePickConditionsPure", () => {
 		assert.deepEqual(changed, [pick]);
 		assert.lengthOf(messages, 0);
 	});
+
+	test("protection resolves before a swap on the same pick: the swapping team keeps its own pick", () => {
+		// T0's pick, owned by T5 with a top-5 protection for T0, and T3 holds the right to swap its own pick for it. It lands at #2:
+		// protected, so it stays with T0 and T3's swap right lapses. (Swap first used to give T3 the pick, then the protection pulled it
+		// back to T0, so T3 lost its own #20 to T5 for nothing)
+		const pick = dp({
+			dpid: 1,
+			tid: 5,
+			originalTid: 0,
+			pick: 2,
+			protection: { tid: 0, top: 5, rollover: [], then: "unprotected" },
+			swap: { tid: 3 },
+		});
+		const t3Own = dp({ dpid: 2, tid: 3, originalTid: 3, pick: 20 });
+		const next = dp({ dpid: 3, season: 2026 });
+		const { messages, notes } = resolvePickConditionsPure({
+			draftPicks: [pick, t3Own],
+			futurePicks: [next],
+			teamName,
+		});
+		assert.strictEqual(pick.tid, 0);
+		assert.strictEqual(t3Own.tid, 3, "T3 keeps its own pick");
+		assert.strictEqual(next.tid, 5, "T5 gets next year's pick, unprotected");
+		assert.isUndefined(pick.swap);
+		assert.isUndefined(pick.protection);
+		assert.include(notes.get(pick)!, "lapsed");
+		assert.isTrue(messages.some((m) => m.text.includes("lapsed")));
+		assert.isFalse(messages.some((m) => m.text.includes("exercised")));
+	});
+
+	test("protection that conveys, then the swap applies to the new holder", () => {
+		const pick = dp({
+			dpid: 1,
+			tid: 5,
+			originalTid: 0,
+			pick: 8,
+			protection: { tid: 0, top: 5, rollover: [], then: "unprotected" },
+			swap: { tid: 3 },
+		});
+		const t3Own = dp({ dpid: 2, tid: 3, originalTid: 3, pick: 20 });
+		resolvePickConditionsPure({
+			draftPicks: [pick, t3Own],
+			futurePicks: [],
+			teamName,
+		});
+		assert.strictEqual(pick.tid, 3, "T3 swaps into #8");
+		assert.strictEqual(t3Own.tid, 5, "T5 gets #20");
+	});
+
+	test("rollover lands on next year's pick even when it carries a swap right, which stays attached", () => {
+		const pick = dp({
+			dpid: 1,
+			tid: 5,
+			pick: 3,
+			protection: { tid: 0, top: 5, rollover: [3], then: "unprotected" },
+		});
+		const next = dp({ dpid: 2, season: 2026, swap: { tid: 9 } });
+		const { messages } = resolvePickConditionsPure({
+			draftPicks: [pick],
+			futurePicks: [next],
+			teamName,
+		});
+		assert.strictEqual(next.tid, 5);
+		assert.deepEqual(next.swap, { tid: 9 });
+		assert.strictEqual(next.protection?.top, 3);
+		assert.notInclude(messages[0]!.text, "extinguished");
+	});
+
+	test("rollover blocked by a protection already on next year's pick says so", () => {
+		const pick = dp({
+			dpid: 1,
+			tid: 5,
+			pick: 3,
+			protection: { tid: 0, top: 5, rollover: [3], then: "unprotected" },
+		});
+		const next = dp({
+			dpid: 2,
+			season: 2026,
+			protection: { tid: 0, top: 1, rollover: [], then: "extinguish" },
+		});
+		const { messages } = resolvePickConditionsPure({
+			draftPicks: [pick],
+			futurePicks: [next],
+			teamName,
+		});
+		assert.strictEqual(next.tid, 0);
+		assert.include(messages[0]!.text, "already carries a protection");
+		assert.notInclude(messages[0]!.text, "no longer own");
+	});
+
+	test("rollover with no pick next season says so", () => {
+		const pick = dp({
+			dpid: 1,
+			tid: 5,
+			pick: 3,
+			protection: { tid: 0, top: 5, rollover: [3], then: "unprotected" },
+		});
+		const { messages } = resolvePickConditionsPure({
+			draftPicks: [pick],
+			futurePicks: [],
+			teamName,
+		});
+		assert.include(messages[0]!.text, "no 2026 pick");
+	});
 });
 
 describe("condition helpers", () => {
@@ -240,8 +344,19 @@ describe("condition helpers", () => {
 			then: "unprotected" as const,
 		};
 		assert.isUndefined(validatePickConditionSpec(spec, dp({ dpid: 1 }), 30));
-		assert.isDefined(
+		// 2nd round protections are allowed (not converting to a 2nd), 3rd round ones aren't
+		assert.isUndefined(
 			validatePickConditionSpec(spec, dp({ dpid: 1, round: 2 }), 30),
+		);
+		assert.isDefined(
+			validatePickConditionSpec(
+				{ ...spec, then: "secondRound" },
+				dp({ dpid: 1, round: 2 }),
+				30,
+			),
+		);
+		assert.isDefined(
+			validatePickConditionSpec(spec, dp({ dpid: 1, round: 3 }), 30),
 		);
 		assert.isDefined(
 			validatePickConditionSpec({ ...spec, top: 30 }, dp({ dpid: 1 }), 30),

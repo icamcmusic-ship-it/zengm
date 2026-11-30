@@ -625,6 +625,7 @@ export const defaultGameAttributes: GameAttributesLeagueWithHistory = {
 		140, 140, 140, 125, 105, 90, 75, 60, 45, 30, 20, 15, 10, 5,
 	],
 	draftLotteryCustomNumPicks: 4,
+	draftLotteryCustomMaxJump: 0,
 	numDraftRounds: 2,
 	// Upcoming draft classes kept generated (stock BBGM: 3)
 	numDraftClasses: 7,

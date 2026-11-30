@@ -1330,7 +1330,7 @@ export const NATIVE_FEATURES = [
 		core: true,
 		name: "Mock Draft",
 		description:
-			"A two-round mock draft of the current class on Draft Scouting (each team picks by its own needs and strategy, in its real pick order), and simulated pro careers for prospects (peak ovr, star/starter/bust odds), also on the prospect's player page.",
+			"A two-round mock draft of the current class on Draft Scouting, on the scouts' consensus (the media's consensus big board, else your scouts' list; never the true order or the AI teams' private boards), with each team picking by its own needs and strategy in its real pick order, and a track record of how the mock did in past drafts. Simulated pro careers for prospects (peak ovr, star/starter/bust odds), also on the prospect's player page.",
 		default: false,
 		defaultNewLeague: true,
 		sports: BBGM,
@@ -1343,6 +1343,18 @@ export const NATIVE_FEATURES = [
 		name: "Draft-Night Trades",
 		description:
 			"Picks move during the draft. A pick value chart for every pick of this draft (built from this class's prospects, so a deep or shallow class shifts it) on the Draft page. Now and then an AI team trades up for a prospect it wants with a team happy to move down, paying with later picks (news items). When you're on the clock or close to it, AI teams may offer to trade up into your pick or down out of theirs, and you can shop your pick for offers. Every deal is valued like any other trade.",
+		default: false,
+		defaultNewLeague: true,
+		sports: BBGM,
+	},
+	{
+		id: "undraftedSignings",
+		college: false,
+		key: "featureUndraftedSignings",
+		core: true,
+		name: "Undrafted Free Agent Signings",
+		description:
+			"Right after the draft, AI teams with an open roster spot sign one of the best undrafted prospects (by their own scouts' read) to a one-season minimum deal, a training camp invite. At most 8 a summer; the rest become free agents in the re-signing phase as before.",
 		default: false,
 		defaultNewLeague: true,
 		sports: BBGM,
@@ -1378,7 +1390,7 @@ export const NATIVE_FEATURES = [
 		core: true,
 		name: "Draft-and-Stash",
 		description:
-			"Draft a prospect whose last season before the draft was with a club overseas and keep his rights while he keeps playing there: no roster spot and no salary, an overseas season added to his record each year, development like any player. Bring him over in a later offseason (rookie scale inside a year of the draft, otherwise a market contract, plus a buyout of his club contract as a team expense) before his rights lapse 4 seasons after the draft or at age 27. Rights can be traded; AI teams stash late picks who aren't ready and bring them over once they are.",
+			"Draft a prospect whose last season before the draft was with a club overseas and keep his rights while he keeps playing there: no roster spot and no salary, an overseas season added to his record each year, development like any player. Bring him over in a later offseason (rookie scale inside a year of the draft, otherwise a market contract, plus a buyout of his club contract as a team expense) before his rights lapse 4 seasons after the draft or at age 27. Rights can be traded; AI teams stash at most one second-round pick a draft (one who isn't close to playing, or for whom there's no roster spot), a handful a year league-wide, and bring them over once they are ready.",
 		default: false,
 		defaultNewLeague: true,
 		sports: BBGM,

@@ -32,6 +32,7 @@ import {
 	getClassFactsCached,
 	buildTeamDraftContext,
 } from "./draftDecisionData.ts";
+import { getTeamFacts } from "./aiScouting.ts";
 
 // Top ranked prospect on the user's draft board who is still available
 export const getDraftBoardPick = <T extends { draftBoard?: { rank?: number } }>(
@@ -249,8 +250,8 @@ const runPicks = async (
 				!g.get("spectator") &&
 				!local.autoPlayUntil;
 
-			// Basketball: value plus the AI's bounded draft factors (need, fit, timeline, production, combine, medicals, GM...), see
-			// draftDecision.ts. User teams drafting on auto take the best player by value, as before
+			// Basketball: the team's scouted value plus the AI's bounded draft factors (need, fit, timeline, production, combine, medicals,
+			// GM...), see draftDecision.ts. User teams drafting on auto take the best player as their own scouts see him (valueFuzz)
 			let decisions: ProspectDecision[] | undefined;
 			let teamCtx: TeamDraftContext | undefined;
 			if (!DRAFT_BY_TEAM_OVR && !userTeam) {
@@ -263,10 +264,14 @@ const runPicks = async (
 					prospects: playersAll,
 					getTraitFactor,
 				});
-				teamCtx.move = getDraftNightMove(dp.dpid);
+				teamCtx.move = await getDraftNightMove(dp.dpid);
+				// Fog of war: each AI team drafts on its own scouts' read (aiScouting.ts), not on true value
+				const teamFacts = regularDraft
+					? await getTeamFacts(classFacts, dp.tid, g.get("season"))
+					: classFacts;
 				const numTeams = picksPerRound();
 				decisions = decideDraft({
-					pool: playersAll.map((p) => classFacts!.get(p.pid)!),
+					pool: playersAll.map((p) => teamFacts.get(p.pid)!),
 					team: teamCtx,
 					overall: (dp.round - 1) * numTeams + dp.pick,
 					numTeams,
@@ -278,7 +283,11 @@ const runPicks = async (
 					return (teamOvrDiffs[i]! + 0.05 * p.value) ** 40;
 				}
 
-				return (decisions?.[i]?.score ?? Math.max(0, p.value)) ** 69;
+				// User team on auto draft: his own scouts' read (valueFuzz), never the true value
+				return (
+					(decisions?.[i]?.score ??
+						Math.max(0, userTeam ? p.valueFuzz : p.value)) ** 69
+				);
 			};
 
 			// The user's own draft board, when auto drafting for the user

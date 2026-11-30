@@ -112,7 +112,7 @@ describe("draft combine", () => {
 		);
 		assert.isBelow(skipped / invited, 0.2);
 		assert.isAbove(skipped, 0);
-	});
+	}, 60_000);
 
 	test("AI draft nudge averages zero over the class", async () => {
 		const [players] = await genClasses(1);

@@ -904,6 +904,32 @@ export const settings: Setting[] = (
 		},
 		{
 			category: "Draft",
+			key: "draftLotteryCustomMaxJump",
+			name: "Custom lottery max jump",
+			godModeRequired: "existingLeagueOnly",
+			type: "int",
+			description:
+				'This only applies if Draft Type is set to "Custom lottery". A lottery winner moves up at most this many spots (0 = no limit).',
+			descriptionLong: (
+				<>
+					<p>This only applies if Draft Type is set to "Custom lottery".</p>
+					<p>
+						A team that wins a lottery draw can move up at most this many spots
+						from its pre-lottery position. If it wins a pick it can't reach, it
+						is placed this many spots above its position and the pick goes to
+						the worst team still in the draw, like the NHL since 2021 (max 10).
+						0 means no limit.
+					</p>
+				</>
+			),
+			validator: (value) => {
+				if (value < 0) {
+					throw new Error("Value cannot be less than 0");
+				}
+			},
+		},
+		{
+			category: "Draft",
 			key: "numSeasonsFutureDraftPicks",
 			name: "# Tradable Draft Pick Seasons",
 			godModeRequired: "existingLeagueOnly",

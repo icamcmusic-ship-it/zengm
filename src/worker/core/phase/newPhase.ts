@@ -5,6 +5,9 @@ import { afterNewPhase as draftCombineAfterNewPhase } from "../draftCombine/inde
 import { afterNewPhase as staffDepthAfterNewPhase } from "../staffDepth/index.ts";
 import { afterNewPhase as preDraftRanksAfterNewPhase } from "../draft/preDraftRanks.ts";
 import { afterNewPhase as draftOutletsAfterNewPhase } from "../draftOutlets/index.ts";
+import { afterNewPhase as mockAccuracyAfterNewPhase } from "../draft/mockAccuracy.ts";
+import { afterNewPhase as boardLeaksAfterNewPhase } from "../draft/boardLeaks.ts";
+import { afterNewPhase as draftGradesAfterNewPhase } from "../draft/draftGrades.ts";
 import newPhasePreseason from "./newPhasePreseason.ts";
 import newPhaseRegularSeason from "./newPhaseRegularSeason.ts";
 import newPhaseAfterTradeDeadline from "./newPhaseAfterTradeDeadline.ts";
@@ -106,6 +109,15 @@ const newPhase = async (phase: Phase, conditions: Conditions, extra?: any) => {
 
 				// Big boards: the outlets' final boards when the draft starts, their scorecards after it (no-op when off)
 				await draftOutletsAfterNewPhase(phase);
+
+				// Mock Draft: the consensus mock's slot for each prospect when the draft starts, for its accuracy later (no-op when off)
+				await mockAccuracyAfterNewPhase(phase);
+
+				// Big boards: a few reports of what AI front offices think, true more often than not (no-op when off)
+				await boardLeaksAfterNewPhase(phase);
+
+				// Big boards: draft grades the morning after, and the class regraded three drafts later (no-op when off)
+				await draftGradesAfterNewPhase(phase);
 
 				await finalize(phase, conditions, result);
 			} else {

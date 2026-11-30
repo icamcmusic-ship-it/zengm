@@ -1,5 +1,7 @@
 /**
- * Mock draft (League extras "Mock Draft", basketball). A dry run of the AI draft logic in runPicks.ts: each team on the
+ * Mock draft (League extras "Mock Draft", basketball). A dry run of the AI draft logic in runPicks.ts on the scouts' consensus (the
+ * outlets' consensus board on the user's scouts' value scale, mockDraftData.ts consensusValues), so it projects what the media expects
+ * and can't leak the true order or the AI teams' private boards: each team on the
  * clock scores every available prospect with the same decision as the real AI (draftDecision.ts: value plus bounded need,
  * fit, timeline, production, combine, medical and GM factors) and picks with the same weighted random choice (score ** 69).
  * Nothing is saved. Each pick comes with the same Why as a real pick (explainPick), plus reach/steal against your board.
@@ -20,7 +22,7 @@ import {
 
 export type MockProspect = {
 	pid: number;
-	// The true value, which the AI drafts by (as in runPicks)
+	// The scouts' consensus value (mockDraftData.ts consensusValues): never the true value or an AI team's own board
 	value: number;
 	// True ratings, for the need/strategy adjustment
 	ratings: { pos: string; ovr: number; pot: number }[];

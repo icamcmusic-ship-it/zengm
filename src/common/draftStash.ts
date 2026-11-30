@@ -223,8 +223,22 @@ export const rotationOvr = (ovrs: number[], n = 10) => {
 	return sorted[n - 1] ?? 0;
 };
 
+// AI draft-and-stash: second-round picks only, at most this many per team per draft (aiStashAfterDraft), so a league stashes a handful
+// a year like the NBA (about 3-6), not a third of the draft
+export const AI_MAX_STASH_PER_DRAFT = 1;
+// A second-rounder is stashed only when next season's roster has no spot for him (contracts running past this season, the draftees
+// included, fill it), or when he is this far below the rotation bar (10th best ovr) and young enough to develop abroad
+export const AI_STASH_OVR_GAP = 14;
+export const AI_STASH_MAX_AGE = 20;
+// Share of AI front offices that stash a raw young second-rounder by choice (a seeded lean per team and draft); with no roster spot
+// every team stashes
+export const AI_STASH_LEAN = 0.5;
+
 /**
- * AI rule at the end of the draft: stash a pick who is not in the lottery (pick number above 10) when the roster is too full for him or he is far from good enough for the rotation (4+ ovr below its 10th best player).
+ * AI rule at the end of the draft: stash a second-round pick when next season's roster is already full without him (rosterSize: players
+ * under contract past this season, draftees included), or when he is far from the rotation (AI_STASH_OVR_GAP+ ovr below its 10th best
+ * player) and young (AI_STASH_MAX_AGE or younger). First-round picks always come over. At most AI_MAX_STASH_PER_DRAFT per team (the
+ * caller counts).
  */
 export const aiShouldStash = ({
 	pickNum,
@@ -233,25 +247,33 @@ export const aiShouldStash = ({
 	rosterSize,
 	maxRosterSize,
 	picksPerRound = 30,
+	age,
+	leansToStash,
 }: {
 	pickNum: number;
 	ovr: number;
 	teamRotationOvr: number;
 	rosterSize: number;
 	maxRosterSize: number;
-	// Picks in a round (the number of teams): first-round picks are stashed far less often
+	// Picks in a round (the number of teams)
 	picksPerRound?: number;
+	// Age at the draft (undefined: not checked)
+	age?: number;
+	// This front office stashes raw young picks by choice this draft (AI_STASH_LEAN, seeded by the caller). Undefined: yes
+	leansToStash?: boolean;
 }) => {
-	// (the user: AI teams stashed 12 of the 20 first-rounders after No. 10; real teams stash a few a year, mostly late)
-	if (pickNum <= Math.round(picksPerRound / 2)) {
+	// (audit: AI teams stashed 20-29 of 60 picks a draft, 3-10 of them first-rounders; real teams stash a few a year, mostly 2nd-rounders)
+	if (pickNum <= picksPerRound) {
 		return false;
 	}
 	if (rosterSize > maxRosterSize) {
 		return true;
 	}
-	// A first-round pick comes over unless he is far from playing; a second-round pick is stashed when he is not close
-	const firstRound = pickNum <= picksPerRound;
-	return ovr < teamRotationOvr - (firstRound ? 10 : 5);
+	return (
+		leansToStash !== false &&
+		ovr <= teamRotationOvr - AI_STASH_OVR_GAP &&
+		(age === undefined || age <= AI_STASH_MAX_AGE)
+	);
 };
 
 /**

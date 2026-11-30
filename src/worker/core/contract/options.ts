@@ -18,6 +18,7 @@ import genContract from "../player/genContract.ts";
 import moodInfo from "../player/moodInfo.ts";
 import { truncateContractBefore } from "./index.ts";
 import { getGmWeights } from "../gm/index.ts";
+import { chainRookieOption } from "./rookieScale.ts";
 
 export const playerLink = (p: Pick<Player, "pid" | "firstName" | "lastName">) =>
 	`<a href="${helpers.leagueUrl(["player", p.pid])}">${p.firstName} ${p.lastName}</a>`;
@@ -60,6 +61,9 @@ export const applyOptionDecision = (
 		}
 	}
 	contract.option.decision = decision;
+	if (decision === "exercised") {
+		chainRookieOption(contract);
+	}
 	return true;
 };
 

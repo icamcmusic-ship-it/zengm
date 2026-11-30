@@ -1,4 +1,5 @@
 import { RESTRICTED_1_PICK, RESTRICTED_5_PICK } from "./nba2027.ts";
+import { g } from "../../util/index.ts";
 import type {
 	DraftLotteryResult,
 	DraftLotteryResultArray,
@@ -105,6 +106,132 @@ class PickIndexes {
 	}
 }
 
+export type LotteryRuleOptions = {
+	// A winner moves up at most this many spots (NHL 2021, custom lottery): the pick it can't reach goes to the best-placed team left
+	maxJump?: number;
+	// Indexes that can't win a draw (NHL 2022: at most two lottery wins in five years). They still move down when others jump
+	ineligible?: readonly number[];
+};
+
+export const hasLotteryRules = (rules: LotteryRuleOptions | undefined) =>
+	rules !== undefined &&
+	((rules.maxJump !== undefined && rules.maxJump > 0) ||
+		(rules.ineligible !== undefined && rules.ineligible.length > 0));
+
+/**
+ * Lottery with a cap on how far a winner can jump and/or teams that can't win (NHL 2021/2022, custom "max jump"). Draw by draw: the
+ * winner takes the pick if it is within maxJump spots of its seed, else it is placed maxJump spots above its seed and the pick goes to
+ * the best-placed (worst record) team not yet placed, which is how the NHL hands the No. 1 pick to the last-place team when a
+ * playoff-bubble team wins. Everyone else fills the rest in record order. Returns the full order (indexes of chances) and the
+ * indexes whose ball was drawn.
+ */
+export const simLotteryWithRules = (
+	chances: number[],
+	numToPick: number,
+	rules: LotteryRuleOptions,
+	riggedLotteryIndexesByPick: (number | undefined)[] | undefined,
+): { order: number[]; winners: number[] } => {
+	const n = chances.length;
+	const maxJump =
+		rules.maxJump !== undefined && rules.maxJump > 0
+			? Math.floor(rules.maxJump)
+			: Infinity;
+	const ineligible = new Set(rules.ineligible ?? []);
+	const rigged = new Set(
+		(riggedLotteryIndexesByPick ?? []).filter((x) => x !== undefined),
+	);
+	const placed: (number | undefined)[] = new Array(n).fill(undefined);
+	const taken = new Set<number>();
+	const winners: number[] = [];
+	const jumpers: { index: number; slot: number }[] = [];
+	const bestPlacedLeft = () => {
+		for (let i = 0; i < n; i++) {
+			if (!taken.has(i)) {
+				return i;
+			}
+		}
+		return undefined;
+	};
+
+	for (let slot = 0; slot < Math.min(numToPick, n); slot++) {
+		const riggedIndex = riggedLotteryIndexesByPick?.[slot];
+		if (riggedIndex !== undefined && !taken.has(riggedIndex)) {
+			placed[slot] = riggedIndex;
+			taken.add(riggedIndex);
+			winners.push(riggedIndex);
+			continue;
+		}
+
+		const canWin = (i: number) =>
+			!taken.has(i) && !ineligible.has(i) && !rigged.has(i);
+		let sum = 0;
+		for (let i = 0; i < n; i++) {
+			if (canWin(i)) {
+				sum += chances[i]!;
+			}
+		}
+		let winner: number | undefined;
+		if (sum > 0) {
+			const rand = Math.random() * sum;
+			let sum2 = 0;
+			for (let i = 0; i < n; i++) {
+				if (canWin(i)) {
+					sum2 += chances[i]!;
+					if (rand < sum2) {
+						winner = i;
+						break;
+					}
+				}
+			}
+		}
+
+		if (winner === undefined) {
+			// Nobody left who can win a draw: the pick goes by record
+			const i = bestPlacedLeft();
+			if (i === undefined) {
+				break;
+			}
+			placed[slot] = i;
+			taken.add(i);
+			continue;
+		}
+
+		winners.push(winner);
+		taken.add(winner);
+		if (winner - slot > maxJump) {
+			jumpers.push({ index: winner, slot: winner - maxJump });
+			const sub = bestPlacedLeft();
+			if (sub !== undefined) {
+				placed[slot] = sub;
+				taken.add(sub);
+			}
+		} else {
+			placed[slot] = winner;
+		}
+	}
+
+	for (const { index, slot } of jumpers.sort((a, b) => a.slot - b.slot)) {
+		let s = slot;
+		while (s < n - 1 && placed[s] !== undefined) {
+			s += 1;
+		}
+		placed[s] = index;
+	}
+
+	let s = 0;
+	for (let i = 0; i < n; i++) {
+		if (taken.has(i)) {
+			continue;
+		}
+		while (placed[s] !== undefined) {
+			s += 1;
+		}
+		placed[s] = i;
+	}
+
+	return { order: placed as number[], winners };
+};
+
 export const simLottery = (
 	draftType: DraftType,
 	chances: number[],
@@ -113,7 +240,19 @@ export const simLottery = (
 
 	// Each entry in this array corresponds to a lottery pick (length is numToPick), each value is either undefined (this pick is not rigged) or has a number (index of chances array)
 	riggedLotteryIndexesByPick: (number | undefined)[] | undefined,
+
+	// Max jump and ineligible teams (not with nba2027, whose own restrictions apply)
+	rules?: LotteryRuleOptions,
 ): number[] => {
+	if (draftType !== "nba2027" && hasLotteryRules(rules)) {
+		return simLotteryWithRules(
+			chances,
+			numToPick,
+			rules!,
+			riggedLotteryIndexesByPick,
+		).order;
+	}
+
 	let teams = chances.map((chance, index) => ({
 		chances: chance,
 		index,
@@ -217,12 +356,28 @@ export const simLottery = (
 	return pickIndexes.indexes;
 };
 
+// How many spots a lottery winner can move up at most, by draft type: NHL since 2021 caps it at 10; the custom lottery has a setting
+// (0 or unset: no cap). Read when the lottery result doesn't store it (projections, older results)
+export const getLotteryMaxJump = (
+	draftType: DraftType | "dummy" | undefined,
+): number | undefined => {
+	if (draftType === "nhl2021") {
+		return 10;
+	}
+	if (draftType === "custom") {
+		const maxJump = g.get("draftLotteryCustomMaxJump");
+		return typeof maxJump === "number" && maxJump > 0 ? maxJump : undefined;
+	}
+	return undefined;
+};
+
 // If it's too slow to calculate the precise probability, just estimate
 const monteCarloLotteryProbs = (
 	draftType: DraftType,
 	result: DraftLotteryResultArray,
 	numToPick: number,
 	nba2027Restrictions: DraftLotteryResult["nba2027"],
+	rules?: LotteryRuleOptions,
 ) => {
 	const ITERATIONS = 100000;
 
@@ -237,6 +392,7 @@ const monteCarloLotteryProbs = (
 			numToPick,
 			nba2027Restrictions,
 			undefined,
+			rules,
 		);
 		for (let j = 0; j < result.length; j++) {
 			const k = result[j]!;
@@ -245,7 +401,10 @@ const monteCarloLotteryProbs = (
 		}
 	}
 
-	// First column we can trivially calculate
+	// First column we can trivially calculate (not when a jump cap or ineligible teams move the No. 1 pick around)
+	if (hasLotteryRules(rules)) {
+		return probs;
+	}
 	const firstPickChances = result.map((row, i) =>
 		nba2027Restrictions &&
 		(nba2027Restrictions.restricted1.includes(i) ||
@@ -318,6 +477,24 @@ export const getDraftLotteryProbs = (
 	}
 
 	const result = draftLotteryResult.result;
+
+	// Jump cap / ineligible teams: estimated by simulation (the exact method below assumes every winner takes the pick it drew)
+	const rules: LotteryRuleOptions = {
+		maxJump: draftLotteryResult.maxJump ?? getLotteryMaxJump(draftType),
+		ineligible: draftLotteryResult.ineligible,
+	};
+	if (draftType !== "nba2027" && hasLotteryRules(rules)) {
+		return {
+			tooSlow: true,
+			probs: monteCarloLotteryProbs(
+				draftType,
+				result,
+				numToPick,
+				undefined,
+				rules,
+			),
+		};
+	}
 
 	const probs: number[][] = [];
 
