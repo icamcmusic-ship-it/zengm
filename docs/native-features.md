@@ -1306,6 +1306,29 @@ the old fixture).
 - **Cost**: `simBenchmark` (`SIM_BENCH=on`, seed 1, regular season wall time, two runs each) 27.1 s → 28.8 s (+6%), part of it from the
   ~2 more possessions with a shot per team game.
 
+### Offense and defense/tracking audit changes (2026-11)
+
+The recommendations of `docs/audit-sim-offense.md` and `docs/audit-defense-tracking.md` (status and measurements in their "Applied"
+sections). Sim changes are behind Game Sim Fixes (and Matchup Defense / Shot Zones / Realistic Play Types where named); with them off the
+sim is unchanged (`outcomeInvariance.test.ts`).
+
+- **Bugs**: the shooting foul now really goes to the shooter's defender (`lastShotDefender` was set before the defender was looked up);
+  the shot diet no longer counts missed shots that drew a foul (`ssUndoShot`), so it sums to FGA; threes off records long twos as
+  mid-range attempts, not `tpa`/`tp`; `rimDeter` of summed careers compares only the rows that have an expectation (`oldRimOn` etc. in
+  `addAdv`); a team's view sums a player's two rows with the same team in one season (`mergeSameTeamRows`); player DRtg is re-centered
+  on his team's (minutes-weighted) and DWS recomputed (Game Sim Fixes).
+- **Offense** (`simSettings.ts`, `shotZones.ts`, `player/zoneTendencies.ts`): `threeExcessCS` (a catch-and-shoot draw keeps more above the
+  three-point knee), `midRef`/`midPow` (mid-range weight on the select composite squared), `SIM_FIX_CREATION_RANK` (self-creation and
+  assist chances by creation rank in the five), `SZ.shortBig`, `SZ.cornerRole` (corner share by usage rank), `SZ.dunkAssistedBig`; zone
+  tendencies learn against the position's FG% and clamp before centering.
+- **Defense** (`DEFENSE_AUDIT`, `MATCHUP.share` 0.55 → 1.5): steals 40% / blocks 25% of the credit weight to the player guarding the play
+  (the rim protector at the rim), block soft cap, a lower steal cap, the rim protector's interior defense on rim makes.
+- **Tracking** (append-only `adv` fields): on-ball/help blocks, charges, deflections, loose balls, help rim protection, xFG of shots
+  guarded, plays guarded and points allowed (overall and by play type), matchup difficulty, rim xFG. A defended shot counts for the
+  matchup defender. Per-season matchup log (`dm`), box-score defense line (`dg`), a folded season's headline (`advH`). New Player Stats
+  tabs Defensive Play Types and Hustle; Records Book "Defense tracking: single season"; player page Defensive matchups; DPOY's tracking
+  term uses shot-quality-adjusted measures and matchup difficulty.
+
 ### Position-aware team ratings
 
 - **Setting:** _Always on in every league (core; see Core features). Before:_ `positionalComposites` (League Extras → Game Simulation). On for new leagues, off for existing leagues (same results and random numbers as before). Code: `src/worker/core/GameSim.basketball/positionalComposites.ts`, `GameSim.updateTeamCompositeRatings`.

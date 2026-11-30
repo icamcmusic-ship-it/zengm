@@ -30,6 +30,12 @@ export type RBRow = {
 	ptsRaw?: number;
 	tsa?: number;
 	xpts?: number;
+	// Advanced Tracking Stats (defense audit, season records): defended attempts and makes, charges drawn, deflections (from the row's
+	// adv, or a folded season's headline)
+	dfga?: number;
+	dfgm?: number;
+	chg?: number;
+	defl?: number;
 } & Record<RBStat, number>;
 
 export type RBPlayer = {

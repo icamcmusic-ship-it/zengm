@@ -291,6 +291,40 @@ test.skipIf(!env.DT)(
 				blkPerG: r(regT.reduce((a, ts) => a + ts.blk, 0) / tgp, 2),
 				stlPerG: r(regT.reduce((a, ts) => a + ts.stl, 0) / tgp, 2),
 			};
+			// (defense audit #6: league points per 100 real possessions (tracking) and per 100 by the box-score estimate, and the
+			// minutes-weighted player DRtg)
+			{
+				let real = 0;
+				let est = 0;
+				for (const ts of regT) {
+					real += ts.adv?.t?.[0] ?? 0;
+					est +=
+						0.5 *
+						(ts.fga +
+							0.4 * ts.fta -
+							1.07 * (ts.orb / (ts.orb + ts.oppDrb)) * (ts.fga - ts.fg) +
+							ts.tov +
+							(ts.oppFga +
+								0.4 * ts.oppFta -
+								1.07 *
+									(ts.oppOrb / (ts.oppOrb + ts.drb)) *
+									(ts.oppFga - ts.oppFg) +
+								ts.oppTov));
+				}
+				let wsum = 0;
+				let w = 0;
+				for (const p of allP)
+					for (const ps of p.stats)
+						if (ps.season === s && !ps.playoffs && ps.min > 0 && ps.drtg > 0) {
+							wsum += ps.min * ps.drtg;
+							w += ps.min;
+						}
+				res.drtgCheck = {
+					ptsPer100Real: real > 0 ? r((100 * tp) / real, 1) : null,
+					ptsPer100Est: r((100 * tp) / est, 1),
+					playerDrtgWeighted: r(wsum / w, 1),
+				};
+			}
 			// defended attempts vs opponent fga
 			let dfga = 0;
 			let dfgm = 0;
@@ -366,6 +400,27 @@ test.skipIf(!env.DT)(
 					drtg: ps.drtg,
 					dws: ps.dws,
 					dbpm: ps.dbpm,
+					// (defense audit "Applied": the new fields)
+					dfgVsX:
+						a[ADV.dXfgN] > 0
+							? (100 * (a[ADV.dXfg] / 1000 - a[ADV.dXfgM])) / a[ADV.dXfgN]
+							: NaN,
+					rimHelpA: a[ADV.rimHelpFga],
+					rimVsX:
+						a[ADV.rimXfgN] >= 100
+							? (100 * (a[ADV.rimXfg] / 1000 - a[ADV.rimXfgM])) / a[ADV.rimXfgN]
+							: NaN,
+					rimHelpVs:
+						a[ADV.rimHelpFga] >= 50
+							? 100 * (lr - a[ADV.rimHelpFgm] / a[ADV.rimHelpFga])
+							: NaN,
+					dPpp: a[ADV.dPoss] > 0 ? a[ADV.dPts] / a[ADV.dPoss] : NaN,
+					dDiff: a[ADV.dPoss] > 0 ? a[ADV.dDiff] / (10 * a[ADV.dPoss]) : NaN,
+					chgG: a[ADV.chg] / ps.gp,
+					deflG: a[ADV.defl] / ps.gp,
+					looseG: a[ADV.loose] / ps.gp,
+					blkOn: a[ADV.blkOn],
+					blkHelp: a[ADV.blkHelp],
 				});
 			}
 			const pick = (f, k, filt = (d) => Number.isFinite(d[k])) => {
@@ -468,6 +523,63 @@ test.skipIf(!env.DT)(
 			for (const o of Object.values(posB))
 				for (const k of Object.keys(o)) if (k !== "n") o[k] = r(o[k] / o.n, 2);
 			res.posBuckets = posB;
+			// (defense audit "Applied": shot-quality-adjusted DFG%, help rim protection, hustle, play types guarded, matchup difficulty)
+			{
+				const fin = (k) => D.filter((d) => Number.isFinite(d[k]));
+				const topBot = (k, by, filt = fin(k)) => {
+					const sorted = [...filt].sort((a, b) => b[by] - a[by]);
+					const n = Math.floor(sorted.length / 5);
+					return n > 0
+						? [
+								avg(sorted.slice(0, n), k),
+								avg(sorted.slice(-n), k),
+								sorted.length,
+							]
+						: null;
+				};
+				const lg = (k) => {
+					const v = D.map((d) => d[k]).sort((a, b) => b - a);
+					return [r(v[0], 2), r(v[4], 2)];
+				};
+				let blkOn = 0;
+				let blkHelp = 0;
+				for (const d of D) {
+					blkOn += d.blkOn;
+					blkHelp += d.blkHelp;
+				}
+				res.newDef = {
+					pdefDfgVsX: topBot("dfgVsX", "pdef"),
+					idefDfgVsX: topBot("dfgVsX", "idef"),
+					hgtDfgVsX: topBot("dfgVsX", "hgt"),
+					corr: {
+						"pdef~dfgVsX": pick("pdef", "dfgVsX"),
+						"hgt~dfgVsX": pick("hgt", "dfgVsX"),
+						"idef~rimVs": pick("idef", "rimVs"),
+						"idef~rimHelpVs": pick("idef", "rimHelpVs"),
+						"idef~rimVsX": pick("idef", "rimVsX"),
+						"pdef~dPpp": pick("pdef", "dPpp"),
+						"ovr~dDiff": pick("ovr", "dDiff"),
+					},
+					idefRimVs: topBot(
+						"rimVs",
+						"idef",
+						fin("rimVs").filter((d) => d.rimDfga >= 100),
+					),
+					idefRimHelpVs: topBot("rimHelpVs", "idef"),
+					idefRimVsX: topBot("rimVsX", "idef"),
+					hgtRimVsX: topBot("rimVsX", "hgt"),
+					pdefDDiff: topBot("dDiff", "pdef"),
+					dPppSpread: topBot("dPpp", "pdef"),
+					blkHelpShare: r(blkHelp / Math.max(1, blkOn + blkHelp), 3),
+				};
+				res.hustle = {
+					chgLeaders: lg("chgG"),
+					deflLeaders: lg("deflG"),
+					looseLeaders: lg("looseG"),
+					deflMean: avg(D, "deflG"),
+					chgMean: avg(D, "chgG"),
+				};
+			}
 
 			// ---- leaders, extremes, PER etc ----
 			const reg = playerRows.map((x) => x.ps).filter((ps) => ps.min >= 500);
@@ -515,8 +627,10 @@ test.skipIf(!env.DT)(
 			};
 			res.leaders = { stl: lead("stl"), blk: lead("blk") };
 
-			// ---- DPOY ----
-			const awards = await idb.cache.awards.get(s);
+			// ---- DPOY ---- (awards are decided at the end of the playoffs; read through the cache, else the database)
+			const awards =
+				(await idb.cache.awards.get(s)) ??
+				(await idb.league.transaction("awards").store.get(s));
 			if (awards?.dpoy) {
 				const dp = awards.dpoy;
 				const d = D.find((x) => x.pid === dp.pid);

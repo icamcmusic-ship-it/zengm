@@ -27,6 +27,8 @@ const statTypesAdv = bySport<readonly string[]>({
 		"playTypes",
 		"shootingSplits",
 		"trackingDefense",
+		"defPlayTypes",
+		"hustle",
 		"onOff",
 		"clutch",
 		"gameHighs",

@@ -54,6 +54,8 @@ import { playerFaceDisplay, playerFaceHistory } from "../util/faceAging.ts";
 import {
 	ADV_STAT_TYPES,
 	careerAdv,
+	mergeMatchupLog,
+	type MatchupLog,
 	isAdvStat,
 	shotZones,
 	sumAdv,
@@ -703,6 +705,44 @@ const advSeasonsForPlayer = (pRaw: Player) => {
 	];
 };
 
+// Defense audit: his defensive matchup log for his latest regular season with one (all his teams), the players he guarded most with
+// what they did against him
+const matchupLogForPlayer = async (pRaw: Player) => {
+	if (__SPORT !== "basketball") {
+		return undefined;
+	}
+	const withLog = pRaw.stats.filter((row) => row.dm && !row.playoffs);
+	const season = withLog.at(-1)?.season;
+	if (season === undefined) {
+		return undefined;
+	}
+	let log: MatchupLog | undefined;
+	for (const row of withLog) {
+		if (row.season === season) {
+			log = mergeMatchupLog(log, row.dm);
+		}
+	}
+	const entries = Object.entries(log ?? {})
+		.map(([pid, row]) => ({
+			pid: Number(pid),
+			plays: row[0] ?? 0,
+			fga: row[1] ?? 0,
+			fgm: row[2] ?? 0,
+			pts: row[3] ?? 0,
+		}))
+		.sort((a, b) => b.plays - a.plays)
+		.slice(0, 10);
+	const rows = [];
+	for (const entry of entries) {
+		const p = await idb.merged.players.get(entry.pid);
+		rows.push({
+			...entry,
+			name: p ? `${p.firstName} ${p.lastName}` : `Player ${entry.pid}`,
+		});
+	}
+	return { season, rows };
+};
+
 // Shot Zones: the league's and each position's zone totals (adv arrays, regular season) for a season. Past seasons don't change, so they
 // are cached
 const shotZoneRefCache = new Map<
@@ -872,6 +912,7 @@ export default defineView({
 				topStuff.pRaw,
 				advSeasons,
 			);
+			const matchupLog = await matchupLogForPlayer(topStuff.pRaw);
 
 			// League extras (Records Book option): all-time and franchise rankings of his totals, from the kept lists
 			const rankings = await getPlayerRankings(topStuff.pRaw);
@@ -897,6 +938,7 @@ export default defineView({
 				hofWatch,
 				advSeasons,
 				shotZoneRefs,
+				matchupLog,
 				// His season-by-season tracking was folded into the career total when he retired
 				advCareerFolded:
 					__SPORT === "basketball" && topStuff.pRaw.advCareer !== undefined,

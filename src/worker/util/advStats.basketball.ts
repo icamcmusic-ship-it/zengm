@@ -6,6 +6,7 @@ import { groupByUnique, last } from "../../common/utils.ts";
 import helpers from "./helpers.ts";
 import { defaultGameAttributes } from "../../common/defaultGameAttributes.ts";
 import { team } from "../core/index.ts";
+import { nativeFeatureEnabled } from "../../common/nativeFeatures.ts";
 
 type Team = TeamFiltered<
 	["tid"],
@@ -730,6 +731,43 @@ const calculateRatings = (
 
 			if (Number.isNaN(ows[i]) || ows[i] === Infinity || p.stats.min < 10) {
 				ows[i] = 0;
+			}
+		}
+	}
+
+	// Defense audit #6 (Game Sim Fixes): Oliver's player DRtg came out ~4 points above his team's DRtg on average (the sim's share of
+	// free throws and blocked shots in the stops), so each team's players are re-centered on the team's DRtg (minutes-weighted), and DWS
+	// is worked out again from the re-centered DRtg
+	if (nativeFeatureEnabled("simFixes", (key) => g.get(key as any))) {
+		const sums = new Map<number, [number, number]>();
+		for (let i = 0; i < players.length; i++) {
+			const p = players[i];
+			const t = teamsByTid[p.tid];
+			if (t === undefined || !(drtg[i]! > 0) || !(p.stats.min > 0)) {
+				continue;
+			}
+			const sum = sums.get(p.tid) ?? [0, 0];
+			sum[0] += p.stats.min * (drtg[i]! - t.stats.drtg);
+			sum[1] += p.stats.min;
+			sums.set(p.tid, sum);
+		}
+		for (let i = 0; i < players.length; i++) {
+			const p = players[i];
+			const t = teamsByTid[p.tid];
+			const sum = sums.get(p.tid);
+			if (t === undefined || !sum || sum[1] <= 0 || !(drtg[i]! > 0)) {
+				continue;
+			}
+			drtg[i] = drtg[i]! - sum[0] / sum[1];
+			if (p.stats.min >= 10) {
+				const marginalDefense =
+					(p.stats.min / t.stats.min) *
+					t.stats.poss *
+					(1.08 * (league.pts / league.poss) - drtg[i]! / 100);
+				const marginalPtsPerWin =
+					0.32 * (league.pts / league.gp) * (t.stats.pace / league.pace);
+				const value = marginalDefense / marginalPtsPerWin;
+				dws[i] = Number.isFinite(value) ? value : 0;
 			}
 		}
 	}

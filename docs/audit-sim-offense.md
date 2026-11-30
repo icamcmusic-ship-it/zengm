@@ -7,7 +7,7 @@ game code was changed.** Two measurement scripts were added (below).
 
 **NBA reference values are approximate, from memory** (2022-25 Basketball-Reference shooting splits, NBA.com tracking for catch-and-shoot
 / pull-up and assisted shares, Cleaning the Glass style zones). No web source could be checked. Treat them as ranges, not targets to the
-decimal. League-level team numbers are already in `docs/sim-audit.md` (Measured vs NBA, after); this audit does not repeat them.
+decimal. **The recommendations have since been applied: see Applied (2026-11-30).** League-level team numbers are already in `docs/sim-audit.md` (Measured vs NBA, after); this audit does not repeat them.
 
 ## How it was measured
 
@@ -201,3 +201,41 @@ SIM_EDGE=1 SIM_EDGE_OUT=/tmp/edge.jsonl npx vitest run --project basketball --ma
 
 One seed only for the diets (memory and time); per-position means moved ≤ .03 between seasons, but archetype groups are small (3-12
 players) and were read only for direction.
+
+## Applied (2026-11-30)
+
+Applied together with the defense/tracking audit (`docs/audit-defense-tracking.md`, Applied) and calibrated jointly. Code:
+`GameSim.basketball/index.ts`, `simSettings.ts` (`SIM_FIX_SHOT_CHOICE.threeExcessCS/midRef/midPow`, `SIM_FIX_CREATION_RANK`),
+`shotZones.ts` (`SZ.cornerRole/shortBig/dunkAssistedBig`), `player/zoneTendencies.ts`, `simBounds.test.ts`, `ui/views/Player/ShotDiet.tsx`,
+`common/advStats.ts`. All sim changes are behind Game Sim Fixes (Shot Zones for the zone ones); `outcomeInvariance.test.ts` passes.
+
+| #   | Status      | What was done                                                                                                                                                                                                                                                                       | Measured (seed 2, 4 seasons, `shotDietAudit`; target)                                                                                                                 |
+| --- | ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | **Partial** | Catch-and-shoot draws keep 0.30 above the knee (self-created 0.12), `threeScale` 1.21 → 1.18                                                                                                                                                                                        | 3PA/FGA p95 .60 → .63-.64, max ~.70; league 3PA rate 39.8% (39.5-42). No movement shooter at .75-.85 yet                                                              |
+| 2   | **Partial** | Self-creation × 1.3 / 1.0 / 0.75 / 0.45 / 0.35 by creation rank in the five; assist chance of self-created and others' shots by rank (`SIM_FIX_CREATION_RANK`). No play-type rule (the rank is drawn before the shot type)                                                          | PG assisted .58 → .43-.46 (≤ .45), C .70 → .73-.77 (≥ .78: missed), league AST/FGM 68.5 → 66.2 (61-64: high)                                                          |
+| 3   | **Partial** | Mid-range weight × (select composite / 0.5)²; bigs' mid-range short share + 0.3 × size                                                                                                                                                                                              | mid share p5 .14 → .11-.13 (5-8%: missed); league mid share 27.2% (unchanged)                                                                                         |
+| 4   | Done        | Corner share + 0.26 × (usage rank − 0.5) in the five, `cornerMin/Max` 0.02 / 0.65, `cornerBase` 0.08 → 0.11                                                                                                                                                                         | corner of 3PA p5-p95 .17-.37 → .09-.47; PG .16-.19, SG .31-.33, C .35; league 25.0% (24-26)                                                                           |
+| 5   | Done        | `ssUndoShot`: a missed shot that drew a foul leaves the diet; the card's text says so                                                                                                                                                                                               | diet / FGA 1.05-1.10 → **1.00** for every position and season                                                                                                         |
+| 6   | Done        | "Self-created" renamed "Created for himself (P&R / iso)"; the card shows the assisted share of his makes; seasons sorted (U4)                                                                                                                                                       | UI only                                                                                                                                                               |
+| 7   | Done        | Zone tendencies learn against the position group's FG% in the zone (shrunk 500 FGA to the league's), logs clamped before centering                                                                                                                                                  | players at a cap after 3 steps: rim 15 → 10, three 6 → 7, post 8 → 4; mean zt .986-.995                                                                               |
+| 8   | **Partial** | Assisted rim finishes by bigs + 0.25 × size as dunks                                                                                                                                                                                                                                | dunks C/FC .09-.11 → .13-.17 of FGA (NBA rim-runners .25-.40: low); league dunk share 5.6 → 6.2%, FG% 85.7                                                            |
+| 9   | Done        | `simBounds.test.ts` `checkInvariants`: player sums = team totals (14 stats), quarter sums, no negatives, made ≤ attempted, zone counts = FGA; 11 edge cases (short rosters, foul-out 1/2/0, threes off, Elam, short clock and quarters, 2 halves, 1-min OT)                         | passes                                                                                                                                                                |
+| 10  | Done / doc  | Threes off (Game Sim Fixes): recorded as mid-range attempts, not `tpa`/`tp`, and in the long-two sub-zone. Elam: minutes are untimed (251-298 team minutes), documented; the invariant test skips minutes there. 7-foul fallback: kept (NBA rule, no technical charged), documented | `simBounds` threes-off case: tpa 0 and the points identity holds. (`simEdgeAudit` runs without Game Sim Fixes, so it still shows the stock threes-off identity break) |
+
+**League before / after** (`simAudit.script.test.ts`, seeds 2-4 × 3 seasons, seasons 2-3, per-seed salt; before = `75a3681`):
+
+| stat                            | before               | after                | target                        |
+| ------------------------------- | -------------------- | -------------------- | ----------------------------- |
+| pace / ORtg / pts               | 98.3 / 113.9 / 112.5 | 98.1 / 113.3 / 111.6 | 98.5-99.5 / 114-115 / 113-114 |
+| FG% / eFG% / TS%                | 47.2 / 54.3 / 57.6   | 47.0 / 54.2 / 57.3   | 46.5-47.5 / 54-55 / 57.5-58   |
+| 2P% / 3P% / 3PA rate            | 54.1 / 36.5 / 39.3   | 53.9 / 36.5 / 39.8   | 54-55 / ~36.3 / 39.5-42       |
+| FTA / TOV% / ORB%               | 23.0 / 12.3 / 25.9   | 22.1 / 12.5 / 25.9   | 21.5-22 / 12.5-13 / 24-26     |
+| AST/FGM                         | 68.5                 | 66.2                 | 61-64                         |
+| rim / mid share, rim FG%        | 30.4 / 27.0, 67.4    | 29.7 / 27.2, 67.5    | 65-66 (rim FG%)               |
+| dunk share / FG%, corner of 3PA | 5.6 / 85.5, 26.5     | 6.2 / 85.7, 25.0     | ~90 FG%, 24-26                |
+| foul-outs per season            | 112                  | 110                  | 80-120                        |
+| OT / mean margin / home win%    | 3.7 / 12.6 / 54.5    | 3.8 / 12.7 / 55.3    | ~6 / ~12 / 54-55              |
+| PER leader / 40-pt games        | 34.9 / 244           | 34.4 / 179           | ~31 / 110-140                 |
+
+ORtg and TS% are 0.6 and 0.3 below the old calibration (inside the seed noise of one season, but consistently low); not re-fit further.
+`simBenchmark` (stock new-league settings, seed 1, two runs): regular season 28.7 s → 29.9 s (+4%).

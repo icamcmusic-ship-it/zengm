@@ -1,5 +1,5 @@
 import { helpers } from "./helpers.ts";
-import { advStat, isAdvStat } from "./advStats.ts";
+import { advOfHeadline, advStat, isAdvStat } from "./advStats.ts";
 import type { PlayerStatsToProcess, PlayerStatType } from "./types.ts";
 
 export type StatSumsExtra = Record<
@@ -173,7 +173,7 @@ export const processStats = (
 			scale = statFunctions2[stat].scale;
 		} else if (isAdvStat(stat)) {
 			// Advanced Tracking Stats: season (or summed) totals and rates, never per game
-			row[stat] = advStat(ps.adv, stat);
+			row[stat] = advStat(ps.adv ?? advOfHeadline(ps.advH), stat);
 			scale = false;
 		} else {
 			row[stat] = ps[stat];

@@ -87,6 +87,10 @@ const DERIVED_INPUTS = [
 	"con2",
 	"con3",
 	"rimDeter",
+	"dfgVsX",
+	"rimVsX",
+	"dDiff",
+	"dPoss",
 	"onPoss",
 	"onOffNet",
 	"onOffDrtg",
@@ -147,6 +151,10 @@ type LeagueContext = {
 	dfgp3?: number;
 	rimDfgp?: number;
 	con36?: number;
+	// (defense audit: the league's FG% allowed vs expected, overall and at the rim, and matchup difficulty, so the terms are relative)
+	dfgVsX?: number;
+	rimVsX?: number;
+	dDiff?: number;
 	ppp: Record<string, number | undefined>;
 };
 
@@ -159,6 +167,7 @@ export const leagueContext = (rows: Row[]): LeagueContext => {
 	let rm = 0;
 	let con = 0;
 	let min = 0;
+	const x = { dfga: 0, dfg: 0, rim: 0, rimX: 0, poss: 0, diff: 0 };
 	const ptPoss: Record<string, number> = {};
 	const ptPts: Record<string, number> = {};
 	for (const r of rows) {
@@ -179,6 +188,22 @@ export const leagueContext = (rows: Row[]): LeagueContext => {
 		if (rA > 0 && rP !== undefined) {
 			ra += rA;
 			rm += (rA * rP) / 100;
+		}
+		const dfgVsX = num(r.dfgVsX);
+		if (dfgVsX !== undefined) {
+			x.dfga += d2 + d3;
+			x.dfg += (d2 + d3) * dfgVsX;
+		}
+		const rimVsX = num(r.rimVsX);
+		if (rimVsX !== undefined) {
+			x.rim += rA;
+			x.rimX += rA * rimVsX;
+		}
+		const dPoss = num(r.dPoss) ?? 0;
+		const dDiff = num(r.dDiff);
+		if (dPoss > 0 && dDiff !== undefined) {
+			x.poss += dPoss;
+			x.diff += dPoss * dDiff;
 		}
 		const totMin = (num(r.min) ?? 0) * (num(r.gp) ?? 0);
 		if (totMin >= 500 && (num(r.dfga) ?? 0) > 0) {
@@ -203,6 +228,9 @@ export const leagueContext = (rows: Row[]): LeagueContext => {
 		dfgp3: a3 > 0 ? (100 * m3) / a3 : undefined,
 		rimDfgp: ra > 0 ? (100 * rm) / ra : undefined,
 		con36: min > 0 ? (36 * con) / min : undefined,
+		dfgVsX: x.dfga > 0 ? x.dfg / x.dfga : undefined,
+		rimVsX: x.rim > 0 ? x.rimX / x.rim : undefined,
+		dDiff: x.poss > 0 ? x.diff / x.poss : undefined,
 		ppp,
 	};
 };
@@ -264,20 +292,36 @@ export const addDerived = (r: Row, L: LeagueContext) => {
 				)
 			: 0;
 
-	// Defense: shot defense vs expected, rim protection, deterrence, activity and the team's defense with him on the floor
+	// Defense: shot defense vs expected, rim protection, deterrence, activity, who he guarded and the team's defense with him on the floor.
+	// Defense audit: with the shot-quality fields (newer records) the shot terms read FG% allowed vs the shots' expected FG% (xFG, which
+	// corrects for the shot mix a big or a guard faces) relative to the league, and the difficulty of his assignments counts; the shots
+	// are credited to their matchup defender, not the blocker. Older records keep the league-FG% terms
 	let def = 0;
-	if (dfgpVsExp !== undefined) {
+	const dfgVsX = num(r.dfgVsX);
+	const rimVsX = num(r.rimVsX);
+	const dDiff = num(r.dDiff);
+	if (dfgVsX !== undefined && L.dfgVsX !== undefined) {
+		def += 0.3 * clamp((L.dfgVsX - dfgVsX) / 3) * shrink(dfga, 300);
+	} else if (dfgpVsExp !== undefined) {
 		def += 0.3 * clamp(dfgpVsExp / 4) * shrink(dfga, 300);
 	}
-	if (rimDfgpVsExp !== undefined) {
+	if (rimVsX !== undefined && L.rimVsX !== undefined) {
+		def += 0.2 * clamp((L.rimVsX - rimVsX) / 5) * shrink(rimDfga, 200);
+	} else if (rimDfgpVsExp !== undefined) {
 		def += 0.25 * clamp(rimDfgpVsExp / 6) * shrink(rimDfga, 200);
+	}
+	if (dDiff !== undefined && L.dDiff !== undefined) {
+		def += 0.1 * clamp((dDiff - L.dDiff) / 4) * shrink(num(r.dPoss) ?? 0, 600);
 	}
 	const rimDeter = num(r.rimDeter);
 	if (rimDeter !== undefined) {
 		def += 0.1 * clamp(-rimDeter / 3) * shrink(onPoss, 2000);
 	}
 	if (con36 !== undefined && L.con36 !== undefined && L.con36 > 0) {
-		def += 0.1 * clamp((con36 / L.con36 - 1) / 0.5) * shrink(totMin, 800);
+		def +=
+			(dfgVsX !== undefined ? 0.05 : 0.1) *
+			clamp((con36 / L.con36 - 1) / 0.5) *
+			shrink(totMin, 800);
 	}
 	const onOffDrtg = num(r.onOffDrtg);
 	if (onOffDrtg !== undefined) {

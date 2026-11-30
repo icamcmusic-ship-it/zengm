@@ -44,6 +44,8 @@ export type AdvPlayer = {
 	pbpRatings?: Record<string, number>;
 	// The player's record, set at the end of the game (the sim's player objects get no new property while it plays)
 	adv?: number[];
+	// ... and his matchup log (opponent pid → [plays, FGA, FGM, points])
+	dm?: Record<number, number[]>;
 };
 type AdvTeam = {
 	player: AdvPlayer[];
@@ -251,6 +253,8 @@ type Current = {
 	xfg: number;
 	// Game flow: the contest level (-1: none)
 	ct: number;
+	// Defense audit: the defender's matchup log entry for this shooter (undefined without a defender)
+	dm: number[] | undefined;
 };
 
 const RIM_EXP_SHRINK = 10;
@@ -311,7 +315,15 @@ export class AdvTracker {
 		zone: -1,
 		xfg: 0,
 		ct: -1,
+		dm: undefined,
 	};
+	// Defense audit: each defender's matchup log of the game (the man he guarded → [plays, FGA, FGM, points]), and whether the last shot
+	// was blocked (its rebound is a loose ball recovered)
+	dmLog = new Map<AdvPlayer, Map<number, number[]>>();
+	afterBlock = false;
+	afterBlockTeam: TeamNum = 0;
+	// The sim's rim protector of the last rim shot (Game Sim Fixes with Matchup Defense), else undefined (the best shot blocker)
+	rimProtector: AdvPlayer | undefined;
 	// Shot Zones: set by the sim before shot() (-1: the setting is off)
 	szZone = -1;
 	szXfg = 0;
@@ -458,6 +470,7 @@ export class AdvTracker {
 		onCourt: [AdvPlayer[], AdvPlayer[]],
 	) {
 		this.cur = undefined;
+		this.afterBlock = false;
 		this.clutch = clutch;
 		// The lineups of this segment (time() and stat() use these rows, substitutions happen between segments)
 		if (this.dirty) {
@@ -637,7 +650,57 @@ export class AdvTracker {
 		cur.zone = this.szZone;
 		cur.xfg = Math.round(1000 * this.szXfg);
 		cur.ct = this.ctLevel;
+		cur.dm = undefined;
+		if (defender) {
+			const da = this.arr.get(defender);
+			if (da) {
+				da[ADV.dPoss]! += 1;
+				da[ADV.dPtPoss + pt]! += 1;
+				da[ADV.dDiff]! += Math.round(
+					1000 * (shooter.compositeRating.usage ?? 0),
+				);
+				cur.dm = this.dmEntry(defender, shooter);
+				cur.dm[0]! += 1;
+			}
+		}
 		this.cur = cur;
+	}
+
+	dmEntry(defender: AdvPlayer, opp: AdvPlayer) {
+		let m = this.dmLog.get(defender);
+		if (!m) {
+			m = new Map();
+			this.dmLog.set(defender, m);
+		}
+		let e = m.get(opp.id);
+		if (!e) {
+			e = [0, 0, 0, 0];
+			m.set(opp.id, e);
+		}
+		return e;
+	}
+
+	// A charge drawn by defender
+	charge(defender: AdvPlayer) {
+		const a = this.arr.get(defender);
+		if (a) {
+			a[ADV.chg]! += 1;
+		}
+	}
+
+	// A deflection: every steal, and (by the classifier's hash, no random number) some of the other turnovers and of the passes into
+	// shots, credited to the defender of the ball handler or passer
+	deflection(defender: AdvPlayer | undefined, prob: number) {
+		if (!defender) {
+			return;
+		}
+		if (prob < 1 && this.unit() >= prob) {
+			return;
+		}
+		const a = this.arr.get(defender);
+		if (a) {
+			a[ADV.defl]! += 1;
+		}
 	}
 
 	// The shot's result (not called for a missed shot that drew a foul, which is not a field goal attempt). blocker: the shot was blocked
@@ -653,7 +716,7 @@ export class AdvTracker {
 		}
 		this.shotLog.push([
 			cur.p.id,
-			(blocker ?? cur.defender)?.id ?? -1,
+			(cur.defender ?? blocker)?.id ?? -1,
 			made ? 1 : 0,
 			blocker ? 1 : 0,
 			cur.pt,
@@ -705,8 +768,9 @@ export class AdvTracker {
 			}
 		}
 
-		// Defense
-		const defender = blocker ?? cur.defender;
+		// Defense (defense audit #2: the shot is the matchup defender's, blocked or not; a block by someone else is a help block. Without a
+		// matchup defender the blocker gets it, as before)
+		const defender = cur.defender ?? blocker;
 		const da = defender ? this.arr.get(defender) : undefined;
 		if (da) {
 			da[three ? ADV.dfga3 : ADV.dfga2]! += 1;
@@ -716,6 +780,27 @@ export class AdvTracker {
 			if (!cur.transition) {
 				da[three ? ADV.con3 : ADV.con2]! += 1;
 			}
+			if (cur.zone >= 0) {
+				da[ADV.dXfg]! += cur.xfg;
+				da[ADV.dXfgN]! += 1;
+				if (made) {
+					da[ADV.dXfgM]! += 1;
+				}
+			}
+		}
+		if (cur.dm) {
+			cur.dm[1]! += 1;
+			if (made) {
+				cur.dm[2]! += 1;
+			}
+		}
+		if (blocker) {
+			const ba = this.arr.get(blocker);
+			if (ba) {
+				ba[blocker === cur.defender ? ADV.blkOn : ADV.blkHelp]! += 1;
+			}
+			this.afterBlock = true;
+			this.afterBlockTeam = d;
 		}
 		if (isRim(cur.type)) {
 			this.oppRim[d] += 1;
@@ -723,13 +808,19 @@ export class AdvTracker {
 			for (const p of onCourtD) {
 				addPair(this.pairRim, p, [cur.p]);
 			}
-			let protector: AdvPlayer | undefined;
+			// (defense audit #4: the sim's rim protector when it picks one, the drive's own defender or the help big)
+			let protector: AdvPlayer | undefined =
+				this.rimProtector && onCourtD.includes(this.rimProtector)
+					? this.rimProtector
+					: undefined;
 			let best = -Infinity;
-			for (const p of onCourtD) {
-				const v = p.compositeRating.blocking ?? 0;
-				if (v > best) {
-					best = v;
-					protector = p;
+			if (!protector) {
+				for (const p of onCourtD) {
+					const v = p.compositeRating.blocking ?? 0;
+					if (v > best) {
+						best = v;
+						protector = p;
+					}
 				}
 			}
 			if (protector) {
@@ -738,11 +829,29 @@ export class AdvTracker {
 				if (made) {
 					pa[ADV.rimDfgm]! += 1;
 				}
+				if (cur.zone >= 0) {
+					pa[ADV.rimXfg]! += cur.xfg;
+					pa[ADV.rimXfgN]! += 1;
+					if (made) {
+						pa[ADV.rimXfgM]! += 1;
+					}
+				}
+				if (cur.defender && protector !== cur.defender) {
+					pa[ADV.rimHelpFga]! += 1;
+					if (made) {
+						pa[ADV.rimHelpFgm]! += 1;
+					}
+				}
 			}
 		}
 	}
 
-	turnover(p: AdvPlayer, transition: boolean, putback: boolean) {
+	turnover(
+		p: AdvPlayer,
+		transition: boolean,
+		putback: boolean,
+		defender?: AdvPlayer,
+	) {
 		let key: PlayTypeKey;
 		if (transition) {
 			key = "tr";
@@ -761,6 +870,13 @@ export class AdvTracker {
 		a[ptIndex(pt, PT_POSS)]! += 1;
 		a[ptIndex(pt, PT_TOV)]! += 1;
 		this.cur = undefined;
+		const da = defender ? this.arr.get(defender) : undefined;
+		if (da) {
+			da[ADV.dPoss]! += 1;
+			da[ADV.dPtPoss + pt]! += 1;
+			da[ADV.dDiff]! += Math.round(1000 * (p.compositeRating.usage ?? 0));
+			this.dmEntry(defender!, p)[0]! += 1;
+		}
 	}
 
 	// Every recordStat
@@ -771,6 +887,14 @@ export class AdvTracker {
 		amt: number,
 		onCourt: [AdvPlayer[], AdvPlayer[]],
 	) {
+		if (this.afterBlock && (s === "drb" || s === "orb")) {
+			this.afterBlock = false;
+			// (the blocking team's recovery only)
+			const a = p && t === this.afterBlockTeam ? this.arr.get(p) : undefined;
+			if (a) {
+				a[ADV.loose]! += 1;
+			}
+		}
 		if (s === "pts") {
 			const o = t;
 			const d: TeamNum = t === 0 ? 1 : 0;
@@ -794,6 +918,16 @@ export class AdvTracker {
 			}
 			if (this.cur && p === this.cur.p) {
 				this.arr.get(p)![ptIndex(this.cur.pt, PT_PTS)]! += amt;
+				const da = this.cur.defender
+					? this.arr.get(this.cur.defender)
+					: undefined;
+				if (da) {
+					da[ADV.dPts]! += amt;
+					da[ADV.dPtPts + this.cur.pt]! += amt;
+				}
+				if (this.cur.dm) {
+					this.cur.dm[3]! += amt;
+				}
 			}
 		}
 		if (!this.clutch) {
@@ -891,6 +1025,10 @@ export class AdvTracker {
 				}
 				const a = this.arr.get(p)!;
 				p.adv = a;
+				const dm = this.dmLog.get(p);
+				if (dm && dm.size > 0) {
+					p.dm = Object.fromEntries(dm);
+				}
 				a[ADV.tmPossFor] = totals[TEAM_ADV.possFor]!;
 				a[ADV.tmPossAgainst] = totals[TEAM_ADV.possAgainst]!;
 				a[ADV.tmPtsFor] = ptsFor;

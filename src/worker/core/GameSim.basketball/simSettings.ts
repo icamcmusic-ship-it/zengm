@@ -112,7 +112,12 @@ export const SIM_FIX_SHOT_CHOICE = {
 	trailBy2Rim: 1.5,
 	threeKnee: 0.4,
 	threeExcess: 0.12,
-	threeScale: 1.21,
+	// (offense audit S1: a catch-and-shoot three keeps more of the part above the knee; threeScale re-fit)
+	threeExcessCS: 0.3,
+	threeScale: 1.18,
+	// (offense audit S3: the mid-range weight reads (select composite / midRef) ^ midPow, × midRef; mid re-fit)
+	midRef: 0.5,
+	midPow: 2,
 	threeVsMid: 1.5,
 	threeVsMidMax: 0.25,
 };
@@ -396,3 +401,37 @@ export const SIM_FIX_SCORE = { from: 3, span: 10, make: 0.035 };
 // is × rim, of a post-up × post, and the free throws come back as two-shot fouls on misses (probMissAndFoul × missFoul at the rim and in
 // the post), so free throws per shot stay about the same
 export const SIM_FIX_AND_ONE = { rim: 0.38, post: 0.4, missFoul: 1.2 };
+
+// Defense audit (docs/audit-defense-tracking.md "Applied"), with Game Sim Fixes and Matchup Defense:
+// - stealOnBall / blockOnBall: the share of a steal's (block's) credit weight that goes to the ball handler's own defender (the shot's rim
+//   protector at the rim, else the shooter's defender); only who is credited changes, the same random number is drawn
+// - stealCap: the steal credit's soft cap (STEAL_WEIGHT_SOFT_CAP, 1.6 without Game Sim Fixes)
+// - blockCap / blockExcess: the block credit's soft cap (a weight above blockCap × the five's mean keeps blockExcess of the excess), like
+//   the steal's (Game Sim Fixes alone)
+// - rimHelp / rimHelpCenter / protSlack: at the rim the protector's interior defense moves the make (on the
+//   team-defense scale, × 0.25 like the rest), his composite minus rimHelpCenter (the league's mean protector); the drive's own
+//   defender protects the rim when his
+//   interior defense is within protSlack of the best on the floor
+// - deflTov / deflPass: tracking only (hustle stats, no random number): the share of non-steal turnovers and of passes into shots
+//   credited as deflections to the defender of the ball handler or passer
+export const DEFENSE_AUDIT = {
+	stealOnBall: 0.4,
+	blockOnBall: 0.25,
+	stealCap: 1.4,
+	blockCap: 3,
+	blockExcess: 0.4,
+	rimHelp: 1.5,
+	rimHelpCenter: 0.553,
+	protSlack: 0.05,
+	deflTov: 0.35,
+	deflPass: 0.06,
+};
+
+// Offense audit S2 (Game Sim Fixes): by the shooter's creation rank in the five (0 = best creator), the self-creation chance (Realistic
+// Play Types) and the assist chance of a self-created shot and of the others' shots. The lead creator creates most of his own shots
+// and few of those are assisted; the fourth and fifth (mostly bigs and spot-up players) rarely create and are assisted more
+export const SIM_FIX_CREATION_RANK = {
+	self: [1.3, 1.0, 0.75, 0.45, 0.35],
+	astSelf: [0.65, 0.85, 0.95, 1.0, 1.0],
+	astOther: [0.8, 0.9, 0.95, 1.0, 1.05],
+};

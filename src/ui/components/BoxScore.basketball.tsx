@@ -6,6 +6,74 @@ import { getCols } from "../../common/getCols.ts";
 import { sortByStats, StatsHeader } from "./BoxScore.football.tsx";
 import { useBoxScoreSortBys } from "./useBoxScoreSortBys.ts";
 import { teamsInDisplayOrder } from "../util/boxScoreDisplayOrder.ts";
+import { useState } from "react";
+
+// Defense audit: each player's defense line (dg, written with Advanced Tracking Stats: plays guarded, DFGA, DFGM, points allowed, on-ball
+// blocks, help blocks, charges drawn, deflections, the player he guarded most)
+const DefenseTable = ({ t, opp }: { t: any; opp: any }) => {
+	const names = new Map<number, string>();
+	for (const p of opp.players) {
+		names.set(p.pid, p.name);
+	}
+	const players = t.players.filter((p: any) => p.min > 0);
+	return (
+		<ResponsiveTableWrapper>
+			<table className="table table-striped table-borderless table-sm table-hover">
+				<thead>
+					<tr>
+						<th>Name</th>
+						<th title="The player he guarded on the most plays">
+							Guarded most
+						</th>
+						<th title="Plays he guarded (his man's shots, fouled shots and turnovers)">
+							Plays
+						</th>
+						<th title="Opponents' field goals with him as the closest defender">
+							DFG
+						</th>
+						<th title="Defended field goal percentage">DFG%</th>
+						<th title="Points scored on the plays he guarded">Pts</th>
+						<th title="Steals">Stl</th>
+						<th title="Blocks of his own man's shots">OnBlk</th>
+						<th title="Blocks as the help defender">HelpBlk</th>
+						<th title="Charges drawn">Chg</th>
+						<th title="Deflections">Defl</th>
+					</tr>
+				</thead>
+				<tbody>
+					{players.map((p: any) => {
+						const dg: number[] = p.dg ?? [];
+						return (
+							<tr key={p.pid}>
+								<td>{p.name}</td>
+								<td>
+									{dg[8] !== undefined && dg[8] >= 0
+										? (names.get(dg[8]) ?? "")
+										: ""}
+								</td>
+								<td>{dg[0] ?? 0}</td>
+								<td>
+									{dg[2] ?? 0}-{dg[1] ?? 0}
+								</td>
+								<td>
+									{dg[1]
+										? `${helpers.roundStat((100 * (dg[2] ?? 0)) / dg[1], "fgp")}%`
+										: ""}
+								</td>
+								<td>{dg[3] ?? 0}</td>
+								<td>{p.stl}</td>
+								<td>{dg[4] ?? 0}</td>
+								<td>{dg[5] ?? 0}</td>
+								<td>{dg[6] ?? 0}</td>
+								<td>{dg[7] ?? 0}</td>
+							</tr>
+						);
+					})}
+				</tbody>
+			</table>
+		</ResponsiveTableWrapper>
+	);
+};
 
 const StatsTable = ({
 	Row,
@@ -205,10 +273,37 @@ const BoxScore = ({
 	// change in the future.
 	const liveGameSim = boxScore.won?.name === undefined;
 	const liveGameInProgress = liveGameSim && !boxScore.gameOver;
+	const [view, setView] = useState<"box" | "defense">("box");
+	const hasDefense = boxScore.teams.some((t: any) =>
+		t.players.some((p: any) => p.dg),
+	);
+	const teams = teamsInDisplayOrder(boxScore.teams as [any, any]);
 
 	return (
 		<>
-			{teamsInDisplayOrder(boxScore.teams as [any, any]).map((t, i) => {
+			{hasDefense ? (
+				<div className="btn-group btn-group-sm mb-2" role="group">
+					<button
+						type="button"
+						className={`btn ${view === "box" ? "btn-primary" : "btn-secondary"}`}
+						onClick={() => {
+							setView("box");
+						}}
+					>
+						Box score
+					</button>
+					<button
+						type="button"
+						className={`btn ${view === "defense" ? "btn-primary" : "btn-secondary"}`}
+						onClick={() => {
+							setView("defense");
+						}}
+					>
+						Defense
+					</button>
+				</div>
+			) : null}
+			{teams.map((t, i) => {
 				return (
 					<div
 						key={t.abbrev}
@@ -237,15 +332,19 @@ const BoxScore = ({
 								</>
 							)}
 						</h2>
-						<StatsTable
-							Row={Row}
-							exhibition={boxScore.exhibition}
-							forceRowUpdate={forceRowUpdate}
-							liveGameInProgress={liveGameInProgress}
-							numPlayersOnCourt={boxScore.numPlayersOnCourt ?? 5}
-							season={boxScore.season}
-							t={t}
-						/>
+						{view === "defense" && hasDefense ? (
+							<DefenseTable t={t} opp={teams[i === 0 ? 1 : 0]} />
+						) : (
+							<StatsTable
+								Row={Row}
+								exhibition={boxScore.exhibition}
+								forceRowUpdate={forceRowUpdate}
+								liveGameInProgress={liveGameInProgress}
+								numPlayersOnCourt={boxScore.numPlayersOnCourt ?? 5}
+								season={boxScore.season}
+								t={t}
+							/>
+						)}
 						{typeof t.tmo === "number" ? (
 							<div className="text-body-secondary small">
 								Timeouts used: {t.tmo}

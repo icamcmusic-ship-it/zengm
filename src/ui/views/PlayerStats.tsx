@@ -161,6 +161,8 @@ const PlayerStats = ({
 			playTypes: "ptPoss",
 			shootingSplits: "cs3a",
 			trackingDefense: "dfga",
+			defPlayTypes: "dPoss",
+			hustle: "defl",
 			clutch: "clPts",
 			onOff: "min",
 		} as Record<string, string | undefined>

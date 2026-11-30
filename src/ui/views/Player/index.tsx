@@ -45,6 +45,7 @@ import { RealCompsSummary } from "../../components/RealComps.tsx";
 import { NitStats } from "./NitStats.tsx";
 import { TrackingProfile } from "./TrackingProfile.tsx";
 import { ShotDiet } from "./ShotDiet.tsx";
+import { Matchups } from "./Matchups.tsx";
 import { ShotZones } from "./ShotZones.tsx";
 import { Rankings } from "./Rankings.tsx";
 import { HofLine } from "./HofLine.tsx";
@@ -57,6 +58,7 @@ import {
 const Player2 = ({
 	advCareerFolded,
 	advSeasons,
+	matchupLog,
 	shotZoneRefs,
 	bestPos,
 	customMenu,
@@ -204,6 +206,8 @@ const Player2 = ({
 			/>
 
 			<ShotDiet advSeasons={advSeasons} />
+
+			<Matchups matchupLog={matchupLog} />
 
 			<ShotZones advSeasons={advSeasons} refs={shotZoneRefs} />
 

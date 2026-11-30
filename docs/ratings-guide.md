@@ -205,7 +205,9 @@ Matchup Defense caps any player's share of the draw at 30% (half of the excess g
 
 **Creator and assist.** With Spacing & Shot Creation a creator is drawn by creation composite⁴; a shooter who isn't the creator
 creates for himself with chance `min(0.8, 1.7 × (creation − 0.25))`. Assist chance per shot type: `0.6 × (2 + passing_off) /
-(2 + defense_def)` × 1.5 (three) / 1.1 (rim) / 0.79 (post, mid) × 0.35 if self-created; the passer is the creator.
+(2 + defense_def)` × 1.5 (three) / 1.1 (rim) / 0.79 (post, mid) × 0.35 if self-created; the passer is the creator. With Game Sim
+Fixes both the self-creation chance (× 1.3 / 1.0 / 0.75 / 0.45 / 0.35) and the assist chance depend on his creation rank in the five
+(`SIM_FIX_CREATION_RANK`).
 
 **Shot type.** Three first: `P(three) ≈ 0.67 × f(shootingThreePointer) × ...` where f squashes the composite (0.35-0.45 → 0.1-0.45;
 above 0.55 → two-thirds slope), then multipliers (coach, creation, play types, profiles, his learned zone tendency), a knee at 0.4
@@ -237,8 +239,9 @@ types and the play-by-play wording, never a result; the archetype reading no lon
 | Free throw | `0.45 + 0.60 × ft/100`, max 0.95                                                        |                                  |
 
 **Defense on the shot.** Then `− 0.25 × (shot defense + matchup)`, where shot defense = ½ team defense + ½ team interior
-defense (rim, post, putbacks) or perimeter defense (jumpers), and matchup = 0.55 × (his defender's interior/perimeter composite −
-the five's mean). Plus `0.1 × (offensive synergy − defensive synergy)`, then **× the shooter's fatigue**. Then come the contest
+defense (rim, post, putbacks) or perimeter defense (jumpers), and matchup = 1.5 × (his defender's interior/perimeter composite −
+the five's mean) (0.55 before the defense audit; centered per shot type), plus at the rim (Game Sim Fixes) 1.5 × (the rim
+protector's interior composite − 0.553), the protector being the drive's own defender or the best interior defender helping. Plus `0.1 × (offensive synergy − defensive synergy)`, then **× the shooter's fatigue**. Then come the contest
 level (open / contested / heavily contested from his defender, help, spacing, shot clock, catch-and-shoot or pull-up), spacing
 (`+0.30 × spacing` at the rim, `+0.12 ×` in the post), the passer's bonus (`0.025 × passing / 0.525`), help on a high-volume
 star (−0.8 × his share above 32%, 0.3× on jumpers), the team-strength-gap term (`− 0.0023 ×` the predicted margin gap), traits and 2K badges: a shot's badges together are capped at

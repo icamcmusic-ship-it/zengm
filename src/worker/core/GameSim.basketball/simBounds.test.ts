@@ -92,9 +92,28 @@ const hasNaN = (x: unknown): boolean => {
 	return false;
 };
 
+// Box score stats whose player sums must equal the team's (offense audit R1, from simEdgeAudit)
+const SUM_KEYS = [
+	"pts",
+	"fg",
+	"fga",
+	"tp",
+	"tpa",
+	"ft",
+	"fta",
+	"orb",
+	"drb",
+	"ast",
+	"tov",
+	"stl",
+	"blk",
+	"pf",
+] as const;
+
 const checkInvariants = (
 	results: Awaited<ReturnType<typeof simGames>>,
 	label: string,
+	{ untimed = false }: { untimed?: boolean } = {},
 ) => {
 	const numPlayersOnCourt = g.get("numPlayersOnCourt");
 	const regulation = g.get("numPeriods") * g.get("quarterLength");
@@ -109,13 +128,46 @@ const checkInvariants = (
 				assert.isFalse(hasNaN(p.stat), `${where}: NaN player stat`);
 				min += p.stat.min;
 				pmSum += p.stat.pm;
+				const s = p.stat;
+				assert.isAtMost(s.fg, s.fga, `${where}: fg <= fga`);
+				assert.isAtMost(s.tp, s.tpa, `${where}: tp <= tpa`);
+				assert.isAtMost(s.ft, s.fta, `${where}: ft <= fta`);
+				assert.strictEqual(
+					(s.fgaAtRim ?? 0) +
+						(s.fgaMidRange ?? 0) +
+						(s.fgaLowPost ?? 0) +
+						(s.tpa ?? 0),
+					s.fga,
+					`${where}: zone attempts = FGA`,
+				);
 			}
-			assert.closeTo(
-				min,
-				numPlayersOnCourt * gameMinutes,
-				1e-6 * Math.max(1, gameMinutes),
-				`${where}: team minutes`,
+			for (const key of SUM_KEYS) {
+				let sum = 0;
+				for (const p of t.player) {
+					const value = p.stat[key] ?? 0;
+					assert.isAtLeast(value, 0, `${where}: no negative ${key}`);
+					sum += value;
+				}
+				assert.strictEqual(
+					sum,
+					t.stat[key] ?? 0,
+					`${where}: player ${key} sum`,
+				);
+			}
+			assert.strictEqual(
+				t.stat.ptsQtrs.reduce((a: number, b: number) => a + b, 0),
+				t.stat.pts,
+				`${where}: quarter sums`,
 			);
+			// (an Elam ending is untimed)
+			if (!untimed) {
+				assert.closeTo(
+					min,
+					numPlayersOnCourt * gameMinutes,
+					1e-6 * Math.max(1, gameMinutes),
+					`${where}: team minutes`,
+				);
+			}
 			// Points: 2 per field goal, 1 more per three, 1 per free throw
 			assert.strictEqual(
 				t.stat.pts,
@@ -427,4 +479,85 @@ describe("settings validation", () => {
 		// Not a game sim setting: no opinion
 		validateGameSimSetting("season", -Infinity);
 	});
+});
+
+// Offense audit R1: the edge cases of simEdgeAudit.script.test.ts as tests (a few seeded games each, 2-10 ms a game)
+describe("edge cases", () => {
+	const simEdge = async (
+		settings: Record<string, unknown>,
+		seeds: number[],
+		{ players = 15, injureAllBut }: { players?: number; injureAllBut?: number },
+	) => {
+		const results = [];
+		for (const seed of seeds) {
+			results.push(
+				await withSeededRandom(seed, async () => {
+					await genTeams(players);
+					for (const [key, value] of Object.entries({
+						...ALL_FEATURES,
+						...settings,
+					})) {
+						g.setWithoutSavingToDB(key as any, value as any);
+					}
+					const teams = await loadTeams([0, 1], {});
+					if (injureAllBut !== undefined) {
+						for (const t of [teams[0]!, teams[1]!]) {
+							t.player.forEach((p: any, i: number) => {
+								if (i >= injureAllBut) {
+									p.injured = true;
+									p.injury = {
+										type: "Test",
+										gamesRemaining: 5,
+										playingThrough: false,
+									};
+								}
+							});
+						}
+					}
+					const sim = new GameSim({
+						gid: seed,
+						teams: [teams[0]!, teams[1]!],
+						baseInjuryRate: g.get("injuryRate"),
+						doPlayByPlay: true,
+						homeCourtFactor: 1,
+						allStarGame: false,
+						neutralSite: false,
+					});
+					return sim.run();
+				}),
+			);
+		}
+		return results;
+	};
+
+	const CASES: [
+		string,
+		Record<string, unknown>,
+		{ players?: number; injureAllBut?: number; untimed?: boolean },
+	][] = [
+		["roster of 5", {}, { players: 5 }],
+		["roster of 6, foul out at 2", { foulsNeededToFoulOut: 2 }, { players: 6 }],
+		["4 healthy", {}, { injureAllBut: 4 }],
+		["foul out at 1", { foulsNeededToFoulOut: 1 }, {}],
+		["no foul outs", { foulsNeededToFoulOut: 0 }, {}],
+		["threes off", { threePointers: false }, {}],
+		["Elam", { elam: true, elamMinutes: 4, elamPoints: 24 }, { untimed: true }],
+		["shot clock 10", { shotClockLength: 10 }, {}],
+		["3-minute quarters", { quarterLength: 3 }, {}],
+		["2 halves of 20", { numPeriods: 2, quarterLength: 20 }, {}],
+		["1-minute overtime", { overtimeLength: 1 }, {}],
+	];
+	for (const [name, settings, opts] of CASES) {
+		test(name, async () => {
+			const results = await simEdge(settings, [11, 12], opts);
+			checkInvariants(results, name, { untimed: opts.untimed });
+			if (settings.threePointers === false) {
+				for (const result of results) {
+					assert.strictEqual(result.team[0].stat.tpa, 0, "no threes recorded");
+					assert.strictEqual(result.team[1].stat.tpa, 0, "no threes recorded");
+				}
+			}
+			resetG();
+		});
+	}
 });

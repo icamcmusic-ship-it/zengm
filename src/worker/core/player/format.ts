@@ -1,4 +1,10 @@
-import { advCareerUse, careerAdv, sumAdv } from "../../../common/advStats.ts";
+import {
+	advCareerUse,
+	careerAdv,
+	mergeMatchupLog,
+	sumAdv,
+	sumAdvH,
+} from "../../../common/advStats.ts";
 import { getTermsFromContract } from "../../../common/contractTerms.ts";
 import { PLAYER, PHASE } from "../../../common/constants.ts";
 import { player, trade } from "../index.ts";
@@ -918,6 +924,21 @@ const sumCareerStats = (careerStats: any[], attr: string) => {
 			extraForMissingValues: undefined,
 		};
 	}
+	// ... the defensive matchup log
+	if (__SPORT === "basketball" && attr === "dm") {
+		let value;
+		for (const row of careerStats) {
+			value = mergeMatchupLog(value, row.dm);
+		}
+		return { value, extraForMissingValues: undefined };
+	}
+	// ... and a folded season's headline (a season's TOT row; careers ignore it, their advCareer has it)
+	if (__SPORT === "basketball" && attr === "advH") {
+		return {
+			value: sumAdvH(careerStats),
+			extraForMissingValues: undefined,
+		};
+	}
 
 	let info:
 		| {
@@ -1056,6 +1077,53 @@ const sumCareerStats = (careerStats: any[], attr: string) => {
 	};
 };
 
+// Rows with the same season, season type and team summed into one (keys from the last), in the order of their last row
+const SAME_TEAM_KEYS = new Set([
+	"season",
+	"tid",
+	"yearsWithTeam",
+	"playoffs",
+	"jerseyNumber",
+]);
+export const mergeSameTeamRows = (rows: any[]) => {
+	const groups = new Map<string, any[]>();
+	for (const row of rows) {
+		const key = `${row.season}|${row.playoffs}|${row.tid}`;
+		const group = groups.get(key);
+		if (group) {
+			group.push(row);
+		} else {
+			groups.set(key, [row]);
+		}
+	}
+	if (groups.size === rows.length) {
+		return rows;
+	}
+	const out: any[] = [];
+	for (const group of groups.values()) {
+		if (group.length === 1) {
+			out.push(group[0]);
+			continue;
+		}
+		const merged: any = {};
+		for (const attr of getAttrsToSum(group)) {
+			if (!SAME_TEAM_KEYS.has(attr)) {
+				merged[attr] = sumCareerStats(group, attr).value;
+			}
+		}
+		for (const attr of weightByMinutes) {
+			if (Object.hasOwn(merged, attr)) {
+				merged[attr] = merged.min > 0 ? merged[attr] / merged.min : 0;
+			}
+		}
+		for (const attr of SAME_TEAM_KEYS) {
+			merged[attr] = group.at(-1)[attr];
+		}
+		out.push(merged);
+	}
+	return out;
+};
+
 const getPlayerStats = (
 	playerStats: any[],
 	season: number | undefined,
@@ -1065,7 +1133,7 @@ const getPlayerStats = (
 	combined: boolean,
 	mergeStats: PlayerFormatOptionsRequired["mergeStats"],
 ) => {
-	const rows = playerStats.filter((ps) => {
+	let rows = playerStats.filter((ps) => {
 		// Not sure why this is needed, but might fix an error someone reported
 		if (!ps) {
 			return false;
@@ -1077,6 +1145,12 @@ const getPlayerStats = (
 			(playoffs && ps.playoffs) || (regularSeason && !ps.playoffs) || combined;
 		return seasonCheck && tidCheck && playoffsCheck;
 	});
+
+	// Defense audit (robustness): a player who left a team and came back in the same season has two rows with that tid. A team's view
+	// (tid given) sums them, so it shows his whole season with the team rather than only the last stint
+	if (tid !== undefined && rows.length > 1) {
+		rows = mergeSameTeamRows(rows);
+	}
 
 	// Can't merge if there's only 1 row!
 	if ((mergeStats === "none" || rows.length <= 1) && !combined) {
@@ -1458,6 +1532,7 @@ const processStats = (
 			"yearsWithTeam",
 			"jerseyNumber",
 			"playoffs",
+			"advH",
 		]);
 
 		// playoffs has the same value as in the rows being summed

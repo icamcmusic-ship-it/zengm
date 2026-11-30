@@ -835,6 +835,11 @@ const sportSpecificCols = bySport<{
 						key === "dfgp3" ||
 						key === "rimDfgp" ||
 						key === "rimDeter" ||
+						key === "dfgVsX" ||
+						key === "rimHelpFgp" ||
+						key === "rimVsX" ||
+						key === "dPpp" ||
+						/^dPt.*Ppp$/.test(key) ||
 						key === "onDrtg"
 							? ["asc", "desc"]
 							: ["desc", "asc"],

@@ -9,7 +9,9 @@
 
 export const MATCHUP = {
 	// Share of the shot defense from the shooter's own defender (the rest is the team's, help defense)
-	share: 0.55,
+	// (defense audit #3: 0.55 -> 1.5, so an elite vs a poor defender is worth ~4-5 points of FG% allowed; the centers below are on the
+	// matchupRel scale, so league FG% stays)
+	share: 1.5,
 	// Height rating range from a wing (0) to a big (1), for which defense a defender needs against him
 	bigLo: 45,
 	bigHi: 65,
@@ -35,7 +37,8 @@ export const MATCHUP = {
 	dropPullUpMake: 0.015,
 	// Make probability centers by shot type: the average matchup advantage of the defense on such a shot (the best perimeter defenders
 	// guard the biggest threats), so league shooting stays the same
-	centerThree: 0.0085,
+	// (0.0085 -> 0.019 with share 1.5: 3P% stays)
+	centerThree: 0.019,
 	centerMid: 0.006,
 	centerRim: 0.0035,
 	centerPost: -0.001,

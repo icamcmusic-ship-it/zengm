@@ -122,9 +122,40 @@ export const ADV = {
 	// mid-range, threes) and level (CONTEST_LEVELS: open, contested, heavily contested), at ctFga + 3 × group + level and ctFgm + ...
 	ctFga: NUM_PT * PT_FIELDS + 59 + 20,
 	ctFgm: NUM_PT * PT_FIELDS + 59 + 29,
+	// Defense audit (docs/audit-defense-tracking.md): his blocks on shots he guarded (blkOn) and as the help defender (blkHelp), charges
+	// drawn, deflections, loose balls recovered (rebounds of blocked shots), rim attempts he protected as the help defender (the
+	// shooter's own defender was someone else), the xFG of the shots he guarded (the sum of 1000 × xFG, the shots and their makes), the
+	// plays he guarded (shots, fouled shots and turnovers of his man: dPoss) and the points scored on them, the sum of 1000 × the usage
+	// composite of the man he guarded on each (matchup difficulty), and by play type (PLAY_TYPES order) plays guarded and points allowed
+	blkOn: NUM_PT * PT_FIELDS + 59 + 38,
+	blkHelp: NUM_PT * PT_FIELDS + 59 + 39,
+	chg: NUM_PT * PT_FIELDS + 59 + 40,
+	defl: NUM_PT * PT_FIELDS + 59 + 41,
+	loose: NUM_PT * PT_FIELDS + 59 + 42,
+	rimHelpFga: NUM_PT * PT_FIELDS + 59 + 43,
+	rimHelpFgm: NUM_PT * PT_FIELDS + 59 + 44,
+	dXfg: NUM_PT * PT_FIELDS + 59 + 45,
+	dXfgN: NUM_PT * PT_FIELDS + 59 + 46,
+	dXfgM: NUM_PT * PT_FIELDS + 59 + 47,
+	dPoss: NUM_PT * PT_FIELDS + 59 + 48,
+	dPts: NUM_PT * PT_FIELDS + 59 + 49,
+	dDiff: NUM_PT * PT_FIELDS + 59 + 50,
+	// (dPtPoss + i, dPtPts + i for play type i)
+	dPtPoss: NUM_PT * PT_FIELDS + 59 + 51,
+	dPtPts: NUM_PT * PT_FIELDS + 59 + 51 + NUM_PT,
+	// Rim shots he protected: the sum of 1000 × xFG and the shots that have one (rim FG% allowed vs expected)
+	rimXfg: NUM_PT * PT_FIELDS + 59 + 51 + 2 * NUM_PT,
+	rimXfgN: NUM_PT * PT_FIELDS + 59 + 52 + 2 * NUM_PT,
+	rimXfgM: NUM_PT * PT_FIELDS + 59 + 53 + 2 * NUM_PT,
+	// Written only by addAdv when it sums a row from before oppRimExp existed (its oppRimOn, possAgainst and team totals), so rimDeter
+	// compares the newer part of a summed career with its expectation and the older part on minus off (defense audit #9)
+	oldRimOn: NUM_PT * PT_FIELDS + 59 + 54 + 2 * NUM_PT,
+	oldPossAg: NUM_PT * PT_FIELDS + 59 + 55 + 2 * NUM_PT,
+	oldTmRim: NUM_PT * PT_FIELDS + 59 + 56 + 2 * NUM_PT,
+	oldTmPossAg: NUM_PT * PT_FIELDS + 59 + 57 + 2 * NUM_PT,
 } as const;
 
-export const ADV_LEN = NUM_PT * PT_FIELDS + 59 + 38;
+export const ADV_LEN = NUM_PT * PT_FIELDS + 59 + 58 + 2 * NUM_PT;
 
 // Game flow: contest levels and the shot groups they are recorded by (storage order, append-only)
 export const CONTEST_LEVELS = [
@@ -236,7 +267,7 @@ export const shotZones = (adv: readonly number[] | undefined) => {
 // Shot Share Model: the shot diet's sources and modifiers (keys of ADV), with their labels
 export const SHOT_DIET_SOURCES = [
 	{ key: "sdNormal", name: "Normal draw" },
-	{ key: "sdCreated", name: "Self-created" },
+	{ key: "sdCreated", name: "Created for himself (P&R / iso)" },
 	{ key: "sdPutback", name: "Putbacks" },
 	{ key: "sdLate", name: "Late clock" },
 	{ key: "sdHot", name: "Hot hand" },
@@ -251,6 +282,21 @@ export const SHOT_DIET_MODIFIERS = [
 	{ key: "smPlan", name: "Game plan" },
 	{ key: "smRole", name: "Role" },
 ] as const;
+
+// Offense audit U2: the share of his makes that were assisted (the shot diet's "created for himself" is who made the play, not whether
+// the make was assisted: a handoff or re-screen into his own play is still an assist)
+export const assistedShare = (adv: readonly number[] | undefined) => {
+	if (!adv) {
+		return undefined;
+	}
+	let ast = 0;
+	let un = 0;
+	for (let i = 0; i < 4; i++) {
+		ast += adv[ADV.astRim + i] ?? 0;
+		un += adv[ADV.unRim + i] ?? 0;
+	}
+	return ast + un > 0 ? ast / (ast + un) : undefined;
+};
 
 // Shot Share Model: a game's shot diet as stored in the box score (sd: the source counts, in SHOT_DIET_SOURCES order), and its text
 export const shotDietOfGame = (adv: readonly number[]) =>
@@ -313,6 +359,14 @@ export const addAdv = (a: number[], b: readonly number[]) => {
 	for (let i = 0; i < b.length; i++) {
 		a[i] = (a[i] ?? 0) + (b[i] ?? 0);
 	}
+	// (a row from before oppRimExp: remember its part of the rim on/off, see oldRimOn)
+	if (b.length <= ADV.oppRimExp && b.length > ADV.tmOppRim) {
+		a[ADV.oldRimOn] = (a[ADV.oldRimOn] ?? 0) + (b[ADV.oppRimOn] ?? 0);
+		a[ADV.oldPossAg] = (a[ADV.oldPossAg] ?? 0) + (b[ADV.possAgainst] ?? 0);
+		a[ADV.oldTmRim] = (a[ADV.oldTmRim] ?? 0) + (b[ADV.tmOppRim] ?? 0);
+		a[ADV.oldTmPossAg] =
+			(a[ADV.oldTmPossAg] ?? 0) + (b[ADV.tmPossAgainst] ?? 0);
+	}
 	return a;
 };
 
@@ -356,9 +410,155 @@ export const foldAdvRows = (
 		out[key] = addAdv(out[key] ?? newAdv(), row.adv);
 		out.from = Math.min(out.from, row.season);
 		out.to = Math.max(out.to, row.season);
+		// (the season keeps a small record for its leaderboards)
+		const headline = advHeadline(row.adv);
+		if (headline.length > 0) {
+			(row as { advH?: number[] }).advH = headline;
+		}
 		delete row.adv;
 	}
 	return out;
+};
+
+// Defense audit #8: the fields a folded season keeps (advH) so past seasons' tracking leaderboards (Player Stats tabs, season GOAT
+// formulas) still list retired players: defended shots, rim protection, contests, on/off, clutch, catch-and-shoot/pull-up threes, shot
+// quality allowed and hustle. Stored as [index, value, index, value, ...] of the nonzero ones (~50-150 bytes a season). Never part of a
+// career total (his advCareer has it all)
+const ADV_HEADLINE: readonly number[] = [
+	ADV.dfga2,
+	ADV.dfgm2,
+	ADV.dfga3,
+	ADV.dfgm3,
+	ADV.rimDfga,
+	ADV.rimDfgm,
+	ADV.con2,
+	ADV.con3,
+	ADV.possFor,
+	ADV.possAgainst,
+	ADV.ptsFor,
+	ADV.ptsAgainst,
+	ADV.tmPossFor,
+	ADV.tmPossAgainst,
+	ADV.tmPtsFor,
+	ADV.tmPtsAgainst,
+	ADV.clGp,
+	ADV.clSec,
+	ADV.clPts,
+	ADV.clFga,
+	ADV.clFg,
+	ADV.clPm,
+	ADV.cs3a,
+	ADV.cs3m,
+	ADV.pu3a,
+	ADV.pu3m,
+	ADV.dXfg,
+	ADV.dXfgN,
+	ADV.dXfgM,
+	ADV.chg,
+	ADV.defl,
+	ADV.blkHelp,
+	ADV.blkOn,
+	ADV.loose,
+	ADV.rimHelpFga,
+	ADV.rimHelpFgm,
+	ADV.rimXfg,
+	ADV.rimXfgN,
+	ADV.rimXfgM,
+];
+export const advHeadline = (adv: readonly number[]) => {
+	const out: number[] = [];
+	for (const i of ADV_HEADLINE) {
+		const v = adv[i] ?? 0;
+		if (v !== 0) {
+			out.push(i, v);
+		}
+	}
+	return out;
+};
+// Defense audit: a game's defense line as stored in the box score (dg): [plays guarded, DFGA, DFGM, points allowed, on-ball blocks, help
+// blocks, charges drawn, deflections, pid of the player he guarded most (-1: none)]; undefined if he guarded nobody
+export const defenseOfGame = (
+	adv: readonly number[],
+	dm: MatchupLog | undefined,
+) => {
+	const dfga = (adv[ADV.dfga2] ?? 0) + (adv[ADV.dfga3] ?? 0);
+	const plays = adv[ADV.dPoss] ?? 0;
+	if (plays === 0 && dfga === 0 && !(adv[ADV.chg]! > 0)) {
+		return undefined;
+	}
+	let main = -1;
+	let most = 0;
+	if (dm) {
+		for (const [pid, row] of Object.entries(dm)) {
+			if (row[0]! > most) {
+				most = row[0]!;
+				main = Number(pid);
+			}
+		}
+	}
+	return [
+		plays,
+		dfga,
+		(adv[ADV.dfgm2] ?? 0) + (adv[ADV.dfgm3] ?? 0),
+		adv[ADV.dPts] ?? 0,
+		adv[ADV.blkOn] ?? 0,
+		adv[ADV.blkHelp] ?? 0,
+		adv[ADV.chg] ?? 0,
+		adv[ADV.defl] ?? 0,
+		main,
+	];
+};
+
+// Defense audit: a player's defensive matchup log (the man he guarded → [plays, FGA, FGM, points]), merged game by game into his
+// season row and pruned to the MATCHUP_LOG_KEEP he guarded most once it passes MATCHUP_LOG_MAX (~300 bytes a season)
+export type MatchupLog = Record<number, number[]>;
+export const MATCHUP_LOG_KEEP = 15;
+const MATCHUP_LOG_MAX = 25;
+export const mergeMatchupLog = (
+	a: MatchupLog | undefined,
+	b: MatchupLog | undefined,
+): MatchupLog | undefined => {
+	if (!b) {
+		return a;
+	}
+	const out: MatchupLog = a ? { ...a } : {};
+	for (const [pid, row] of Object.entries(b)) {
+		const prev = out[pid as any];
+		out[pid as any] = prev ? prev.map((x, i) => x + (row[i] ?? 0)) : [...row];
+	}
+	const keys = Object.keys(out);
+	if (keys.length > MATCHUP_LOG_MAX) {
+		keys.sort((x, y) => out[y as any]![0]! - out[x as any]![0]!);
+		for (const key of keys.slice(MATCHUP_LOG_KEEP)) {
+			delete out[key as any];
+		}
+	}
+	return out;
+};
+
+// A season row's tracking: its adv, else its folded season's headline as a full array (the fields it doesn't keep read 0)
+export const advOfHeadline = (advH: readonly number[] | undefined) => {
+	if (!advH || advH.length === 0) {
+		return undefined;
+	}
+	const a = newAdv();
+	for (let i = 0; i + 1 < advH.length; i += 2) {
+		a[advH[i]!] = (a[advH[i]!] ?? 0) + advH[i + 1]!;
+	}
+	return a;
+};
+export const seasonAdv = (row: { adv?: number[]; advH?: number[] }) =>
+	row.adv ?? advOfHeadline(row.advH);
+// Sum of season rows' headlines (a TOT row of a traded retired player)
+export const sumAdvH = (rows: readonly { advH?: number[] }[]) => {
+	let out: number[] | undefined;
+	for (const row of rows) {
+		const a = advOfHeadline(row.advH);
+		if (a) {
+			out = out ? addAdv(out, a) : a;
+		}
+	}
+	return out ? advHeadline(out) : undefined;
 };
 
 // How a career total over some of a player's rows should use his folded career: "add" it (every folded season is in the rows asked
@@ -617,6 +817,15 @@ for (let i = 0; i < NUM_PT; i++) {
 	ADV_STAT_FUNCTIONS[`pt${k}Fgp`] = (adv) => playTypeLine(adv, i).fgp;
 	ADV_STAT_FUNCTIONS[`pt${k}Tovp`] = (adv) => playTypeLine(adv, i).tovp;
 }
+for (const [i, pt] of PLAY_TYPES.entries()) {
+	const k = upper(pt.key);
+	ADV_STAT_FUNCTIONS[`dPt${k}Poss`] = (adv) => at(adv, ADV.dPtPoss + i);
+	ADV_STAT_FUNCTIONS[`dPt${k}Ppp`] = (adv) =>
+		at(adv, ADV.dPtPoss + i) > 0
+			? at(adv, ADV.dPtPts + i) / at(adv, ADV.dPtPoss + i)
+			: undefined;
+}
+
 const zones = [
 	["Rim", ADV.astRim, ADV.unRim],
 	["Short", ADV.astShort, ADV.unShort],
@@ -655,10 +864,13 @@ Object.assign(ADV_STAT_FUNCTIONS, {
 	// rest of his team (negative: he deters drives). Plain on minus off (older records) mostly measured who he played against: starters
 	// face starters, who attack the rim more
 	rimDeter: (adv) =>
-		adv.length > ADV.oppRimExp
+		adv.length > ADV.oppRimExp &&
+		at(adv, ADV.possAgainst) - at(adv, ADV.oldPossAg) > 0
 			? per100(
-					at(adv, ADV.oppRimOn) - at(adv, ADV.oppRimExp),
-					at(adv, ADV.possAgainst),
+					at(adv, ADV.oppRimOn) -
+						at(adv, ADV.oldRimOn) -
+						at(adv, ADV.oppRimExp),
+					at(adv, ADV.possAgainst) - at(adv, ADV.oldPossAg),
 				)
 			: sub(
 					per100(at(adv, ADV.oppRimOn), at(adv, ADV.possAgainst)),
@@ -667,6 +879,33 @@ Object.assign(ADV_STAT_FUNCTIONS, {
 						at(adv, ADV.tmPossAgainst) - at(adv, ADV.possAgainst),
 					),
 				),
+
+	// Defense audit: shot quality allowed, help rim protection, hustle, plays guarded
+	dxfgp: (adv) => pct(at(adv, ADV.dXfg) / 1000, at(adv, ADV.dXfgN)),
+	dfgVsX: (adv) =>
+		at(adv, ADV.dXfgN) > 0
+			? (100 * (at(adv, ADV.dXfgM) - at(adv, ADV.dXfg) / 1000)) /
+				at(adv, ADV.dXfgN)
+			: undefined,
+	rimHelpFga: (adv) => at(adv, ADV.rimHelpFga),
+	rimHelpFgp: (adv) => pct(at(adv, ADV.rimHelpFgm), at(adv, ADV.rimHelpFga)),
+	rimVsX: (adv) =>
+		at(adv, ADV.rimXfgN) > 0
+			? (100 * (at(adv, ADV.rimXfgM) - at(adv, ADV.rimXfg) / 1000)) /
+				at(adv, ADV.rimXfgN)
+			: undefined,
+	blkOn: (adv) => at(adv, ADV.blkOn),
+	blkHelp: (adv) => at(adv, ADV.blkHelp),
+	chg: (adv) => at(adv, ADV.chg),
+	defl: (adv) => at(adv, ADV.defl),
+	loose: (adv) => at(adv, ADV.loose),
+	dPoss: (adv) => at(adv, ADV.dPoss),
+	dPpp: (adv) =>
+		at(adv, ADV.dPoss) > 0 ? at(adv, ADV.dPts) / at(adv, ADV.dPoss) : undefined,
+	dDiff: (adv) =>
+		at(adv, ADV.dPoss) > 0
+			? at(adv, ADV.dDiff) / (10 * at(adv, ADV.dPoss))
+			: undefined,
 
 	onOrtg: (adv) => per100(at(adv, ADV.ptsFor), at(adv, ADV.possFor)),
 	onDrtg: (adv) => per100(at(adv, ADV.ptsAgainst), at(adv, ADV.possAgainst)),
@@ -750,6 +989,20 @@ export type AdvStatKey =
 	| "con2"
 	| "con3"
 	| "rimDeter"
+	| "dxfgp"
+	| "dfgVsX"
+	| "rimHelpFga"
+	| "rimHelpFgp"
+	| "rimVsX"
+	| "blkOn"
+	| "blkHelp"
+	| "chg"
+	| "defl"
+	| "loose"
+	| "dPoss"
+	| "dPpp"
+	| "dDiff"
+	| `dPt${Capitalize<PlayTypeKey>}${"Poss" | "Ppp"}`
 	| "onOrtg"
 	| "onDrtg"
 	| "onNet"
@@ -847,6 +1100,19 @@ export const ADV_STAT_META: Record<
 			title: "TOV%",
 			desc: `${pt.name} turnovers per possession (%)`,
 			format: "pct",
+		};
+	}
+	for (const pt of PLAY_TYPES) {
+		const k = upper(pt.key);
+		meta[`dPt${k}Poss`] = {
+			title: "Poss",
+			desc: `${pt.name} plays he guarded`,
+			format: "count",
+		};
+		meta[`dPt${k}Ppp`] = {
+			title: "PPP",
+			desc: `Points allowed per ${pt.name} play he guarded`,
+			format: "ppp",
 		};
 	}
 	const zoneNames = {
@@ -958,6 +1224,67 @@ export const ADV_STAT_META: Record<
 			desc: "Shots deterred: opponents' rim attempts per 100 possessions with him on the floor minus what the same opponents attempted against his teammates (negative is better)",
 			format: "pm",
 		},
+		dxfgp: {
+			title: "xDFG%",
+			desc: "Expected FG% of the shots he guarded (shot quality allowed, from Shot Zones' xFG)",
+			format: "pct",
+		},
+		dfgVsX: {
+			title: "+/- xFG",
+			desc: "FG% allowed on the shots he guarded minus their expected FG% (negative is better)",
+			format: "pm",
+		},
+		rimHelpFga: {
+			title: "HelpRimA",
+			desc: "Opponents' shots at the rim he protected as the help defender (someone else guarded the shooter)",
+			format: "count",
+		},
+		rimHelpFgp: {
+			title: "HelpRim%",
+			desc: "Opponents' FG% at the rim with him as the help rim protector",
+			format: "pct",
+		},
+		rimVsX: {
+			title: "Rim +/- xFG",
+			desc: "Opponents' FG% at the rim with him as the rim protector minus its expected FG% (negative is better)",
+			format: "pm",
+		},
+		blkOn: {
+			title: "OnBlk",
+			desc: "Blocks of shots by the man he guarded",
+			format: "count",
+		},
+		blkHelp: {
+			title: "HelpBlk",
+			desc: "Blocks as the help defender",
+			format: "count",
+		},
+		chg: { title: "Chg", desc: "Charges drawn", format: "count" },
+		defl: {
+			title: "Defl",
+			desc: "Deflections (steals, tipped passes and tipped dribbles)",
+			format: "count",
+		},
+		loose: {
+			title: "Loose",
+			desc: "Loose balls recovered (rebounds of blocked shots)",
+			format: "count",
+		},
+		dPoss: {
+			title: "DPoss",
+			desc: "Plays he guarded (his man's shots, fouled shots and turnovers)",
+			format: "count",
+		},
+		dPpp: {
+			title: "DPPP",
+			desc: "Points allowed per play he guarded",
+			format: "ppp",
+		},
+		dDiff: {
+			title: "Diff",
+			desc: "Matchup difficulty: the average usage composite (0-100) of the players he guarded",
+			format: "rating",
+		},
 		onOrtg: {
 			title: "On ORtg",
 			desc: "Team points per 100 possessions with him on the floor",
@@ -1045,6 +1372,8 @@ export const ADV_STAT_TYPES = [
 	"playTypes",
 	"shootingSplits",
 	"trackingDefense",
+	"defPlayTypes",
+	"hustle",
 	"onOff",
 	"clutch",
 ] as const;

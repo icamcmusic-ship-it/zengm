@@ -31,6 +31,7 @@ import {
 	type RBPlayer,
 	type RBRow,
 	type RBScope,
+	type RBSection,
 	type RBState,
 	type RBStat,
 	type RBTeamSeason,
@@ -38,6 +39,7 @@ import {
 import type { Game, Player } from "../../common/types.ts";
 import type { EraAdjuster } from "../../common/eraAdjust.ts";
 import { getEraAdjuster } from "./eraBaselines.ts";
+import { ADV, seasonAdv } from "../../common/advStats.ts";
 import { idb } from "../db/index.ts";
 import { changeLog } from "../db/changeLog.ts";
 import { g, helpers, local, lock, logEvent } from "./index.ts";
@@ -49,7 +51,21 @@ const KEY = "recordsBook";
 const num = (x: unknown) =>
 	typeof x === "number" && Number.isFinite(x) ? x : 0;
 
+const trackingOfRow = (s: any) => {
+	const adv = seasonAdv(s);
+	if (!adv) {
+		return undefined;
+	}
+	return {
+		dfga: num(adv[ADV.dfga2]) + num(adv[ADV.dfga3]),
+		dfgm: num(adv[ADV.dfgm2]) + num(adv[ADV.dfgm3]),
+		chg: num(adv[ADV.chg]),
+		defl: num(adv[ADV.defl]),
+	};
+};
+
 const toRow = (s: any): RBRow => ({
+	...trackingOfRow(s),
 	season: s.season,
 	tid: s.tid,
 	playoffs: !!s.playoffs,
@@ -737,13 +753,117 @@ export const getRecordsBook = async (scope: RBScope, era = false) => {
 			era: true,
 		});
 	}
-	return buildBook({
+	const book = buildBook({
 		players,
 		teamSeasons,
 		state: getState(),
 		ctx,
 		scope,
 	});
+	const tracking = trackingSeasonRecords(players, scope);
+	return tracking ? [...book, tracking] : book;
+};
+
+// Defense audit: single-season tracking records (Advanced Tracking Stats seasons only): the lowest defended FG% (500+ defended
+// attempts), the most charges drawn and the most deflections, regular season, all of his teams that season
+const TRACKING_RECORD_MIN_DFGA = 500;
+const trackingSeasonRecords = (
+	players: RBPlayer[],
+	scope: RBScope,
+): RBSection | undefined => {
+	type Line = {
+		pid: number;
+		name: string;
+		tid: number;
+		season: number;
+		active: boolean;
+		dfga: number;
+		dfgm: number;
+		chg: number;
+		defl: number;
+	};
+	const lines: Line[] = [];
+	for (const p of players) {
+		const bySeason = new Map<number, Line>();
+		for (const r of p.rows) {
+			if (r.playoffs || r.dfga === undefined) {
+				continue;
+			}
+			if (scope.tid !== undefined && r.tid !== scope.tid) {
+				continue;
+			}
+			let line = bySeason.get(r.season);
+			if (!line) {
+				line = {
+					pid: p.pid,
+					name: p.name,
+					tid: r.tid,
+					season: r.season,
+					active: scope.tid !== undefined ? p.tid === scope.tid : p.tid >= 0,
+					dfga: 0,
+					dfgm: 0,
+					chg: 0,
+					defl: 0,
+				};
+				bySeason.set(r.season, line);
+			}
+			line.tid = r.tid;
+			line.dfga += r.dfga ?? 0;
+			line.dfgm += r.dfgm ?? 0;
+			line.chg += r.chg ?? 0;
+			line.defl += r.defl ?? 0;
+		}
+		lines.push(...bySeason.values());
+	}
+	if (lines.length === 0) {
+		return undefined;
+	}
+	const top = (
+		id: string,
+		label: string,
+		unit: string,
+		value: (x: Line) => number | undefined,
+		asc: boolean,
+		d: number,
+		pct?: boolean,
+	) => {
+		const rows = lines
+			.map((x) => ({ x, v: value(x) }))
+			.filter((y): y is { x: Line; v: number } => y.v !== undefined && y.v > 0)
+			.sort((a, b) => (asc ? a.v - b.v : b.v - a.v))
+			.slice(0, 10)
+			.map(({ x, v }) => ({
+				pid: x.pid,
+				name: x.name,
+				tid: x.tid,
+				season: x.season,
+				active: x.active,
+				v,
+			}));
+		return { id, label, unit, d, pct, rows };
+	};
+	const lists = [
+		top(
+			"trkDfgp",
+			`Lowest defended FG% (${TRACKING_RECORD_MIN_DFGA}+ attempts)`,
+			"FG%",
+			(x) => (x.dfga >= TRACKING_RECORD_MIN_DFGA ? x.dfgm / x.dfga : undefined),
+			true,
+			3,
+			true,
+		),
+		top("trkChg", "Charges drawn", "charges", (x) => x.chg, false, 0),
+		top("trkDefl", "Deflections", "deflections", (x) => x.defl, false, 0),
+	].filter((list) => list.rows.length > 0);
+	if (lists.length === 0) {
+		return undefined;
+	}
+	return {
+		id: "trackingSeason",
+		title: "Defense tracking: single season",
+		note: "Advanced Tracking Stats seasons only (regular season).",
+		lists,
+	};
 };
 
 export type MilestoneRow = RBChase & {

@@ -165,7 +165,7 @@ describe("pure parts", () => {
 		);
 		assert.strictEqual(
 			shotDietText(shotDietOfGame(adv)),
-			"Shot diet: 6 normal draw, 3 self-created, 1 putbacks",
+			"Shot diet: 6 normal draw, 3 created for himself (p&r / iso), 1 putbacks",
 		);
 		// An old row, before the shot diet existed
 		assert.isUndefined(shotDiet(adv.slice(0, ADV.sdNormal)));
