@@ -95,7 +95,10 @@ describe.skipIf(!env.EXP_RUN)("ex-player staff measurement", () => {
 								? new Set(
 										p.stats
 											.filter(
-												(s) => !s.playoffs && s.tid === t.tid && s.min >= 1000,
+												(s) =>
+													!s.playoffs &&
+													s.tid === t.tid &&
+													(s.min ?? 0) >= 1000,
 											)
 											.map((s) => s.season),
 									).size
