@@ -264,13 +264,22 @@ const pickCoverTies = (x: NounInput): NounPick => {
 		return a;
 	}
 	if (pickIdOf(a, x.pos) === prevId) {
-		return a;
+		// (the near tie kept last season's name: only while every word of the name as shown still keeps its promise)
+		if (keepsPromises(a, prevId, x)) {
+			return a;
+		}
+		return pickCoverOnce({ ...x, tie: false });
 	}
 	// (last season's name still qualifies with the slack, covers his top two, and covers about as much)
 	// (with every standing STICK_BOOST higher, then lower: a bar he must reach, or one he must stay under)
 	for (const slack of [STICK_BOOST, -STICK_BOOST]) {
 		const k = pickCoverOnce({ ...x, slack });
-		if (pickIdOf(k, x.pos) === prevId && k.coversTop2 !== false) {
+		if (
+			pickIdOf(k, x.pos) === prevId &&
+			k.coversTop2 !== false &&
+			// (kept with the slack only while every word still keeps its promise without it)
+			keepsPromises(k, prevId, x)
+		) {
 			return { ...keptVariant(k), slack };
 		}
 	}
@@ -278,6 +287,10 @@ const pickCoverTies = (x: NounInput): NounPick => {
 	return pickIdOf(b, x.pos) === prevId && b.coversTop2 !== false
 		? { ...b, tie: false }
 		: a;
+};
+const keepsPromises = (k: NounPick, id: string, x: NounInput): boolean => {
+	const name = archetypeNameOf(id);
+	return !name || coverPromises(name, k.main ?? [], coverCtxOf(x)).length === 0;
 };
 const keptVariant = (p: NounPick): NounPick =>
 	p.explain
@@ -1438,7 +1451,10 @@ const pickCoverOnce = (x: NounInput): NounPick => {
 		kept &&
 		(kept.top2 || skillPicked) &&
 		freshCand &&
-		kept.score >= freshCand.score - STICK_COVER
+		kept.score >= freshCand.score - STICK_COVER &&
+		// a kept name keeps every word's promise this season too (a 2-Way Slasher who lost his handle drops it)
+		coverPromises(pickName(kept.pick), kept.pick.main ?? [], coverCtxOf(x))
+			.length === 0
 	) {
 		return settle(kept.pick, true);
 	}

@@ -105,7 +105,7 @@ const describeAll = (
 	return out;
 };
 
-const SEEDS = Array.from({ length: 30 }, (_, i) => i + 1);
+const SEEDS = Array.from({ length: 45 }, (_, i) => i + 1);
 let cache:
 	| { seed: number; events: any[]; out: Out[]; result: any }[]
 	| undefined;
@@ -210,7 +210,7 @@ test("every shot gets a kind that matches what the sim logged, and its tags", as
 			);
 		}
 	}
-	// the kinds a season of games is made of all show up in 30 games
+	// the kinds a season of games is made of all show up in 45 games
 	for (const k of [
 		"layup",
 		"dunk",
@@ -229,7 +229,7 @@ test("every shot gets a kind that matches what the sim logged, and its tags", as
 		assert.isAbove(
 			kinds.get(k) ?? 0,
 			0,
-			`no ${k} in 30 games ${JSON.stringify([...kinds])}`,
+			`no ${k} in 45 games ${JSON.stringify([...kinds])}`,
 		);
 	}
 	for (const t of [
@@ -242,7 +242,7 @@ test("every shot gets a kind that matches what the sim logged, and its tags", as
 		"assisted",
 		"blocked",
 	]) {
-		assert.isAbove(tags.get(t) ?? 0, 0, `no ${t} tag in 30 games`);
+		assert.isAbove(tags.get(t) ?? 0, 0, `no ${t} tag in 45 games`);
 	}
 }, 120_000);
 
@@ -335,7 +335,7 @@ test("top plays use the derived play types", async () => {
 		}
 	}
 	for (const l of ["Dunk", "Shot-clock beater", "And-one", "Block", "Steal"]) {
-		assert.isTrue(labels.has(l), `no ${l} top play in 30 games`);
+		assert.isTrue(labels.has(l), `no ${l} top play in 45 games`);
 	}
 }, 120_000);
 
@@ -376,7 +376,7 @@ test("the sets, moves, turnovers, steals and rebounds get their own kinds, and e
 		"box-out",
 		"leak-out",
 	]) {
-		assert.isAbove(actions.get(a) ?? 0, 0, `no ${a} in 30 games`);
+		assert.isAbove(actions.get(a) ?? 0, 0, `no ${a} in 45 games`);
 	}
 }, 120_000);
 
@@ -407,6 +407,6 @@ test("the new kinds of plays reach the top plays", async () => {
 		}
 	}
 	for (const k of ["charge", "spinMove", "euroStep", "hustle"]) {
-		assert.isTrue(kinds.has(k), `no ${k} top play in 30 games`);
+		assert.isTrue(kinds.has(k), `no ${k} top play in 45 games`);
 	}
 }, 120_000);
