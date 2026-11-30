@@ -14,7 +14,7 @@ import {
 	getCounterOffers,
 	getPatience,
 	negotiationOn,
-	usePatience,
+	spendPatience,
 	type CounterOffer,
 	type Patience,
 } from "./negotiation.ts";
@@ -135,7 +135,7 @@ const propose = async (
 	let counterOffers: CounterOffer[] | undefined;
 	let patience: Patience | undefined;
 	if (negotiation) {
-		patience = await usePatience(teams[1].tid, dv);
+		patience = await spendPatience(teams[1].tid, dv);
 		if (patience && patience.blockedDays === undefined) {
 			try {
 				counterOffers = await getCounterOffers(teams);

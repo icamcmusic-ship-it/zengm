@@ -72,7 +72,7 @@ export const getPatience = async (tid: number): Promise<Patience> => {
 };
 
 // After a rejected offer: patience goes down by how bad the offer was. Returns the new patience
-export const usePatience = async (tid: number, dv: number) => {
+export const spendPatience = async (tid: number, dv: number) => {
 	const t = await idb.cache.teams.get(tid);
 	if (!t) {
 		return;
@@ -130,10 +130,10 @@ export const getCounterOffers = async (
 			tradingPartnerTid: t[0].tid,
 		});
 
-	// 1. Ask for more from the user (or give back some of it), like "What would make this deal work?" but only a couple of assets
+	// 1. Ask for more from the user (or give back some of it), like "What would make this deal work?" but only a few assets
 	const more = await makeItWork(helpers.deepCopy(teams), {
 		holdUserConstant: false,
-		maxAssetsToAdd: 2,
+		maxAssetsToAdd: 4,
 		valueChangeCalculator,
 		rosterLimitTids: [teams[1].tid],
 	});

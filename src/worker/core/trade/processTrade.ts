@@ -41,7 +41,7 @@ import {
 	pickTradeException,
 	tradeExceptionAmount,
 	tradeExceptionsEnabled,
-	useTradeException,
+	spendTradeException,
 } from "./tradeExceptions.ts";
 import { getMatchingSalaryOut } from "./summary.ts";
 import { DEADLINE_WEEK, getDaysToDeadline } from "./deadline.ts";
@@ -578,7 +578,7 @@ const processTrade = async (
 
 	for (const change of tradeExceptionChanges) {
 		if (change.use) {
-			await useTradeException(change.tid, change.use.id, change.use.amount);
+			await spendTradeException(change.tid, change.use.id, change.use.amount);
 		}
 		if (change.grant > 0) {
 			await grantTradeException(change.tid, change.grant, eid);

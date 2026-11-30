@@ -140,7 +140,7 @@ export const grantTradeException = async (
 	await idb.cache.teams.put(t);
 };
 
-export const useTradeException = async (
+export const spendTradeException = async (
 	tid: number,
 	id: number,
 	amount: number,
