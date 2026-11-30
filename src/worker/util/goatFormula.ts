@@ -9,6 +9,7 @@ import { getNumericStat } from "../../common/statValue.ts";
 import {
 	advStat,
 	careerAdv,
+	seasonAdv,
 	sumAdv,
 	type AdvStatKey,
 } from "../../common/advStats.ts";
@@ -298,11 +299,11 @@ const evaluate = (
 		const adv =
 			info.type === "career"
 				? careerAdv(p.advCareer, rsRows, "regularSeason")
-				: sumAdv(rsRows);
+				: sumAdv(rsRows.map((row) => ({ adv: seasonAdv(row) })));
 		const advPlayoffs =
 			info.type === "career"
 				? careerAdv(p.advCareer, poRows, "playoffs")
-				: sumAdv(poRows);
+				: sumAdv(poRows.map((row) => ({ adv: seasonAdv(row) })));
 		for (const stat of ADV_VARIABLES) {
 			object[stat] = advStat(adv, stat) ?? Number.NaN;
 			object[`${stat}Playoffs`] = advStat(advPlayoffs, stat) ?? Number.NaN;

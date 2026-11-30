@@ -1,6 +1,6 @@
 import { useState } from "react";
 import HideableSection from "../../components/HideableSection.tsx";
-import { shotDiet } from "../../../common/advStats.ts";
+import { assistedShare, shotDiet } from "../../../common/advStats.ts";
 
 // Shot Share Model: where a player's shots came from (normal draw, self-created, putbacks, late clock, hot hand, double-team kick-outs,
 // mismatch hunting) and what moved his share of his team's shots (coach system, fatigue, shot discipline, defensive attention, game plan,
@@ -23,9 +23,16 @@ export const ShotDiet = ({
 }: {
 	advSeasons: AdvSeason[] | undefined;
 }) => {
-	const seasons = (advSeasons ?? []).filter(
-		(row) => shotDiet(row.adv) !== undefined,
-	);
+	// (numerically, career last: rows can be out of order after a midseason trade back to an old team)
+	const seasons = (advSeasons ?? [])
+		.filter((row) => shotDiet(row.adv) !== undefined)
+		.sort((a, b) =>
+			a.season === "career"
+				? 1
+				: b.season === "career"
+					? -1
+					: a.season - b.season,
+		);
 	const defaultIndex = Math.max(0, seasons.length - 2);
 	const [index, setIndex] = useState<number | undefined>();
 	if (seasons.length === 0) {
@@ -34,11 +41,12 @@ export const ShotDiet = ({
 	const selected = seasons[index ?? defaultIndex] ?? seasons[0]!;
 	const diet = shotDiet(selected.adv)!;
 	const maxPct = Math.max(0.01, ...diet.sources.map((s) => s.pct));
+	const astShare = assistedShare(selected.adv);
 
 	return (
 		<HideableSection
 			title="Shot diet"
-			description="Where his shots came from and what moved his share of his team's shots (regular season, every shot counted once)."
+			description="Where his field goal attempts came from and what moved his share of his team's shots (regular season, every attempt counted once; a missed shot that drew a foul is not an attempt). Who created the shot is not whether the make was assisted: see the assisted share below."
 		>
 			<div className="mb-2">
 				<select
@@ -88,6 +96,12 @@ export const ShotDiet = ({
 							))}
 						</tbody>
 					</table>
+					{astShare !== undefined ? (
+						<div className="small text-body-secondary mt-1">
+							Assisted on {pct(astShare)} of his makes ({pct(1 - astShare)}{" "}
+							unassisted)
+						</div>
+					) : null}
 				</div>
 				<div className="col-12 col-md-6 mb-3" style={{ maxWidth: 360 }}>
 					<table className="table table-sm table-striped mb-0">

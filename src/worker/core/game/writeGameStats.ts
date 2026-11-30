@@ -4,7 +4,7 @@ import {
 	shouldStorePbp,
 } from "../../../common/pbpSettings.ts";
 import { PHASE } from "../../../common/constants.ts";
-import { shotDietOfGame } from "../../../common/advStats.ts";
+import { defenseOfGame, shotDietOfGame } from "../../../common/advStats.ts";
 import { gameCtxOf } from "../../../common/gameExport/gameCtx.ts";
 import { updatePlayerAwards } from "../awards/awardsByPlayer.ts";
 import { idb } from "../../db/index.ts";
@@ -398,6 +398,11 @@ export const gameSimToBoxScore = async (results: GameResults, att: number) => {
 				const sd = shotDietOfGame(p0.adv);
 				if (sd.some((x) => x > 0)) {
 					p.sd = sd;
+				}
+				// Defense audit: his defense line for the box score's Defense view (defenseOfGame)
+				const dg = defenseOfGame(p0.adv, p0.dm);
+				if (dg) {
+					p.dg = dg;
 				}
 			}
 

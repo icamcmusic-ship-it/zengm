@@ -36,6 +36,8 @@ import {
 	SIM_FIX_FOULS,
 	SIM_FIX_SCORE,
 	SIM_FIX_AND_ONE,
+	DEFENSE_AUDIT,
+	SIM_FIX_CREATION_RANK,
 } from "./simSettings.ts";
 import {
 	CLOSER_FACTOR,
@@ -293,6 +295,7 @@ const threeDrawKnee = (
 	simFixes: boolean,
 	x: number,
 	c: PlayerGameSim["compositeRating"],
+	selfCreated: boolean,
 ) => {
 	if (!simFixes) {
 		return x;
@@ -305,11 +308,12 @@ const threeDrawKnee = (
 		fix.threeVsMidMax,
 	);
 	const y = x * (1 + edge);
+	// (offense audit S1: a catch-and-shoot draw keeps more above the knee, so movement shooters reach a 3PA rate of .65-.80; the knee was
+	// for volume, which the Shot Share Model now caps)
+	const excess = selfCreated ? fix.threeExcess : fix.threeExcessCS;
 	return (
 		fix.threeScale *
-		(y > fix.threeKnee
-			? fix.threeKnee + fix.threeExcess * (y - fix.threeKnee)
-			: y)
+		(y > fix.threeKnee ? fix.threeKnee + excess * (y - fix.threeKnee) : y)
 	);
 };
 
@@ -859,6 +863,14 @@ class GameSim extends GameSimBase {
 	lastMatchup = { delta: 0, post: 0, drive: 0, fitRel: 0 };
 	// The shooter's defender on the last shot (Matchup Defense), for who is charged with a shooting foul (SIM_FIX_FOULS)
 	lastShotDefender: PlayerGameSim | undefined;
+
+	// The shot-diet bucket of the last recorded shot (undone when the miss drew a foul)
+	ssLastShot: number | undefined;
+
+	// Defense audit: who part of a steal or block credit goes to (ratingArray), and the rim protector of the last rim shot
+	creditFocus: PlayerGameSim | undefined;
+	creditFocusShare = 0;
+	lastRimProtector: PlayerGameSim | undefined;
 	// End-of-Game Intelligence (League extras, see endgame.ts): run-stopping timeouts (each team's extra timeouts and the opponent's
 	// unanswered points), offense/defense substitutions in the last minute, who gets fouled on purpose, fouling when up 3, last shots and
 	// 2-for-1s in the stock possession model. Off: nothing here is used and no extra random numbers are drawn
@@ -3759,10 +3771,12 @@ class GameSim extends GameSimBase {
 		}
 		if (putBack) {
 			a[SD.putback]! += 1;
+			this.ssLastShot = SD.putback;
 			return;
 		}
 		if (tipIn || p !== this.ssPick) {
 			a[SD.normal]! += 1;
+			this.ssLastShot = SD.normal;
 			return;
 		}
 		let source = this.ssPickSource;
@@ -3770,6 +3784,7 @@ class GameSim extends GameSimBase {
 			source = SD.created;
 		}
 		a[source]! += 1;
+		this.ssLastShot = source;
 		a[SD.draws]! += 1;
 		const mods = this.ssPickMods;
 		a[SD.coach]! += Math.round(1000 * mods[0]!);
@@ -3779,6 +3794,16 @@ class GameSim extends GameSimBase {
 		a[SD.plan]! += Math.round(1000 * mods[4]!);
 		a[SD.role]! += Math.round(1000 * mods[5]!);
 		this.ssPick = undefined;
+	}
+
+	// Offense audit U1: a missed shot that drew a foul is not a field goal attempt, so it leaves the shot diet (which then sums to FGA)
+	ssUndoShot(p: PlayerGameSim) {
+		const source = this.ssLastShot;
+		this.ssLastShot = undefined;
+		const a = source === undefined ? undefined : this.adv?.arr.get(p);
+		if (a && source !== undefined && a[source]! > 0) {
+			a[source]! -= 1;
+		}
 	}
 
 	// The shooter of the possession: by usage, or when the defense fouls on purpose, its target
@@ -4807,6 +4832,33 @@ class GameSim extends GameSimBase {
 			sum += rating(q);
 		}
 		return rating(defender) - sum / lineup.length;
+	}
+
+	// Defense audit #4: the rim protector of a drive defended by defender: himself if his interior defense is within
+	// DEFENSE_AUDIT.protSlack of the best on the floor, else the best interior defender (help)
+	rimProtectorOf(defender: PlayerGameSim) {
+		let best: PlayerGameSim | undefined;
+		let bestValue = -Infinity;
+		for (const q of this.playersOnCourt[this.d]) {
+			const v = q.compositeRating.defenseInterior;
+			if (v > bestValue) {
+				bestValue = v;
+				best = q;
+			}
+		}
+		return defender.compositeRating.defenseInterior >=
+			bestValue - DEFENSE_AUDIT.protSlack
+			? defender
+			: best;
+	}
+
+	// His interior defense composite, fatigued
+	interiorFatigued(q: PlayerGameSim) {
+		const fatigue = this.fatigueLate(q.stat.energy, this.isLateGame());
+		return (
+			q.compositeRating.defenseInterior *
+			(this.flowFatigue ? this.defFatigue(fatigue) : fatigue)
+		);
 	}
 
 	// Position-aware team composites: the shares of team t's players on the court, cached until the lineup changes
@@ -6172,7 +6224,12 @@ class GameSim extends GameSimBase {
 		const p = this.pickTurnoverPlayer();
 		this.recordStat(this.o, p, "tov");
 		if (this.adv) {
-			this.adv.turnover(p, false, false);
+			this.adv.turnover(
+				p,
+				false,
+				false,
+				this.matchupDefense ? this.defenderOf(p) : undefined,
+			);
 		}
 		this.shotClockViolations[this.o] += 1;
 		this.isClockRunning = false;
@@ -6284,13 +6341,21 @@ class GameSim extends GameSimBase {
 	doTov(pOverride?: PlayerGameSim) {
 		const p = pOverride ?? this.pickTurnoverPlayer();
 		this.recordStat(this.o, p, "tov");
+		const advDefender = this.matchupDefense ? this.defenderOf(p) : undefined;
 		if (this.adv) {
-			this.adv.turnover(p, this.advTransition, this.advPutbackTurnover(p));
+			this.adv.turnover(
+				p,
+				this.advTransition,
+				this.advPutbackTurnover(p),
+				advDefender,
+			);
 		}
 
 		if (this.probStl() > Math.random()) {
 			return this.doStl(p);
 		}
+		// Defense audit (hustle): some of the other turnovers were tipped by his defender (tracking only, no random number)
+		this.adv?.deflection(advDefender, DEFENSE_AUDIT.deflTov);
 
 		// Credited to his matchup (same slot on the court), so no random draw is needed
 		// (Matchup Defense: his actual defender)
@@ -6382,8 +6447,17 @@ class GameSim extends GameSimBase {
 			this.isClockRunning = false;
 		}
 
+		// Defense audit #7: with Game Sim Fixes and Matchup Defense part of the credit goes to the ball handler's own defender (only who
+		// gets the steal changes, the same one random number)
+		this.creditFocus =
+			this.simFixes && this.matchupDefense
+				? this.defenderOf(pStoleFrom)
+				: undefined;
+		this.creditFocusShare = DEFENSE_AUDIT.stealOnBall;
 		const p = this.pickPlayer("stealing", this.d, 4);
+		this.creditFocus = undefined;
 		this.recordStat(this.d, p, "stl");
+		this.adv?.deflection(p, 1);
 		this.noteDefensiveStop("stl", p, pStoleFrom);
 		this.playByPlay.logEvent({
 			type: "stl",
@@ -6518,14 +6592,15 @@ class GameSim extends GameSimBase {
 		// Matchup Defense: his defender, and the size and speed mismatches (relieved by switching and versatility)
 		const md = this.matchupDefense;
 		this.lastShotDefender = undefined;
+		this.lastRimProtector = undefined;
 		let defender: PlayerGameSim | undefined;
 		let mismatchRelief = 1;
 		let postTilt = 1;
 		let driveTilt = 1;
 		let pullUpTilt = 1;
 		if (md) {
-			this.lastShotDefender = defender;
 			defender = this.defenderOf(p);
+			this.lastShotDefender = defender;
 			if (defender) {
 				mismatchRelief = mismatchScale(
 					defender,
@@ -6685,6 +6760,7 @@ class GameSim extends GameSimBase {
 							// (Game Sim Fixes: his three tendency, learned from his makes)
 							(p.zt ? p.zt[0]! : 1),
 						p.compositeRating,
+						selfCreated,
 					),
 				)
 		) {
@@ -6809,10 +6885,12 @@ class GameSim extends GameSimBase {
 					helpers.bound(m, fix.multMin, fix.multMax);
 				// (and his zone tendencies, learned from his makes: player/zoneTendencies.ts)
 				const zt = p.zt;
+				// (offense audit S3: the select composite to a power, so a poor mid-range shooter takes 5-8% of his shots there, not 14%)
 				const w1 =
 					fix.mid *
 					clampMult(m1) *
-					Math.max(fix.baseFloor, base1) *
+					fix.midRef *
+					(Math.max(fix.baseFloor, base1) / fix.midRef) ** fix.midPow *
 					(zt ? zt[1]! : 1) *
 					this.midSelfTilt(p, selfCreated);
 				const w2 =
@@ -7025,6 +7103,17 @@ class GameSim extends GameSimBase {
 									: MATCHUP.centerRim));
 				this.lastMatchup.delta = matchupDelta;
 				this.lastMatchup.fitRel = rel;
+				// Defense audit #4: at the rim, the rim protector (the drive's own defender if he is the best interior defender on the
+				// floor or close to it, else the best one helping) adds his interior defense (fatigued) relative to the league's protectors
+				if (this.simFixes && (type === "atRim" || type === "putBack")) {
+					const prot = this.rimProtectorOf(defender);
+					this.lastRimProtector = prot;
+					if (prot) {
+						const interior = this.interiorFatigued(prot);
+						matchupDelta +=
+							DEFENSE_AUDIT.rimHelp * (interior - DEFENSE_AUDIT.rimHelpCenter);
+					}
+				}
 			}
 			probMake =
 				(probMake -
@@ -7495,6 +7584,9 @@ class GameSim extends GameSimBase {
 		if (probMissAndFoul > Math.random()) {
 			this.isClockRunning = false;
 			advanceClock();
+			if (this.adv && this.shotShare) {
+				this.ssUndoShot(p);
+			}
 			const threePointer = type === "threePointer" && this.ga.threePointers;
 
 			this.doPf({
@@ -7531,7 +7623,7 @@ class GameSim extends GameSimBase {
 			this.recordStat(this.o, p, "fgaMidRange");
 			fgMissLogType = "missMidRange";
 		} else if (type === "threePointer") {
-			this.recordStat(this.o, p, "tpa");
+			this.recordStat(this.o, p, this.longTwoStat("tpa"));
 			fgMissLogType = "missTp";
 		} else {
 			throw new Error(`Should never happen ${fgMissLogType}`);
@@ -7585,6 +7677,7 @@ class GameSim extends GameSimBase {
 		this.adv!.szZone = this.shotZones ? this.szZone : -1;
 		this.adv!.szXfg = this.szXfg;
 		this.adv!.ctLevel = this.contestLevelLast;
+		this.adv!.rimProtector = this.lastRimProtector;
 		this.adv!.shot(
 			p,
 			passer,
@@ -7596,6 +7689,10 @@ class GameSim extends GameSimBase {
 			defender,
 			this.advThreePointers,
 		);
+		// Defense audit (hustle): some passes into shots were tipped by the passer's defender (tracking only, no random number)
+		if (passer && this.matchupDefense) {
+			this.adv!.deflection(this.defenderOf(passer), DEFENSE_AUDIT.deflPass);
+		}
 	}
 
 	// Shot Zones: the sub-zone of the shot that is up (szZone, with its make shift szMake) and its expected FG% (szXfg). The xFG reads where
@@ -7625,7 +7722,13 @@ class GameSim extends GameSimBase {
 				p.sz ?? shotZoneProfile(p.pbpRatings),
 				passer !== undefined,
 				Math.random(),
+				type === "threePointer" && this.simFixes ? this.usageRole(p) : 0.5,
 			);
+			// (offense audit R2: with the three-point line off, a "three" is a long two)
+			if (type === "threePointer" && !this.advThreePointers) {
+				picked.zone = SHOT_ZONE_INDEX.long;
+				picked.make = 0;
+			}
 			zone = picked.zone;
 			this.szMake = picked.make;
 		} else {
@@ -7942,10 +8045,20 @@ class GameSim extends GameSimBase {
 		} else if (type === "midRange") {
 			this.recordStat(this.o, p, "fgaMidRange");
 		} else if (type === "threePointer") {
-			this.recordStat(this.o, p, "tpa");
+			this.recordStat(this.o, p, this.longTwoStat("tpa"));
 		}
 
+		// Defense audit #4/#7: with Game Sim Fixes and Matchup Defense part of the block credit goes to the shot's rim protector (at the
+		// rim) or the shooter's own defender (only who gets it changes, the same one random number)
+		this.creditFocus =
+			this.simFixes && this.matchupDefense
+				? ((type === "atRim" || type === "putBack" || type === "tipIn"
+						? this.lastRimProtector
+						: undefined) ?? this.lastShotDefender)
+				: undefined;
+		this.creditFocusShare = DEFENSE_AUDIT.blockOnBall;
 		const p2 = this.pickPlayer("blocking", this.d, 10);
+		this.creditFocus = undefined;
 		this.recordStat(this.d, p2, "blk");
 		this.adv?.shotDone(false, p2, this.d, this.playersOnCourt[this.d]);
 		if (FLOW_DIAG.on) {
@@ -8062,8 +8175,8 @@ class GameSim extends GameSimBase {
 			if (this.ga.threePointers) {
 				this.recordStat(this.o, p, "pts"); // Extra point for 3's
 			}
-			this.recordStat(this.o, p, "tpa");
-			this.recordStat(this.o, p, "tp");
+			this.recordStat(this.o, p, this.longTwoStat("tpa"));
+			this.recordStat(this.o, p, this.longTwoStat("tp"));
 			fgMakeLogType = andOne ? "tpAndOne" : "tp";
 		} else {
 			throw new Error(`Should never happen ${type}`);
@@ -8214,6 +8327,11 @@ class GameSim extends GameSimBase {
 				PLAY_TYPES.selfSlope *
 					((shooter.compositeRating.creation ?? 0) - PLAY_TYPES.selfMin),
 			) * (this.offEmph ? this.oe[this.o].selfCreate : 1);
+		// Offense audit S2 (Game Sim Fixes): by his creation rank in the five, so the lead creator makes his own shots and a big mostly
+		// finishes others' (the same random number)
+		if (this.simFixes) {
+			prob *= SIM_FIX_CREATION_RANK.self[this.creationRank(shooter)]!;
+		}
 		// End-of-Game Intelligence: in a late-game isolation a shooter who can create goes on his own more often (the same random number)
 		if (this.lateIso && prob > 0) {
 			prob += (1 - prob) * ENDGAME.isoSelf;
@@ -8221,6 +8339,43 @@ class GameSim extends GameSimBase {
 		if (prob > 0 && Math.random() < prob) {
 			this.creator = shooter;
 		}
+	}
+
+	// Offense audit R2 (Game Sim Fixes): with the three-point line off, a "three" is a long two, so it is recorded as a mid-range attempt,
+	// not tpa/tp (2·FG + 3P + FT = PTS, and eFG%, TS%, shot zones and the learned zone tendencies read it right)
+	longTwoStat(stat: "tpa" | "tp") {
+		if (this.ga.threePointers || !this.simFixes) {
+			return stat;
+		}
+		return stat === "tpa" ? "fgaMidRange" : "fgMidRange";
+	}
+
+	// Shot Zones (offense audit S4): his usage rank among his team's players on the court, 0 (the top) to 1 (the lowest)
+	usageRole(p: PlayerGameSim) {
+		const lineup = this.playersOnCourt[this.o];
+		if (lineup.length < 2) {
+			return 0.5;
+		}
+		const u = p.compositeRating.usage;
+		let rank = 0;
+		for (const q of lineup) {
+			if (q !== p && q.compositeRating.usage > u) {
+				rank += 1;
+			}
+		}
+		return rank / (lineup.length - 1);
+	}
+
+	// His rank (0 = best) by the creation composite among his team's players on the court
+	creationRank(p: PlayerGameSim) {
+		const c = p.compositeRating.creation ?? 0;
+		let rank = 0;
+		for (const q of this.playersOnCourt[this.o]) {
+			if (q !== p && (q.compositeRating.creation ?? 0) > c) {
+				rank += 1;
+			}
+		}
+		return rank > 4 ? 4 : rank;
 	}
 
 	// Spacing & Shot Creation: who passes to shooter p, the creator unless he is the shooter himself
@@ -8263,6 +8418,12 @@ class GameSim extends GameSimBase {
 							? PLAY_TYPES.astSelfTwo
 							: PLAY_TYPES.astSelfThree
 						: 1)
+				: 1) *
+			// (offense audit S2: by his creation rank in the five, the lead creator's own shots are assisted less, the others' more)
+			(this.simFixes
+				? selfCreated
+					? SIM_FIX_CREATION_RANK.astSelf[this.creationRank(p)]!
+					: SIM_FIX_CREATION_RANK.astOther[this.creationRank(p)]!
 				: 1);
 		if (prob > Math.random()) {
 			// Realistic Play Types: the handoff or re-screen into a self-created two can come from any teammate, so it is spread more
@@ -8751,7 +8912,14 @@ class GameSim extends GameSimBase {
 		this.isClockRunning = false;
 		this.recordStat(this.o, p, "tov");
 		if (this.adv) {
-			this.adv.turnover(p, this.advTransition, this.advPutbackTurnover(p));
+			this.adv.turnover(
+				p,
+				this.advTransition,
+				this.advPutbackTurnover(p),
+				this.matchupDefense ? defender : undefined,
+			);
+			// Defense audit #7: charges drawn are recorded
+			this.adv.charge(defender);
 		}
 		this.noteDefensiveStop("tov", defender, p);
 		// (doPf logs the offFoul event after recording the foul, so the play-by-play shows his foul count with this one)
@@ -9216,7 +9384,11 @@ class GameSim extends GameSimBase {
 		}
 
 		if (rating === "stealing" && this.perimeterDefense && total > 0) {
-			const cap = (STEAL_WEIGHT_SOFT_CAP * total) / this.numPlayersOnCourt;
+			// (defense audit #5: a little lower with Game Sim Fixes)
+			const cap =
+				((this.simFixes ? DEFENSE_AUDIT.stealCap : STEAL_WEIGHT_SOFT_CAP) *
+					total) /
+				this.numPlayersOnCourt;
 			total = 0;
 			for (let i = 0; i < this.numPlayersOnCourt; i++) {
 				const value = array[i]!;
@@ -9224,6 +9396,29 @@ class GameSim extends GameSimBase {
 					array[i] = cap + STEAL_WEIGHT_EXCESS * (value - cap);
 				}
 				total += array[i]!;
+			}
+		}
+		// Defense audit #5: with Game Sim Fixes the block credit has a soft cap too (power 10 piled blocks on one big: leaders 3-4.7 a game)
+		if (rating === "blocking" && this.simFixes && total > 0) {
+			const cap = (DEFENSE_AUDIT.blockCap * total) / this.numPlayersOnCourt;
+			total = 0;
+			for (let i = 0; i < this.numPlayersOnCourt; i++) {
+				const value = array[i]!;
+				if (value > cap) {
+					array[i] = cap + DEFENSE_AUDIT.blockExcess * (value - cap);
+				}
+				total += array[i]!;
+			}
+		}
+		// ... and part of a steal or block goes to the player guarding the play (creditFocus, set by doStl and doBlk)
+		const focus = this.creditFocus;
+		if (focus !== undefined && total > 0) {
+			const j = this.playersOnCourt[t].indexOf(focus);
+			if (j >= 0) {
+				const share = this.creditFocusShare;
+				for (let i = 0; i < this.numPlayersOnCourt; i++) {
+					array[i] = (1 - share) * array[i]! + (i === j ? share * total : 0);
+				}
 			}
 		}
 
@@ -9414,7 +9609,10 @@ class GameSim extends GameSimBase {
 			this.playByPlay.logStat(t, p === undefined ? undefined : p.id, s, amt);
 		}
 
-		if (this.adv !== undefined && (s === "pts" || this.adv.clutch)) {
+		if (
+			this.adv !== undefined &&
+			(s === "pts" || this.adv.clutch || this.adv.afterBlock)
+		) {
 			this.adv.stat(t, p, s, amt, this.playersOnCourt);
 		}
 	}

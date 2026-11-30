@@ -1782,6 +1782,10 @@ type PlayerStatsCommon = {
 
 	// Advanced Tracking Stats (basketball, common/advStats.ts): compact season totals, only with that setting on
 	adv?: number[];
+	// ... and once folded into his career (Keep Career Tracking for Retired Players), the season's headline fields (advHeadline)
+	advH?: number[];
+	// ... and his defensive matchup log (common/advStats.ts mergeMatchupLog)
+	dm?: Record<number, number[]>;
 };
 
 // Input to processPlayerStats. Not just PlayerStats, it can also be a box score row, player feat, or sums of multiple rows (with extra properties like hasTot), and old rows can be missing stats or have ones that are no longer stored. So it is too varied to type precisely

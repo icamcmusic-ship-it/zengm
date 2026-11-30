@@ -18,6 +18,9 @@ export const ZONE_TEND = {
 	max: 1.18,
 };
 
+// Prior attempts at the league's FG% for a position group's FG% in a zone
+const POS_PRIOR = 500;
+
 // The order of `zt`, and the stats of each zone
 export const ZONES = [
 	["tpa", "tp"],
@@ -46,7 +49,12 @@ const seasonZoneStats = (p: Player, season: number): ZoneStats => {
 const clamp = (x: number) =>
 	Math.max(ZONE_TEND.min, Math.min(ZONE_TEND.max, x));
 
-// One player's new tendencies from his old ones, his season's zone stats and the league's FG% by zone
+const LOG_MIN = Math.log(ZONE_TEND.min);
+const LOG_MAX = Math.log(ZONE_TEND.max);
+
+// One player's new tendencies from his old ones, his season's zone stats and the expected FG% by zone (offense audit S5: his position's
+// FG% there, so a big isn't "good at the rim" just for being a big and a guard "bad" for being a guard; with the league's FG% the diets
+// drifted toward the position stereotypes every season)
 export const nextZoneTendency = (
 	old: number[] | undefined,
 	stats: ZoneStats,
@@ -62,7 +70,8 @@ export const nextZoneTendency = (
 		const a = stats.fga[i]!;
 		const rel =
 			(stats.fg[i]! + ZONE_TEND.prior * lg) / (a + ZONE_TEND.prior) / lg - 1;
-		return prev + ZONE_TEND.learn * rel;
+		// (clamped before the centering, so the mean stays at 1: clamping after it pulled every capped player's mix down)
+		return Math.max(LOG_MIN, Math.min(LOG_MAX, prev + ZONE_TEND.learn * rel));
 	});
 	// Centered on his shot mix (his zones' shares this season, or even shares without one), so only the mix moves
 	const weights =
@@ -81,15 +90,33 @@ export const nextZoneTendency = (
 
 // Every player's tendencies for the new season (on his newest ratings row), from the season before. players: everyone whose stats count
 // for the league's averages (the non-retired players)
+// Position group of a ratings row: guards, wings, bigs
+const posGroup = (pos: string | undefined) =>
+	pos === "PG" || pos === "SG" || pos === "G"
+		? 0
+		: pos === "C" || pos === "FC" || pos === "PF"
+			? 2
+			: 1;
+
 export const updateZoneTendencies = (players: Player[], newSeason: number) => {
 	const season = newSeason - 1;
 	const all = players.map((p) => seasonZoneStats(p, season));
 	const fga = [0, 0, 0, 0];
 	const fg = [0, 0, 0, 0];
-	for (const s of all) {
+	// (and by position group)
+	const groups = [0, 1, 2].map(() => ({ fga: [0, 0, 0, 0], fg: [0, 0, 0, 0] }));
+	const groupOf = players.map((p) => {
+		const r =
+			p.ratings.find((row) => row.season === season) ?? p.ratings.at(-1);
+		return posGroup(r?.pos);
+	});
+	for (const [j, s] of all.entries()) {
+		const grp = groups[groupOf[j]!]!;
 		for (let i = 0; i < 4; i++) {
 			fga[i]! += s.fga[i]!;
 			fg[i]! += s.fg[i]!;
+			grp.fga[i]! += s.fga[i]!;
+			grp.fg[i]! += s.fg[i]!;
 		}
 	}
 	const leagueFgp = fga.map((a, i) => (a > 0 ? fg[i]! / a : 0));
@@ -97,12 +124,18 @@ export const updateZoneTendencies = (players: Player[], newSeason: number) => {
 		// (no season played, e.g. a new league)
 		return;
 	}
+	// His position's FG% in each zone, shrunk to the league's (a zone his position rarely shoots from reads mostly the league's)
+	const groupFgp = groups.map((grp) =>
+		grp.fga.map(
+			(a, i) => (grp.fg[i]! + POS_PRIOR * leagueFgp[i]!) / (a + POS_PRIOR),
+		),
+	);
 	players.forEach((p, j) => {
 		const r = p.ratings.at(-1) as any;
 		if (!r || r.season !== newSeason) {
 			return;
 		}
-		const zt = nextZoneTendency(r.zt, all[j]!, leagueFgp);
+		const zt = nextZoneTendency(r.zt, all[j]!, groupFgp[groupOf[j]!]!);
 		if (zt) {
 			r.zt = zt;
 		} else {

@@ -285,6 +285,8 @@ const statTypeLabels: Record<string, DropdownLabel | undefined> = {
 	playTypes: "Play Types",
 	shootingSplits: "Shooting Splits",
 	trackingDefense: "Tracking Defense",
+	defPlayTypes: "Defensive Play Types",
+	hustle: "Hustle",
 	onOff: "On/Off",
 	clutch: "Clutch",
 

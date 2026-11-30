@@ -255,7 +255,7 @@ test("matchupDefense: the man a weak defender guards scores more efficiently", a
 });
 
 test("matchupDefense: mismatches lead to post-ups, drop coverage gives up pull-ups", async () => {
-	const { shots } = await sim({ matchupDefense: true }, { games: 3 });
+	const { shots } = await sim({ matchupDefense: true }, { games: 6 });
 	const post = (xs: Shot[]) =>
 		xs.filter((s) => s.type === "lowPost").length / xs.length;
 	const mismatched = shots.filter(

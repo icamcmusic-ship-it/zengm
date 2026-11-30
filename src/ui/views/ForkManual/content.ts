@@ -881,7 +881,7 @@ export const MANUAL_SECTIONS: ManualSection[] = [
 					"Each five on the floor has a 1st, 2nd and 3rd option. A scorer's share is set against his five (a middling scorer among role players gets more, five scorers spread it), the offense feeds a hot hand and hunts the weakest matchup, elite defenders take shots away from their man, non-shooters are sagged off, and late in the shot clock the ball goes to the best creator. Stars above a share threshold get doubled and kick it out.",
 					"Game plan: More shots is ×1.2 on his share of the draws, Fewer ×0.8. AI coaches set their own players' plans.",
 					"Breakout nights: role players' volume moves night to night with their form, injuries to the top 5 open shots, and a hot bench player gets more minutes from the coach (until the defense keys on him past about 21 points). About one game in 300 a role player has a career night.",
-					"Shot diet (player page): where his shots came from — normal draw, self-created, putbacks, late clock, hot hand, double-team kick-outs and mismatch hunting.",
+					"Shot diet (player page): where his field goal attempts came from — normal draw, created for himself (P&R / iso), putbacks, late clock, hot hand, double-team kick-outs and mismatch hunting — with the share of his makes that were assisted. Missed shots that drew a foul are not attempts and are not counted.",
 				],
 				steps: [
 					"Open Roster and find the Shots column next to playing time.",
@@ -1050,13 +1050,17 @@ export const MANUAL_SECTIONS: ManualSection[] = [
 			},
 			{
 				title: "Advanced tracking stats",
-				where: "Player Stats tabs; player page; Team Stats → Lineups",
+				where:
+					"Player Stats tabs; player page; box score (Defense); Records Book; Team Stats → Lineups",
 				toggle: `${CORE} (Keep Career Tracking for Retired Players: always on)`,
 				body: [
 					"Tracking stats are recorded for every game and kept for retired players' whole careers: play types (pick-and-roll ball handler and roll man, isolation, post-up, spot-up, cut, off screens, handoff, transition, putback) with points per possession, defended FG% and rim protection, contests, on/off net rating, five-man lineups, assisted vs. unassisted makes by zone, catch-and-shoot vs. pull-up threes and clutch stats.",
 				],
 				how: [
-					"Shown on Player Stats (Play Types, Shooting Splits, Defense, On/Off, Clutch), the player page and the Lineups page. Recording never changes a game result.",
+					"Shown on Player Stats (Play Types, Shooting Splits, Tracking Defense, Defensive Play Types, Hustle, On/Off, Clutch), the player page and the Lineups page. Recording never changes a game result.",
+					"Defense: a shot counts for the player guarding the shooter, blocked or not (blocks are split into on-ball and help blocks). Tracking Defense adds the expected FG% of the shots he guarded (shot quality) and his FG% allowed minus it, and rim protection as the help defender. Defensive Play Types shows points allowed per play he guarded by play type and the average usage of his assignments (matchup difficulty). Hustle has deflections, charges drawn and loose balls recovered.",
+					"The player page lists the players he guarded most (Defensive matchups); a box score's Defense button shows each player's assignment, defended shots, points allowed, blocks, charges and deflections; the Records Book has single-season tracking records (lowest defended FG%, charges, deflections).",
+					"Past seasons keep a small headline record when a retired player's tracking is folded into his career, so old seasons' tracking leaderboards still list him.",
 				],
 			},
 			{

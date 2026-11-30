@@ -14,7 +14,7 @@ import getWinner from "../../../common/getWinner.ts";
 import { bySport } from "../../../common/sportFunctions.ts";
 import { randInt } from "../../../common/random.ts";
 import { processPlayerStats } from "../../util/processPlayerStats.ts";
-import { addAdv } from "../../../common/advStats.ts";
+import { addAdv, mergeMatchupLog } from "../../../common/advStats.ts";
 import {
 	frontOfficeEnabled,
 	getInjuryDurationFactor,
@@ -738,6 +738,10 @@ const writePlayerStats = async (
 						// Advanced Tracking Stats: the game's tracking stats (only with the setting on)
 						if (p.adv) {
 							ps.adv = ps.adv ? addAdv(ps.adv, p.adv) : [...p.adv];
+						}
+						// ... and his defensive matchup log (defense audit): the players he guarded, kept to the top ones
+						if (p.dm) {
+							ps.dm = mergeMatchupLog(ps.dm, p.dm);
 						}
 
 						const derivedMaxValues: Record<string, number> | undefined =

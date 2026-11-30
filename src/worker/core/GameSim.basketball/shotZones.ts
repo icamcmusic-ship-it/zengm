@@ -5,11 +5,14 @@ import { SHOT_ZONE_INDEX } from "../../../common/advStats.ts";
 
 export const SZ = {
 	// Corner threes: share of a three that is from the corner (catch-and-shoot role players who don't handle the ball much go there)
-	cornerBase: 0.08,
+	cornerBase: 0.11,
 	cornerAssisted: 0.17,
 	cornerLowDrb: 0.14,
-	cornerMin: 0.03,
-	cornerMax: 0.5,
+	cornerMin: 0.02,
+	cornerMax: 0.65,
+	// (offense audit S4: by his usage rank in the five, from the top (-cornerRole/2) to the lowest (+cornerRole/2): spot-up role players
+	// stand in the corners, the lead handler above the break)
+	cornerRole: 0.26,
 	// Make bonus of a corner three (shorter shot), minus the league's corner share times it on every three, so 3P% stays put
 	cornerMake: 0.04,
 	cornerRef: 0.24,
@@ -18,7 +21,9 @@ export const SZ = {
 	shortSmall: 0.18,
 	shortFloater: 0.22,
 	shortMin: 0.15,
-	shortMax: 0.75,
+	shortMax: 0.8,
+	// (offense audit S3: a big's non-rim twos are mostly short: hooks and push shots, + shortBig × his size from 6'7" to 7'2")
+	shortBig: 0.3,
 	// Make of a short mid-range shot: his floater/touch vs the league's (on short shots), so the league's mid-range FG% stays put
 	shortMake: 0.12,
 	floaterRef: 0.5,
@@ -27,6 +32,8 @@ export const SZ = {
 	dunkBase: -0.05,
 	dunkSlope: 0.6,
 	dunkMax: 0.6,
+	// (offense audit S6: an assisted rim finish by a big (lobs, rolls) is a dunk more often: + dunkAssistedBig × his size)
+	dunkAssistedBig: 0.25,
 	cutAssisted: 0.22,
 	cutMover: 0.18,
 	cutSelf: 0.03,
@@ -58,6 +65,8 @@ export type ShotZoneProfile = {
 	floater: number;
 	dunk: number;
 	mover: number;
+	// 0 (6'7" and below) to 1 (7'2"), from the height rating
+	big: number;
 };
 
 export const shotZoneProfile = (r: Ratings): ShotZoneProfile => {
@@ -67,6 +76,7 @@ export const shotZoneProfile = (r: Ratings): ShotZoneProfile => {
 	const spdN = clamp((v("spd") - 35) / 50, 0, 1);
 	// floater/touch sub-rating if present, otherwise a blend of shooting and inside touch
 	const floater = clamp((r?.flt ?? (v("fg") + v("ins")) / 2) / 100, 0, 1);
+	const big = clamp((v("hgt") - 55) / 20, 0, 1);
 	const corner = SZ.cornerBase + SZ.cornerLowDrb * (1 - drbN);
 	const dunk = clamp(
 		SZ.dunkBase +
@@ -83,13 +93,15 @@ export const shotZoneProfile = (r: Ratings): ShotZoneProfile => {
 		short: clamp(
 			SZ.shortBase +
 				SZ.shortSmall * small * (0.5 + 0.5 * spdN) +
-				SZ.shortFloater * (floater - 0.5),
+				SZ.shortFloater * (floater - 0.5) +
+				SZ.shortBig * big,
 			SZ.shortMin,
 			SZ.shortMax,
 		),
 		floater,
 		dunk,
 		mover: spdN,
+		big,
 	};
 };
 
@@ -99,10 +111,13 @@ export const pickShotZone = (
 	prof: ShotZoneProfile,
 	assisted: boolean,
 	u: number,
+	// his usage rank in the five, 0 (the top) to 1 (the lowest); 0.5 when unknown
+	role = 0.5,
 ) => {
 	if (type === "threePointer") {
 		const pCorner = clamp(
-			assisted ? prof.cornerAssisted : prof.corner,
+			(assisted ? prof.cornerAssisted : prof.corner) +
+				SZ.cornerRole * (role - 0.5),
 			SZ.cornerMin,
 			SZ.cornerMax,
 		);
@@ -122,10 +137,13 @@ export const pickShotZone = (
 	const pCut = assisted
 		? SZ.cutAssisted + SZ.cutMover * prof.mover
 		: SZ.cutSelf;
-	if (u < prof.dunk) {
+	const dunk = assisted
+		? Math.min(SZ.dunkMax, prof.dunk + SZ.dunkAssistedBig * prof.big)
+		: prof.dunk;
+	if (u < dunk) {
 		return { zone: SHOT_ZONE_INDEX.dunk, make: SZ.dunkMake - SZ.rimRef };
 	}
-	if (u < prof.dunk + pCut) {
+	if (u < dunk + pCut) {
 		return { zone: SHOT_ZONE_INDEX.cut, make: SZ.cutMake - SZ.rimRef };
 	}
 	return { zone: SHOT_ZONE_INDEX.layup, make: -SZ.rimRef };
