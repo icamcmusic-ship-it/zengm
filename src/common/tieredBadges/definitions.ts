@@ -1105,6 +1105,273 @@ export const TIERED_BADGES: readonly TieredBadgeDef[] = [
 			["lat", 0.8],
 		],
 	),
+	// The fifth set: situations the sim models that no badge read (the roll and the cut, size mismatches, heavily contested shots,
+	// transition threes and blocks, fouls drawn in the post and on jumpers, handoffs, help on the drive, clutch defense and free throws,
+	// turnovers forced, loose blocked balls, injuries). None reads the trait whose own effect is the same channel (see each)
+	// Finishing
+	b(
+		"rollFinisher",
+		"Roll",
+		"Roll Finisher",
+		"finishing",
+		"Dives to the rim out of the screen and finishes the pass: the roll man, the lob catcher.",
+		// (not the screen trait: its own effect is the make on assisted shots, this badge's channel)
+		[
+			["con", 1],
+			["stj", 1],
+			["hgt", 0.8],
+			["hnd", 0.4],
+		],
+		[
+			{ key: "hgt", min: 50 },
+			{ key: "dnk", min: 50 },
+		],
+	),
+	b(
+		"backdoorCutter",
+		"Cut",
+		"Backdoor Cutter",
+		"finishing",
+		"Times his cuts behind the defense and finishes the bounce pass.",
+		[
+			["tr_offBall", 1],
+			["fns", 0.8],
+			["spd", 0.8],
+			["oiq", 0.5],
+		],
+		[{ key: "dnk", min: 45 }],
+	),
+	b(
+		"postSpin",
+		"Spin",
+		"Post Spin Technician",
+		"finishing",
+		"Spins, up-and-unders and pump fakes in the post that put defenders in foul trouble.",
+		[
+			["pst", 1.5],
+			["lat", 0.8],
+			["hnd", 0.5],
+			["stre", 0.4],
+		],
+		[{ key: "ins", min: 50 }],
+	),
+	b(
+		"mismatchExpert",
+		"MsEx",
+		"Mismatch Expert",
+		"finishing",
+		"Punishes the switch: the big posting the guard, the guard blowing by the big.",
+		[
+			["crt", 1],
+			["stre", 0.8],
+			["pst", 0.6],
+			["sls", 0.6],
+		],
+		[{ key: "oiq", min: 50 }],
+	),
+	b(
+		"bodyControl",
+		"Body",
+		"Body Control",
+		"finishing",
+		"Drives and post moves under control: he finds the angle instead of running through the defender.",
+		[
+			["oiq", 1],
+			["fns", 0.8],
+			["lat", 0.6],
+			["stre", 0.4],
+		],
+		[{ key: "drb", min: 45 }],
+	),
+	// Shooting
+	b(
+		"difficultShots",
+		"Diff",
+		"Difficult Shots",
+		"shooting",
+		"Makes the tough ones: fadeaways and turnarounds over a hand in his face.",
+		[
+			["pul", 1],
+			["stre", 0.8],
+			["cls", 0.6],
+			["hgt", 0.3],
+		],
+		[{ key: "fg", min: 50 }],
+	),
+	b(
+		"trailer",
+		"Trlr",
+		"Trailer",
+		"shooting",
+		"Fills the lane in transition and spots up for the early three.",
+		[
+			["tcs", 1],
+			["spd", 1],
+			["endu", 0.5],
+		],
+		[{ key: "tp", min: 50 }],
+	),
+	b(
+		"ripThrough",
+		"Rip",
+		"Rip Through",
+		"shooting",
+		"Pump fakes and rip-throughs that draw the shooting foul on his jumpers.",
+		[
+			["oiq", 1],
+			["pul", 0.6],
+			["tod", 0.6],
+			["stre", 0.4],
+		],
+		[{ key: "fg", min: 50 }],
+	),
+	// Playmaking
+	b(
+		"handoffHub",
+		"HO",
+		"Handoff Hub",
+		"playmaking",
+		"The big at the top who hands it off and screens his man out of the play.",
+		// (not the screen trait, as Roll Finisher)
+		[
+			["stre", 1],
+			["acc", 0.8],
+			["hgt", 0.6],
+			["oiq", 0.6],
+		],
+		[{ key: "pss", min: 45 }],
+	),
+	b(
+		"gravity",
+		"Grav",
+		"Gravity",
+		"playmaking",
+		"A shooter the defense never leaves, even off the ball, so the lane opens for everyone else.",
+		// (off-ball movement's own effect is lineup spacing in the ratings, not the make of a teammate's drive; Gravity is the shooter's
+		// pull on the help defense)
+		[
+			["rng", 1.2],
+			["tr_offBall", 1],
+			["spd", 0.6],
+		],
+		[{ key: "tp", min: 60 }],
+	),
+	// Defense
+	b(
+		"clutchStopper",
+		"CStp",
+		"Clutch Stopper",
+		"defense",
+		"The one his coach puts on the other team's best player when the game is on the line.",
+		// (the clutch trait's own effects are his own shots, free throws and turnovers in the clutch, not his defense)
+		[
+			["tr_clutch", 1],
+			["pdf", 1],
+			["diq", 0.6],
+			["lat", 0.3],
+		],
+		[{ key: "diq", min: "median" }],
+	),
+	b(
+		"chaseDown",
+		"Chse",
+		"Chase-Down Artist",
+		"defense",
+		"Runs down the break from behind and pins the layup on the glass.",
+		[
+			["spd", 1],
+			["blk", 1],
+			["endu", 0.6],
+		],
+		[{ key: "jmp", min: 50 }],
+	),
+	b(
+		"menace",
+		"Mnce",
+		"Menace",
+		"defense",
+		"Picks up full court and makes every dribble and pass a chore.",
+		// (not hustle: its own effect is loose balls and steals; not handle: the offense's own)
+		[
+			["pdf", 1.2],
+			["tr_competitiveness", 0.8],
+			["stre", 0.8],
+		],
+	),
+	b(
+		"verticality",
+		"Vert",
+		"Verticality",
+		"defense",
+		"Goes straight up at the rim: contests without the foul.",
+		// (not foul discipline: its own effect is who commits his team's fouls)
+		[
+			["stj", 1],
+			["diq", 1],
+			["hgt", 0.8],
+			["idf", 0.5],
+		],
+		[{ key: "hgt", min: 50 }],
+	),
+	b(
+		"transitionStopper",
+		"TrSt",
+		"Transition Stopper",
+		"defense",
+		"First one back: no easy run-outs off his team's misses.",
+		[
+			["diq", 1],
+			["spd", 0.8],
+			["tr_leadership", 0.6],
+			["oiq", 0.4],
+		],
+	),
+	// Rebounding
+	b(
+		"looseBallHound",
+		"LBH",
+		"Loose Ball Hound",
+		"rebounding",
+		"Dives on the floor for the blocked shot and the tipped ball.",
+		// (not hustle: its own effect is who gets the loose ball and the rebound, the same channel)
+		[
+			["sls", 1],
+			["reb", 0.8],
+			["tr_motor", 0.6],
+			["diq", 0.4],
+		],
+		[{ key: "reb", min: 45 }],
+	),
+	// Physicals
+	b(
+		"ironMan",
+		"Iron",
+		"Iron Man",
+		"physicals",
+		"A body built to take the pounding: he rarely gets hurt in games.",
+		// (ratings only: the durability trait's own effect is his injury rate, this badge's channel)
+		[
+			["stre", 0.8],
+			["endu", 0.6],
+			["hgt", 0.4],
+			["reb", 0.4],
+		],
+	),
+	// Mental
+	b(
+		"iceWater",
+		"Ice",
+		"Ice Water",
+		"mental",
+		"Knocks down his free throws when the game is on the line.",
+		// (not the clutch trait: its own effect includes his clutch free throws)
+		[
+			["ft", 1],
+			["tr_lateGameIq", 0.8],
+			["tr_competitiveness", 0.6],
+		],
+		[{ key: "ft", min: 55 }],
+	),
 ];
 
 export const NUM_TIERED_BADGES = TIERED_BADGES.length;

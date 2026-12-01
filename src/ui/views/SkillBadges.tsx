@@ -3,6 +3,7 @@ import useTitleBar from "../hooks/useTitleBar.tsx";
 import { helpers } from "../util/helpers.ts";
 import { useLocal } from "../util/local.ts";
 import { frivolitiesMenu } from "./Frivolities.tsx";
+import { badgeEffectLines } from "../../common/tieredBadges/effects.ts";
 import type { View } from "../../common/types.ts";
 
 type Props = View<"skillBadges">;
@@ -124,6 +125,9 @@ const BadgeCard = ({
 					Cutoffs this season: {badge.cutoffs.join(" / ")}.
 				</span>
 			) : null}
+		</div>
+		<div className="small" data-testid="badge-effects">
+			In games at Hall of Fame: {badgeEffectLines(badge.key, 4).join("; ")}.
 		</div>
 		<HoldersByTier
 			badge={badge}
