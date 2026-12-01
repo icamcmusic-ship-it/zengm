@@ -7,6 +7,7 @@
    separate generator seeded with the game id and the position of the event (see rng.ts), so the same game always reads the same and
    the result of a game cannot depend on its wording. */
 import { DefenseNotes } from "./content6.ts";
+import { Content7Notes, parseSeasonContext } from "./content7.ts";
 import type { PlayByPlayEventOutput } from "../../worker/core/GameSim.basketball/PlayByPlayLogger.ts";
 import {
 	alleyOop as _alleyOop,
@@ -649,6 +650,10 @@ export class FlavorSession {
 	private chargesDrawn = new Map<number, number>();
 	// content6: a defender's own night and help-side rotations (the shot's pidDef / pidHelp)
 	private defense: DefenseNotes;
+	// content7: matchup storylines, hustle, the rotation, rest nights, milestones within reach, the standings, the crowd, stat graphics
+	private c7: Content7Notes;
+	private c7Tipped = false;
+	private c7TipIdx = -1;
 
 	constructor(init: FlavorInit) {
 		this.context = init.context ?? {};
@@ -751,6 +756,16 @@ export class FlavorSession {
 				{ won: stored.teams[1].won, lost: stored.teams[1].lost },
 			];
 		}
+		this.c7 = new Content7Notes(init.gid, init.players, {
+			female: init.female,
+			playoffs: !!this.context.playoffs,
+			exhibition: !!this.context.exhibition,
+			neutral: this.neutral,
+			season: this.context.exhibition
+				? undefined
+				: parseSeasonContext(this.context.game),
+			stakes: this.stakes,
+		});
 	}
 
 	// "the rim protector": how the announcer names a player a second time
@@ -1179,6 +1194,7 @@ export class FlavorSession {
 		const ev: any = e;
 		const pendingShooter = this.pending?.pid;
 		this.defense.observe(ev);
+		this.c7.observe(ev);
 		let res: FlavorResult | "silent" | undefined;
 
 		switch (e.type) {
@@ -1356,6 +1372,16 @@ export class FlavorSession {
 				female: this.female,
 			});
 		}
+		if (typeof res === "object" && this.c7.active) {
+			const env = this.c7Env(ev, res, score);
+			if (e.type === "jumpBall" && this.period === 1 && !this.c7Tipped) {
+				this.c7Tipped = true;
+				this.c7TipIdx = this.idx;
+				this.c7.tip(new Rng(this.gid, 7_699_999), env);
+			} else {
+				this.c7.check(env);
+			}
+		}
 		if (typeof res === "object" && this.career.active) {
 			this.careerNotes(ev, res);
 		}
@@ -1376,6 +1402,15 @@ export class FlavorSession {
 				run: this.run,
 			});
 		}
+		// content7's career milestones within reach: last, like the career calls (a game without career numbers reads the same up to them)
+		if (typeof res === "object" && this.c7.active) {
+			const env = this.c7Env(ev, res, score);
+			if (this.idx === this.c7TipIdx) {
+				this.c7.careerTip(env);
+			} else {
+				this.c7.careerCheck(env);
+			}
+		}
 		if (typeof res === "object") {
 			this.lastType = e.type;
 			this.lastDunk =
@@ -1395,6 +1430,23 @@ export class FlavorSession {
 			}
 		}
 		return out;
+	}
+
+	private c7Env(ev: any, res: FlavorResult, score: [number, number]) {
+		return {
+			idx: this.idx,
+			ev,
+			res,
+			pl: (pid: number) => this.pl(pid),
+			floor: (t: 0 | 1) => this.floor(t),
+			stat: (pid: number) => this.host.stat(pid),
+			the: (t: 0 | 1) => this.the(t),
+			score,
+			period: this.period,
+			numPeriods: this.numPeriods,
+			clock: Number.isFinite(ev.clock) ? (ev.clock as number) : undefined,
+			run: this.run,
+		};
 	}
 
 	// ---- whose line it is ----
@@ -4822,6 +4874,15 @@ export class FlavorSession {
 	// For tests: the defense calls made so far
 	defenseCalls() {
 		return this.defense.calls;
+	}
+
+	// For tests: the content7 calls made so far (careerCalls: the ones from career numbers)
+	c7Calls() {
+		return this.c7.calls;
+	}
+
+	c7CareerCalls() {
+		return this.c7.careerCalls;
 	}
 
 	debugLog() {

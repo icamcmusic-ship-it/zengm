@@ -454,6 +454,10 @@ const restNights = (
 			p2.injured = true;
 			p2.rested = true;
 			p2.coachRest = true;
+			// (for the play-by-play's tip-off: "X is getting the night off"; wording only)
+			if (p2.pbpRatings) {
+				p2.pbpRatings.rst = 1;
+			}
 			diag("restNights");
 			diag(`restNightsAge${Math.min(36, age)}`);
 			return;

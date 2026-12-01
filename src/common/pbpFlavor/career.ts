@@ -352,6 +352,12 @@ const MILESTONES: Record<(typeof TOTAL_STATS)[number], number[]> = {
 	tp: [500, 1000, 1500, 2000, 2500, 3000, 3500, 4000],
 };
 
+// The next round number a career total reaches (content7.ts: a milestone within reach), undefined past the last one
+export const nextCareerMilestone = (
+	stat: (typeof TOTAL_STATS)[number],
+	total: number,
+): number | undefined => MILESTONES[stat].find((m) => m > total);
+
 const LABEL: Record<CareerStat, [string, string]> = {
 	pts: ["point", "points"],
 	trb: ["rebound", "rebounds"],

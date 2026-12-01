@@ -1049,7 +1049,7 @@ export function passWord(rng: any, passer: any, cls: any, ctx: any, how: any) {
 			return pickV(rng, [
 				"on a full-court baseball pass from " + n,
 				"on a long outlet from " + n + " that hits him in stride",
-				"on a three-quarter-court heave from " +
+				"on a three-quarter-court outlet from " +
 					n +
 					" that lands right in his hands",
 				"with " + n + " launching the outlet the length of the floor",

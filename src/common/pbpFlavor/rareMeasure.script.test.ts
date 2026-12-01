@@ -26,6 +26,35 @@ const KINDS = [
 		who: (e) => e.pid,
 		r: (R) => Math.min(R.dnk, R.jmp),
 	},
+	// (round 7: the alley-oop, the and-one finished through the contact, the full-court outlet, the windmill on its own)
+	{
+		k: "alley-oop",
+		re: /alley-oop/,
+		of: (e) => /^fgAtRim/.test(e.type) && typeof e.pidAst === "number",
+		who: (e) => e.pid,
+		r: (R) => R.jmp,
+	},
+	{
+		k: "and-one through contact (hang/twist/double-pump)",
+		re: /hangs in the air, absorbs|twists through the contact|double-pumps through the foul/,
+		of: (e) => /^fgAtRimAndOne/.test(e.type),
+		who: (e) => e.pid,
+		r: (R) => Math.min(R.drb, Math.max(R.jmp, R.spd)),
+	},
+	{
+		k: "windmill",
+		re: /windmill/,
+		of: (e) => /^fgAtRim/.test(e.type),
+		who: (e) => e.pid,
+		r: (R) => Math.min(R.dnk, R.jmp),
+	},
+	{
+		k: "full-court outlet",
+		re: /baseball pass|three-quarter-court outlet|length of the floor|full-court strike|covers the whole floor/,
+		of: (e) => typeof e.pidAst === "number",
+		who: (e) => e.pidAst,
+		r: (R) => R.pss,
+	},
 	{
 		k: "no-look / behind-the-back pass",
 		re: /no-look|behind-the-back|behind-the-head|wraparound/,

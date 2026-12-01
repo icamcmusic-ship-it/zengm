@@ -50,6 +50,8 @@ export const EXTRA_KEYS = [
 	...Object.values(PBP_BADGE_KEYS),
 	// the Consistency trait (low: streaky), for "a streaky shooter, and tonight he's hot"
 	"consistency",
+	// 1: a healthy player the coach rests tonight (Coach Decisions' rest nights, Injury Depth's load management; content7.ts)
+	"rst",
 ] as const;
 type ExtraKey = (typeof EXTRA_KEYS)[number];
 

@@ -192,10 +192,11 @@ test("a game with no career numbers reads the same, minus the calls", () => {
 		assert.isAbove(a.session.debugLog().career.length, 0);
 		assert.strictEqual(b.session.debugLog().career.length, 0);
 		assert.strictEqual(a.out.length, b.out.length);
-		// (a rookie's debut is a storyline call, story.ts, made from the same career numbers)
+		// (a rookie's debut is a storyline call, story.ts, made from the same career numbers; so is a milestone within reach, content7.ts)
 		const called = new Set([
 			...a.session.debugLog().career.map((c) => c.idx),
 			...a.session.storyCalls().map((c) => c.idx),
+			...a.session.c7CareerCalls().map((c) => c.idx),
 		]);
 		for (const [i, x] of a.out.entries()) {
 			const y = b.out[i]!;
