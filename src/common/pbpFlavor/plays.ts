@@ -82,8 +82,10 @@ export const nonShootingFoul = (
 			`${n} wraps up the ball handler in the open floor`,
 			`${n} fouls to keep them from running`,
 			`${n} reaches out and stops the fast break with a foul`,
+			`${n} fouls in transition to stop the break`,
+			`${n} fouls rather than give up the fast break`,
 		]);
-		return `${call} (${tag}). ${pickV(rng, [`Side out, ${ball} ball.`, `${cap(ballTeam)} will inbound.`, `${ball} ball on the side.`])}`;
+		return `${call} (${tag}). ${pickV(rng, [`Side out, ${ball} ball.`, `${cap(ballTeam)} will inbound.`, `${ball} ball on the side.`, `${cap(ballTeam)} have to take it out.`, `The break is over; ${ballTeam} inbound.`, `${cap(ballTeam)} will have to set it up in the half court.`])}`;
 	}
 	if (!opts.bonus && opts.toGive !== undefined) {
 		const secs = Math.max(1, Math.round(opts.toGive));
@@ -94,8 +96,10 @@ export const nonShootingFoul = (
 			`With a foul to give, ${n} reaches in and takes it`,
 			`${n} fouls on the floor with ${left} to go; they had one to give`,
 			`${n} grabs his man before the shot: a foul to give`,
+			`${n} spends the foul to give with ${left} left`,
+			`${n} uses the foul to give before anything can develop`,
 		]);
-		return `${call} (${tag}). ${pickV(rng, [`${cap(ballTeam)} inbound again with ${left} left.`, `Side out, ${ball} ball.`, `${cap(ballTeam)} will have to set it up again.`])}`;
+		return `${call} (${tag}). ${pickV(rng, [`${cap(ballTeam)} inbound again with ${left} left.`, `Side out, ${ball} ball.`, `${cap(ballTeam)} will have to set it up again.`, `${cap(ballTeam)} take it out again, ${left} left.`, `Another inbound for ${ballTeam}.`, `${cap(ballTeam)} start over with ${left} to go.`])}`;
 	}
 	const rows: [number, string][] = [
 		[1, `Reach-in foul on ${n}`],
@@ -393,6 +397,8 @@ export const freeThrow = (
 				`${n} can't convert the front end of the one-and-one`,
 				`${possessive(n)} one-and-one comes up empty: the front end rims out`,
 				`${n} leaves the front end of the one-and-one short`,
+				`${n} misses the front end, so there's no second shot of the one-and-one`,
+				`No second shot for ${n}: the front end is off`,
 			]) +
 			"." +
 			nerve
@@ -574,6 +580,10 @@ export const freeThrow = (
 		text += pickV(rng, [
 			", on a re-shot after a lane violation by the defense",
 			"; the first try was waved off for a lane violation",
+			", after a lane violation on the defense gave him another try",
+			"; a defender was in the lane early, so he shot it again",
+			", on the second try after a lane violation",
+			", re-shot after a defensive lane violation",
 		]);
 	}
 	return `${text}.${last ? nerve : ""}`;
@@ -606,6 +616,7 @@ export const substitution = (
 				`${a.name} takes over for ${b.name}, who is hurt.`,
 				`${b.name} can't continue; ${a.name} checks in.`,
 				`${a.name} is summoned from the bench with ${b.name} hurt.`,
+				`With ${b.name} hurt, ${a.name} goes in.`,
 			]);
 		}
 		if (why.ejected?.has(b.pid)) {
@@ -613,6 +624,9 @@ export const substitution = (
 				`${a.name} takes the place of the ejected ${b.name}.`,
 				`${a.name} checks in for ${b.name}, who has been tossed.`,
 				`${b.name} is gone for the night; ${a.name} comes in.`,
+				`${a.name} takes over the minutes of the ejected ${b.name}.`,
+				`With ${b.name} tossed, ${a.name} checks in.`,
+				`${a.name} goes in for ${b.name}, who has been sent off.`,
 			]);
 		}
 		if (why.fouledOut.has(b.pid)) {
@@ -620,6 +634,9 @@ export const substitution = (
 				`${a.name} checks in for ${b.name}, who has fouled out.`,
 				`${b.name} is done for the night on fouls; ${a.name} replaces him.`,
 				`${a.name} comes in for ${b.name}, who has used up his fouls.`,
+				`${b.name} has fouled out, and that means a seat; ${a.name} is in.`,
+				`${a.name} takes the spot of ${b.name}, who has fouled out.`,
+				`With ${b.name} out on fouls, ${a.name} checks in.`,
 			]);
 		}
 		if (why.foulTrouble.has(b.pid)) {
@@ -628,6 +645,8 @@ export const substitution = (
 				`${a.name} replaces ${b.name}, who has picked up too many fouls.`,
 				`${b.name} sits with foul trouble, and ${a.name} comes in.`,
 				`${a.name} comes on to protect ${b.name} from another foul.`,
+				`${b.name} needs a seat with all those fouls; ${a.name} is in.`,
+				`Foul trouble sends ${b.name} to the bench for ${a.name}.`,
 			]);
 		}
 		return pickV(rng, [
@@ -773,6 +792,8 @@ export const timeoutText = (
 			", to draw up a play with the game tied",
 			", to draw up the final possession",
 			", with the game tied and the ball in their hands",
+			", to plan for the last possession of a tie game",
+			", to set something up with the score tied",
 		]);
 	} else {
 		why = opts.advancesBall
@@ -807,6 +828,8 @@ export const timeoutText = (
 				" The ball is moved up to half court.",
 				" They'll inbound in the frontcourt.",
 				" They will take it out at half court.",
+				" The inbound will come from the frontcourt.",
+				" They get to inbound it at half court.",
 			])
 		: "";
 	const head = pickV(rng, [
@@ -837,8 +860,60 @@ export const timeoutText = (
 const aHand = (team: string) =>
 	`${/^[AEIOU]/.test(bare(team)) ? "an" : "a"} ${bare(team)} hand`;
 
+// Round 7: the short sentence that ends many out-of-bounds lines ("... off the Lakers. The Celtics ball.") was the most repeated sentence
+// of a game; it is worded from its own list now (one for the team that keeps it, one for either side)
+const OOB_TAIL_KEEP = (o: string, ob: string) => [
+	`${cap(o)} keep it.`,
+	`${cap(o)} keep the ball.`,
+	`${cap(o)} still have it.`,
+	`It stays with ${o}.`,
+	`${cap(o)} hold on to it.`,
+	`Still ${ob} ball.`,
+	`${cap(o)} retain possession.`,
+	`No change of possession: ${o} inbound.`,
+];
+const OOB_TAIL_ANY = (o: string, ob: string) => [
+	`${cap(o)} ball.`,
+	`${cap(ob)} ball.`,
+	`${cap(o)} take over.`,
+	`${cap(o)} get the ball.`,
+	`${cap(o)} will bring it up.`,
+	`Possession goes to ${o}.`,
+	`The ball goes to ${o}.`,
+	`${cap(o)} have the inbound.`,
+	`${cap(o)} will throw it in.`,
+	`${cap(o)} inbound it.`,
+	`That one belongs to ${o}.`,
+	`${cap(o)} get possession.`,
+	`${cap(o)} will put it in play.`,
+	`The inbound belongs to ${o}.`,
+	`${cap(o)} have it now.`,
+	`Possession: ${o}.`,
+];
+const varyOobTail = (rng: Rng, text: string, other: string) => {
+	const ob = bare(other);
+	const keep = OOB_TAIL_KEEP(other, ob);
+	const any = OOB_TAIL_ANY(other, ob);
+	for (const [list, tails] of [
+		[keep, [keep[0]!]],
+		[any, [any[0]!, any[1]!, any[2]!, any[3]!, any[4]!]],
+	] as const) {
+		for (const tail of tails) {
+			if (text.endsWith(`. ${tail}`)) {
+				return `${text.slice(0, -tail.length)}${pickV(rng, list)}`;
+			}
+		}
+	}
+	return text;
+};
+
 // The ball goes out of bounds with no stat of its own
 export const outOfBounds = (
+	rng: Rng,
+	o: Parameters<typeof outOfBoundsRaw>[1],
+) => varyOobTail(rng, outOfBoundsRaw(rng, o), o.other);
+
+const outOfBoundsRaw = (
 	rng: Rng,
 	o: {
 		on: "offense" | "defense";
@@ -865,6 +940,8 @@ export const outOfBounds = (
 					cap(other) +
 					" keep it.",
 				"The blocked shot sails over the baseline; " + otherBare + " ball.",
+				"The block knocks it out of bounds, and " + other + " still have it.",
+				"Out of bounds off the block; " + other + " get to inbound it.",
 				...(b
 					? [
 							b.name + " swats it into the stands; " + otherBare + " ball.",
@@ -897,6 +974,12 @@ export const outOfBounds = (
 				". " +
 				cap(other) +
 				" take over.",
+			"The block caroms off " + teamOn + " and out; " + otherBare + " ball.",
+			"After the block, " +
+				teamOn +
+				" knock it out of bounds; " +
+				other +
+				" inbound.",
 		]);
 	}
 	if (o.prev === "shot") {
@@ -1162,6 +1245,8 @@ export const outOfBounds = (
 		"Out of bounds off " + teamOn + ": " + otherBare + " ball.",
 		"The ball goes out off " + teamOn + "; " + otherBare + " ball.",
 		"Last touched by " + teamOn + ": " + otherBare + " ball.",
+		"It goes out off " + teamOn + ", and " + other + " inbound.",
+		"Off " + teamOn + " and out of bounds; " + otherBare + " ball.",
 		"The ball rolls out of bounds off " +
 			teamOn +
 			". " +
@@ -1209,6 +1294,9 @@ export const endOfPeriod = (
 				`${possessive(sh.name)} jumper drops, but it's waved off on review: the ball was still on his fingertips when the clock hit zero.`,
 				`${sh.name} gets a long shot to fall as the horn sounds, but the replay shows it came out of his hands too late. No basket.`,
 				`${Team} think they've scored at the horn on ${possessive(sh.name)} runner, but the officials wave it off after review: too late.`,
+				`The basket at the horn by ${sh.name} is waved off: the replay shows the clock had run out.`,
+				`${sh.name} beats the buzzer, or so it seems: on review, the shot was late, and it doesn't count.`,
+				`No good: ${possessive(sh.name)} shot at the horn is waved off after the replay.`,
 			]);
 		}
 		return pickV(rng, [
@@ -1271,6 +1359,7 @@ export const knockText = (rng: Rng, p: FPlayer) =>
 		`${p.name} takes a knock and goes to the bench, flexing his hand.`,
 		`${p.name} limps off after the play. He's being looked at on the bench.`,
 		`${p.name} gets banged up on the play and heads back to the locker room to be evaluated.`,
+		`${p.name} goes down for a moment, then walks to the bench to get looked at.`,
 	]);
 
 export const knockReturnText = (rng: Rng, p: FPlayer, back: boolean) =>
@@ -1279,11 +1368,17 @@ export const knockReturnText = (rng: Rng, p: FPlayer, back: boolean) =>
 				`${p.name} has been cleared and is available to return.`,
 				`Good news for his team: ${p.name} is back on the bench and available.`,
 				`${p.name} is cleared to return after being checked out.`,
+				`${p.name} checks out fine and can go back in.`,
+				`The trainer clears ${p.name}; he's available again.`,
+				`${p.name} is good to go after the evaluation.`,
 			])
 		: pickV(rng, [
 				`${p.name} will not return to the game.`,
 				`${p.name} has been ruled out for the rest of the game; it looks like a day-to-day thing.`,
 				`${p.name} is done for the night as a precaution.`,
+				`${p.name} won't be back tonight.`,
+				`The team says ${p.name} is out for the rest of the game.`,
+				`No return for ${p.name}: he's done for the night.`,
 			]);
 
 export const injuryText = (rng: Rng, p: FPlayer) =>
@@ -1366,6 +1461,8 @@ export const foulOutText = (
 		`${p.name} is done for the night${tag}: fouled out.`,
 		`${p.name} fouls out${tag} and heads to the bench.`,
 		`${p.name} is disqualified on fouls${tag}.`,
+		`${p.name} picks up his last foul${tag}: fouled out.`,
+		`${p.name} is disqualified${tag} with that foul.`,
 	]);
 };
 
@@ -1489,21 +1586,39 @@ const seasonTechNote = (rng: Rng, n: number | undefined) => {
 		return pickV(rng, [
 			`That's his ${ordinal(n)} technical of the season, and that means an automatic one game suspension.`,
 			`That is technical number ${n} this season for him: he'll be suspended for the next game.`,
+			`Technical number ${n} on the season: that's an automatic one-game suspension.`,
+			`${n} technicals this season: that's a suspension, and he will sit out the next game.`,
+			`That ${ordinal(n)} technical of the year costs him a game: an automatic suspension.`,
+			`He has reached ${n} technicals: an automatic suspension for the next game.`,
 		]);
 	}
 	if (n > TECH_SUSPENSION_AT) {
 		return pickV(rng, [
 			`That's ${n} technicals on the season, and the league is keeping count.`,
 			`His ${ordinal(n)} of the season: the suspensions keep coming.`,
+			`Technical number ${n} for him this season.`,
+			`${n} technicals on the year now, and another suspension could follow.`,
+			`He keeps piling them up: ${n} this season.`,
+			`That's ${n} for the year; the league office will be watching.`,
 		]);
 	}
 	if (n === TECH_SUSPENSION_AT - 1) {
-		return `That's his ${ordinal(n)} of the season: one more and he sits a game.`;
+		return pickV(rng, [
+			`That's his ${ordinal(n)} of the season: one more and he sits a game.`,
+			`Technical number ${n} this season. One more means a suspension.`,
+			`He's one technical away from a suspension now: ${n} on the season.`,
+			`${n} technicals this year: the next one costs him a game.`,
+			`His ${ordinal(n)} this season, and he's walking a fine line: one more is a suspension.`,
+			`That's ${n} for the year. He can't afford another.`,
+		]);
 	}
 	return pickV(rng, [
 		`That's his ${ordinal(n)} technical of the season.`,
 		`His ${ordinal(n)} technical this year.`,
 		`He's up to ${n} technicals on the season.`,
+		`That makes ${n} technicals this season.`,
+		`His ${ordinal(n)} technical of the year.`,
+		`He now has ${n} technicals this season.`,
 		...(n >= 10
 			? [`That's ${n} on the season, and he's starting to hear about it.`]
 			: []),
@@ -1669,14 +1784,14 @@ export const technicalFoul = (
 	const second =
 		num >= 2
 			? p
-				? ` ${pickV(rng, ["That's his second technical.", "And that's his second technical of the night.", "That's two technicals on him."])}`
-				: ` ${pickV(rng, ["That's the second one on the bench.", "That's two on the bench now."])}`
+				? ` ${pickV(rng, ["That's his second technical.", "And that's his second technical of the night.", "That's two technicals on him.", "Technical number two on him tonight.", "His second of the game.", "Two technicals now for him."])}`
+				: ` ${pickV(rng, ["That's the second one on the bench.", "That's two on the bench now.", "A second technical on that bench.", "Two bench technicals now.", "The bench has two technicals tonight.", "Another one on the bench, the second."])}`
 			: "";
 	const season = p && num < 2 ? seasonTechNote(rng, opts.seasonNum) : "";
 	const ctxLine =
 		num < 2 && rng.random() < 0.45 ? techContextLine(rng, team, opts) : "";
 	const ft = opts.shooter
-		? ` ${opts.shooter.name} ${pickV(rng, ["will shoot the free throw", "goes to the line for one", "takes the technical free throw", "steps up for the technical free throw", "will shoot the technical"])}.`
+		? ` ${opts.shooter.name} ${pickV(rng, ["will shoot the free throw", "goes to the line for one", "takes the technical free throw", "steps up for the technical free throw", "will shoot the technical", "goes to the line for the technical"])}.`
 		: "";
 	return `${call}.${second}${season ? ` ${season}` : ""}${ctxLine ? ` ${ctxLine}` : ""}${ft}`;
 };
@@ -1795,6 +1910,7 @@ export const ejectionText = (
 				`The ${b} coach gets his second technical and he's gone. An assistant will finish the game.`,
 				`That's two on the ${b} coach: ejected. He has a few last words on his way off the floor.`,
 				`The ${b} coach is tossed, and he takes his time leaving.`,
+				`The ${b} coach is gone: two technicals.`,
 			]),
 		);
 	}
@@ -1821,6 +1937,9 @@ export const ejectionText = (
 				`${n} has been ejected: that's his second flagrant foul of the game.`,
 				`A second flagrant on ${n} means an automatic ejection.`,
 				`Two flagrants and ${n} is gone: ejected.`,
+				`${n} picks up a second flagrant and is ejected.`,
+				`That's two flagrant fouls for ${n}, and an early exit.`,
+				`The second flagrant ends the night for ${n}.`,
 			]),
 		);
 	}
@@ -1831,6 +1950,8 @@ export const ejectionText = (
 				`${n} is ejected for the flagrant 2 and heads to the locker room.`,
 				`That's an automatic ejection for ${n} on the flagrant 2, and he walks off to a chorus of noise.`,
 				`${n} is tossed for the flagrant 2, and the league office will likely take a look at it too.`,
+				`A flagrant 2 means ${n} is gone for the night.`,
+				`${n} is ejected on the spot for the flagrant 2.`,
 			]),
 		);
 	}
@@ -1840,6 +1961,8 @@ export const ejectionText = (
 			`${n} is ejected from the game and heads to the locker room.`,
 			`${n} is tossed.`,
 			`That is the end of the night for ${n}: ejected.`,
+			`${n} is sent off.`,
+			`The officials have seen enough: ${n} is ejected.`,
 		]),
 	);
 };
@@ -1860,4 +1983,5 @@ export const technicalFreeThrow = (rng: Rng, p: FPlayer, made: boolean) =>
 				`${p.name} leaves the technical free throw short.`,
 				`${possessive(p.name)} technical free throw rims out.`,
 				`${p.name} is off the mark on the technical free throw.`,
+				`The technical free throw is no good for ${p.name}.`,
 			]);

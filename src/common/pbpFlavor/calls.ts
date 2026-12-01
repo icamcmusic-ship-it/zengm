@@ -221,6 +221,9 @@ export const lateClockMiss = (rng: Rng) =>
 		", a forced look late in the clock",
 		" with the shot clock nearly gone",
 		", rushed to beat the shot clock",
+		" as the shot clock runs out",
+		", a tough look with the clock about to expire",
+		" with the shot-clock horn about to sound",
 	]);
 
 // ---- second chances ----
@@ -256,12 +259,17 @@ export const heatCheckNote = (
 				`Heat check, and it's good: ${straight + 1} straight for ${name}.`,
 				`${name} is feeling it: ${straight + 1} makes in a row.`,
 				`${name} takes the heat check and cashes it.`,
+				`${name} keeps firing, and it keeps falling: ${straight + 1} straight.`,
+				`He's not cooling off: ${straight + 1} in a row for ${name}.`,
 				`Nobody can cool off ${name}: that's ${straight + 1} straight.`,
 			])
 		: pickV(rng, [
 				`The heat check is off; ${possessiveOf(name)} run of ${straight} straight makes ends.`,
 				`${name} tried one heat check too many.`,
 				`${possessiveOf(name)} heat check misses after ${straight} straight makes.`,
+				`${name} finally misses after ${straight} straight.`,
+				`The streak stops at ${straight} for ${name}: the heat check rims out.`,
+				`One too many for ${name}; his ${straight}-shot streak is over.`,
 			]);
 
 const possessiveOf = (name: string) =>
@@ -290,6 +298,9 @@ export const bigCall = (rng: Rng, kind: CallKind): string => {
 				"Put that one on a poster!",
 				"Wow!",
 				"He just dunked on him!",
+				"Oh no he didn't!",
+				"That's going on the highlight reel!",
+				"Somebody check on the defender!",
 			]);
 		case "dunk":
 			return pickV(rng, [
@@ -307,6 +318,9 @@ export const bigCall = (rng: Rng, kind: CallKind): string => {
 				"Special delivery!",
 				"What a lob!",
 				"Right on the money!",
+				"Lob city!",
+				"Air mail!",
+				"Perfect timing!",
 			]);
 		case "block":
 			return pickV(rng, [
@@ -325,6 +339,8 @@ export const bigCall = (rng: Rng, kind: CallKind): string => {
 				"What a hustle play!",
 				"He never gave up on it!",
 				"He ran that one down!",
+				"Never give up on a play!",
+				"Came from behind to get it!",
 			]);
 		case "deep":
 			return pickV(rng, [
@@ -352,6 +368,9 @@ export const bigCall = (rng: Rng, kind: CallKind): string => {
 				"What a finish!",
 				"Unbelievable!",
 				"Cold-blooded!",
+				"Game over!",
+				"Walk-off winner!",
+				"Are you kidding me?! He won it!",
 			]);
 		case "dagger":
 			return pickV(rng, [
@@ -359,12 +378,18 @@ export const bigCall = (rng: Rng, kind: CallKind): string => {
 				"That might do it.",
 				"That should seal it.",
 				"Ice cold.",
+				"That's the backbreaker.",
+				"That one hurts.",
+				"Lights out.",
 			]);
 		case "heat":
 			return pickV(rng, [
 				"He's feeling it!",
 				"Splash!",
 				"Too hot to handle!",
+				"He can't miss!",
+				"On fire!",
+				"Somebody stop him!",
 				"Bang!",
 			]);
 		case "heave":
@@ -372,6 +397,10 @@ export const bigCall = (rng: Rng, kind: CallKind): string => {
 				"You have got to be kidding me!",
 				"No way!",
 				"Bedlam!",
+				"From the other side of the floor!",
+				"It went in?!",
+				"Unbelievable!",
+				"From way, way out!",
 			]);
 	}
 };
@@ -389,11 +418,17 @@ export const homeCrowd = (
 					"The home crowd is roaring now.",
 					"The arena is rocking.",
 					"The fans are on their feet for this run.",
+					"The noise is deafening.",
+					"The fans are going wild.",
+					"Everybody in the building is up.",
 				])
 			: pickV(rng, [
 					"The building has gone quiet.",
 					"That run has silenced the crowd.",
 					`${cap(team)} have taken the crowd right out of it.`,
+					"You can hear the visitors' bench now.",
+					"The home fans are stunned.",
+					"A hush over the arena.",
 				]);
 	}
 	if (kind === "tight") {
@@ -401,19 +436,36 @@ export const homeCrowd = (
 			? pickV(rng, [
 					"The home crowd is trying to will them on.",
 					"Every fan in the building is standing.",
+					"The home crowd is on its feet.",
+					"The fans are pleading for a stop.",
+					"It's loud in here.",
+					"The building is shaking.",
 				])
-			: pickV(rng, ["A few boos rain down.", "The crowd groans."]);
+			: pickV(rng, [
+					"A few boos rain down.",
+					"The crowd groans.",
+					"The home fans are getting restless.",
+					"Nervous murmurs around the arena.",
+					"The home crowd doesn't like that.",
+					"Groans from the stands.",
+				]);
 	}
 	return home
 		? pickV(rng, [
 				"The home crowd erupts.",
 				"The fans love that one.",
 				"The roof nearly comes off.",
+				"The place goes nuts.",
+				"What a roar from the crowd.",
+				"The fans are out of their seats.",
 			])
 		: pickV(rng, [
 				"That one quiets the crowd.",
 				"Even the home fans have to admire that.",
 				`${cap(team)} bench celebrates on the road.`,
+				"A few road fans make themselves heard.",
+				"The home fans sit back down, stunned.",
+				"Silence from the home crowd.",
 			]);
 };
 
@@ -523,6 +575,8 @@ export const feedHotLine = (
 		`${cap(team)} keep feeding ${name}, and he keeps delivering: ${pts} straight.`,
 		`Ride the hot hand: ${name} again, ${pts} in a row off the bench.`,
 		`Everything is running through ${name} now: ${pts} straight for ${team}.`,
+		`${name} again: ${pts} straight points for ${team}.`,
+		`Feed the hot hand: ${pts} in a row for ${name}.`,
 	]);
 
 export const droughtLine = (rng: Rng, d: string, team: string) => {
@@ -548,10 +602,18 @@ export const pointsMilestone = (
 	pickV(rng, [
 		`That's ${m} for ${short}.`,
 		`${short} reaches ${m}.`,
+		`${short} hits the ${m}-point mark.`,
+		`The ${m}-point mark for ${short}.`,
+		`${short} gets to the ${m}-point line.`,
+		`Another landmark for ${short} tonight: ${m} points.`,
 		...(exact
 			? [
 					`That's point number ${m} for ${short}.`,
 					`${m} and counting for ${short}.`,
+					`${short} is up to ${m}.`,
+					`${short} has ${m} now.`,
+					`${m} points for ${short} tonight.`,
+					`${short} gets to ${m}.`,
 				]
 			: []),
 		...(gameHigh && m >= 30
@@ -564,6 +626,9 @@ export const doubleDouble = (rng: Rng, name: string, a: string, b: string) =>
 		`Double-double for ${name}.`,
 		`${name} has a double-double: ${a} and ${b}.`,
 		`That's a double-double for ${name}.`,
+		`${name} gets into double figures in a second category: ${a} and ${b}.`,
+		`Another double-double for ${name}.`,
+		`${a} and ${b} for ${name}: a double-double.`,
 	]);
 
 export const tripleDouble = (rng: Rng, name: string, line: string) =>
@@ -571,6 +636,9 @@ export const tripleDouble = (rng: Rng, name: string, line: string) =>
 		`That's a triple-double for ${name}.`,
 		`Triple-double for ${name}: ${line}.`,
 		`${name} completes the triple-double: ${line}.`,
+		`${name} has a triple-double: ${line}.`,
+		`Triple-double! ${name} is at ${line}.`,
+		`${line}: a triple-double for ${name}.`,
 	]);
 
 export const tripleDoubleWatch = (
@@ -583,10 +651,17 @@ export const tripleDoubleWatch = (
 		`${short} is ${need} ${stat} shy of a triple-double.`,
 		`Triple-double watch: ${short} needs ${need} more ${stat}.`,
 		`${short} is flirting with a triple-double, ${need} ${stat} away.`,
+		`${need} more ${stat} and ${short} has a triple-double.`,
+		`Keep an eye on ${short}: ${need} ${stat} from a triple-double.`,
+		`${short} is close to a triple-double: ${need} ${stat} to go.`,
 	]);
 
 export const doubleFigures = (rng: Rng, short: string, what: string) =>
 	pickV(rng, [
 		`${short} reaches double figures in ${what}.`,
 		`That's 10 ${what} for ${short}.`,
+		`${short} has 10 ${what} now.`,
+		`Double figures in ${what} for ${short}.`,
+		`${short} gets to 10 ${what}.`,
+		`Ten ${what} now for ${short}.`,
 	]);

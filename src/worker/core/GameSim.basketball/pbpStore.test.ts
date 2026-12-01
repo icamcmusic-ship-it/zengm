@@ -264,6 +264,9 @@ test("the game context and the extra ratings and traits are stored, so the story
 	);
 	assert.deepStrictEqual(replay, live);
 	const notes = live.map((l) => l.note).join("\n");
-	assert.match(notes, /6-game winning streak|won 6 straight|winners of 6/);
+	assert.match(
+		notes,
+		/6-game winning streak|won 6 straight|winners of 6|off 6 straight wins|haven't lost in 6|6 wins in a row/,
+	);
 	assert.match(notes, /\(30-10\)/);
 });

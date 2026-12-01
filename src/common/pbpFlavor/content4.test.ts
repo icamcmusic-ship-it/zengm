@@ -474,17 +474,19 @@ test("free throws in a row are counted from the 10th make, and the streak's end 
 				made += 1;
 			}
 			const m =
-				/made (\d+) straight|(\d+) free throws in a row|at the line in a while: (\d+)/.exec(
+				/made (\d+) straight|(\d+) free throws in a row|at the line in a while: (\d+)|has hit (\d+) in a row at the line|at the stripe: (\d+) in a row|keeps it going at the line: (\d+)/.exec(
 					o.note,
 				);
 			if (m) {
 				seen += 1;
-				const n = Number(m[1] ?? m[2] ?? m[3]);
+				const n = Number(m[1] ?? m[2] ?? m[3] ?? m[4] ?? m[5] ?? m[6]);
 				assert.strictEqual(n, made, o.note);
 				assert.isAtLeast(n, 10);
 			}
 			if (
-				/straight makes at the line|straight free throws is over/.test(o.note)
+				/straight makes at the line|straight free throws is over|finally misses at the line after|streak at the line ends at|in a row, and then a miss|straight free throws\. Not this one/.test(
+					o.note,
+				)
 			) {
 				assert.strictEqual(o.type, "missFt");
 			}
@@ -495,7 +497,8 @@ test("free throws in a row are counted from the 10th make, and the streak's end 
 
 test("pressure free throws: two shots in the last 30 seconds of a close game, said on the foul", () => {
 	let seen = 0;
-	const PRESS = /Two shots to|Two free throws that could ice/;
+	const PRESS =
+		/Two shots to|Two free throws that could ice|two shots to|Two free throws, and a chance|Make both|One makes it a tie|Two free throws to|A chance to stretch|Two free throws with the game|Two shots that could|A tie game, and two|The tie can be broken|Two shots with the score/;
 	for (let gid = 1; gid <= 600; gid++) {
 		const out = play(gid, [
 			{ type: "period", period: 4, clock: 720 },
@@ -514,7 +517,10 @@ test("pressure free throws: two shots in the last 30 seconds of a close game, sa
 		assert.notMatch(fouls[0]!.note, PRESS);
 		if (PRESS.test(fouls[1]!.note)) {
 			seen += 1;
-			assert.match(fouls[1]!.note, /take the lead/);
+			assert.match(
+				fouls[1]!.note,
+				/take the lead|go ahead|go in front|they lead|flip the lead|a lead/,
+			);
 		}
 		for (const o of out.filter((x) => x.type === "ft")) {
 			assert.notMatch(o.note, PRESS);
@@ -525,7 +531,8 @@ test("pressure free throws: two shots in the last 30 seconds of a close game, sa
 
 test("a careless stretch: three turnovers within six minutes, and not when they are spread out", () => {
 	let seen = 0;
-	const TOV = /giveaways in|A careless stretch/;
+	const TOV =
+		/giveaways in|A careless stretch|given it away|turnovers in|turnovers for .* in /;
 	for (let gid = 1; gid <= 300; gid++) {
 		const quick = play(gid, [
 			{ type: "tov", t: 0, pid: 0, clock: 700, poss: 6 },
@@ -660,7 +667,11 @@ test("the final names a comeback only for a team that trailed by 12 or more", ()
 		ev.push({ type: "gameOver", clock: 0 });
 		const out = play(gid, ev);
 		const fin = out.at(-1)!.note;
-		if (/15-point comeback|were down 15 and won/.test(fin)) {
+		if (
+			/15-point comeback|were down 15 and won|from 15 down|15 points down|15-point deficit/.test(
+				fin,
+			)
+		) {
 			seen += 1;
 		}
 		assert.notMatch(fin, /Mavericks finish off|Mavericks were down/);

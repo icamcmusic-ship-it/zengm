@@ -120,11 +120,15 @@ test("the tip names a Game 7, an elimination game and the season series", () => 
 			playoffs: true,
 			game: withStakes([1, 3, 4, 0, 0, 0]),
 		})[0]!.note;
-		assert.match(elim, /elimination|close it out|one win away/, elim);
+		assert.match(
+			elim,
+			/elimination|close it out|one win away|finish the series|Win or go home|keep their season going/,
+			elim,
+		);
 		assert.notMatch(elim, /Game 7/);
 		const h2h = play(gid, [TIP], { game: withStakes([0, 0, 0, 2, 0, 0]) })[0]!
 			.note;
-		assert.match(h2h, /Celtics (have won all 2 meetings|are 2-0)/, h2h);
+		assert.match(h2h, /Celtics .*(won all 2 meetings|2-0)/, h2h);
 		const none = play(gid, [TIP], { game: BASE })[0]!.note;
 		assert.notMatch(none, /series|meetings|rematch|Game \d/);
 	}
