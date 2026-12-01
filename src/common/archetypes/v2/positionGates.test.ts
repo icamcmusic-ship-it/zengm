@@ -66,37 +66,39 @@ test("position gates: rim words never on a guard, post words never on a PG/G, ha
 	assert.isTrue(nounFitsPos("pass", "C", 0.2));
 });
 
-test("rim protection keeps his size and leaping with the block sub-rating", () => {
+test("rim protection reads skill ratings only (archetype review 2082)", () => {
 	const small = { ...base(50), hgt: 20, jmp: 40, diq: 80 };
 	const big = { ...base(50), hgt: 80, jmp: 60, diq: 80 };
-	const sub = SUB_DEFS.map((d) => (d.key === "blk" ? 85 : 50));
-	assert.isBelow(rimDValue({ ...small, sub }), rimDValue({ ...big, sub }) - 15);
+	const sub = SUB_DEFS.map((d) =>
+		d.key === "blk" ? 85 : d.key === "idf" ? 70 : 50,
+	);
+	// (height and leaping are tools: the same blocks and interior D read the same)
+	assert.strictEqual(rimDValue({ ...small, sub }), rimDValue({ ...big, sub }));
+	assert.strictEqual(rimDValue({ ...small, sub }), (85 + 70 + 80) / 3);
 	assert.strictEqual(
 		nounValue("rimD", { ...small, sub }),
 		rimDValue({ ...small, sub }),
 	);
-	// (without sub-ratings and expanded ratings: as before)
-	assert.strictEqual(rimDValue(small), (80 + 20 + 40) / 3);
-	// (the expanded interior-defense rating alone: as before)
+	// (without sub-ratings and expanded ratings: defensive IQ)
+	assert.strictEqual(rimDValue(small), 80);
+	// (the expanded interior-defense rating alone)
 	assert.strictEqual(rimDValue({ ...small, idef: 77 }), 77);
 });
 
-test("a player with no skill near the median is named by his position, not by a skill", () => {
-	const r = base(15);
-	const c = classifyV2(r, {
-		norms: DEFAULT_NORMS,
-		pos: "SG",
-		ovr: 20,
-		pot: 20,
-		age: 27,
-	});
-	assert.strictEqual(c.label, "Guard");
-	const c2 = classifyV2(base(15), {
-		norms: DEFAULT_NORMS,
-		pos: "C",
-		ovr: 20,
-		pot: 20,
-		age: 27,
-	});
-	assert.strictEqual(c2.label, "Big");
+// archetype review 2082: no position-only names: a player with no skill near the median is named by his best skill at its
+// tier (Role or Raw), the label tentative
+test("a player with no skill near the median is named by his best skill, tentatively, never by his position alone", () => {
+	for (const pos of ["SG", "C"] as const) {
+		const c = classifyV2(base(15), {
+			norms: DEFAULT_NORMS,
+			pos,
+			ovr: 20,
+			pot: 20,
+			age: 27,
+		});
+		assert.notMatch(c.label, /^(Guard|Wing|Forward|Big)$/, c.label);
+		// (no lean name on a position word, "Mid-Range Guard": a skill noun ("Shooting Big") is no position word)
+		assert.notMatch(c.id, /^v2:pos/, c.label);
+		assert.isBelow(c.confidence, 0.35, c.label);
+	}
 });

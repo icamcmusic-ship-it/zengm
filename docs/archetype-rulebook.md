@@ -1,5 +1,16 @@
 # Archetype judging rulebook
 
+> **Archetype review 2082 (reading 32).** The noun reading names every player by his best skill at its tier (Elite 85+ at the
+> 95th, Great 72+ at the 85th, Good 70th, Role 45th, Raw below; standings the average of league and position group, skill values
+> from skill ratings only, tools never a skill). There are no position-only or unchecked names. The word tests add tool premises,
+> re-checked every season on kept labels: Point-of-Attack / Wing Stopper lateral quickness at the 60th and perimeter D at the 70th;
+> Downhill, Cutter, Roll, Lob, Rim Runner, Rim Rocker, Vertical, Relocation, Movement speed or leaping at the 50th; Pogo leaping
+> at the 85th; Ball Hawk quickness at the 40th; rim words the sim's blocking composite at the 60th; stopper words pdef at the 55th;
+> handle words a Role-tier handle with drb at the 40th; Old-School a slow player 29+; Raw 23 and under with no Good-tier skill.
+> 2-Way: perimeter D (guards, wings) or rim protection (bigs) at the 88th with 65+, a core offensive skill at the 88th, ovr above
+> the 60th, and the tool premise. An elite word needs the elite tier of the skill it names. Details and the finding → change map:
+> `docs/archetype-formulas.md` §0.
+
 > **Audit L1 2061 (reading 31).** The noun reading's words now also pass a test on the base rating each names
 > (`v2/nouns.ts baseWordProblems`): finishing words dnk 60+ at the 65th percentile; handle words drb or shot creation at the 70th;
 > scorer and creation words (Walking-Bucket, Bucket Getter, Iso, Triple-Threat, Shot Creator) both at the 70th; rim words interior

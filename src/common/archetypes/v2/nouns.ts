@@ -24,7 +24,6 @@ import {
 	blockingValue,
 	percentileIn,
 	rimDValue,
-	rimMakeValue,
 	RQ_POINTS,
 	type RatingQuantiles,
 } from "./gateScale.ts";
@@ -67,7 +66,26 @@ export type NounKey =
 	| "rimRun"
 	| "roll"
 	| "transition"
-	| "motor";
+	| "motor"
+	// archetype review 2082: a skill of its own (touch: floaters and close shots, the small finisher's game), the sub-skills
+	// that only choose a noun or test a catalog name (SUB_SKILLS: never a family, never counted as a skill), and the tools
+	// (TOOL_KEYS, with speed, leaping, strength, length and motor: never a skill, at most one word)
+	| "touch"
+	| "pullUpJ"
+	| "spotUpJ"
+	| "range"
+	| "vision"
+	| "accuracy"
+	| "dreb"
+	| "blocks"
+	| "interiorD"
+	| "freeThrow"
+	| "veteran"
+	| "burst"
+	| "lateral"
+	| "leap"
+	| "reach"
+	| "size";
 
 // A noun clears when he is in the league's top 30% at it (the user's audit: "the skill must be in the league's top 30%
 // and one of the player's three best skills")
@@ -85,7 +103,9 @@ export const GENERIC_PCT = 0.6;
 export const TRAIT_WORD_MIN = 75;
 // Sub-ratings decide a noun's word when one leads another by this much (archcov: 10, past a sub-rating's usual change
 // from one season to the next, so the variant word doesn't flip on noise)
-export const SUB_LEAN = 10;
+// (archetype review 2082: 10 -> 6, and at every tier: "a weak shooter still has a style"; 110 labels were the plain noun
+// with one sub leading by 10+)
+export const SUB_LEAN = 6;
 // audit L1 2061: elite is a tier of the skill itself (rating ELITE_VALUE+ and the 95th percentile against both the league
 // and his position group); ovr plays no part
 export const ELITE_PCT = 0.95;
@@ -146,6 +166,23 @@ export const NOUN_DESC: Record<NounKey, NounWords> = {
 	roll: { desc: "screenRolling" },
 	transition: { desc: "transitionWord" },
 	motor: { desc: "highMotor" },
+	// archetype review 2082 (a sub-skill or tool says the word of the skill or tool it belongs to; DESC_NOUN keeps the first)
+	touch: { desc: "softTouch" },
+	pullUpJ: { desc: "pullUp" },
+	spotUpJ: { desc: "spotUp" },
+	range: { desc: "deepRange" },
+	vision: { desc: "playmaking" },
+	accuracy: { desc: "playmaking" },
+	dreb: { desc: "glass" },
+	blocks: { desc: "shotBlocking" },
+	interiorD: { desc: "postDefending" },
+	freeThrow: { desc: "foulDrawing" },
+	veteran: { desc: "veteranD" },
+	burst: { desc: "speedy" },
+	lateral: { desc: "quickFooted" },
+	leap: { desc: "highFlying" },
+	reach: { desc: "long" },
+	size: { desc: "physical" },
 };
 // The noun a descriptor says (for last season's name)
 const DESC_NOUN: Record<string, NounKey> = {};
@@ -202,10 +239,6 @@ const mean = (xs: (number | undefined)[]) => {
 // point from 50 (a nudge: the league's tables are read from ratings alone); the traits the skills read, all of them visible
 // traits (classify.ts VISIBLE_TRAITS: a hidden trait never names a player)
 export const TRAIT_NUDGE = 0.15;
-// Ratings audit 2 A2: rim-protection words need this league standing in the sim's blocking composite (gateScale.ts blockingValue);
-// below it his rim-protection standing is held at RIM_BLOCK_HOLD (under the skill ramp, cover.ts RAMP_LO)
-export const RIM_BLOCK_PCT = 0.7;
-export const RIM_BLOCK_HOLD = 0.55;
 export const SKILL_TRAITS = [
 	"offBall",
 	"handle",
@@ -225,6 +258,11 @@ const nudge = (t: Traits, k: SkillTrait) => {
 	return v === undefined ? 0 : TRAIT_NUDGE * (v - 50);
 };
 const clamp100 = (v: number) => Math.max(0, Math.min(100, v));
+// (any trait, visible or not, as the reading was given it: the veteran sub-skill's savvy)
+const numTrait = (t: Traits, k: string): number | undefined => {
+	const v = t?.[k];
+	return typeof v === "number" && Number.isFinite(v) ? v : undefined;
+};
 const NOUN_VALUE: Record<
 	NounKey,
 	{
@@ -236,28 +274,27 @@ const NOUN_VALUE: Record<
 	three: { value: (r) => r.tp, table: () => "tp" },
 	mid: { value: (r) => r.fg, table: () => "fg" },
 	post: { value: (r) => r.ins, table: () => "ins" },
-	// (ratings audit 2 A2: the at-rim make composite the game sim reads, not dnk alone: finishing words promise how well he finishes,
-	// where height counts too)
-	finish: { value: rimMakeValue, table: () => "rimMake" },
+	// (archetype review 2082: skill ratings only, mean(dnk', Contact, Finesse), dnk' = dnk; the at-rim make composite read height
+	// too, so a tall player stood high in finishing he doesn't have. Tools never make a skill)
+	finish: {
+		value: (r) => mean([r.dnk, sub(r, "con") ?? r.dnk, sub(r, "fns") ?? r.dnk]),
+		table: () => "dnk",
+	},
 	rimD: {
-		// (defensive IQ alone would make every smart defender a rim protector, and the block sub-rating a small guard who
-		// blocks well: without the expanded interior-defense rating, his size and leaping count too, sub-ratings or not.
-		// Read against its own table: gateScale.ts rimDValue)
+		// (archetype review 2082: skill ratings only, mean(Blocks, Interior D, idef); jumping and height made leapers into rim
+		// protectors who then failed the rim word's test. Read against its own table: gateScale.ts rimDValue)
 		value: rimDValue,
 		table: () => "rimD",
 	},
-	// (audit L1 2061, onBallD: perimeter D, its sub-rating and lateral quickness; defensive IQ no longer counts, so a smart
-	// slow defender is no perimeter stopper and 2-Way reads real on-ball defense)
+	// (archetype review 2082: mean(pdef, Perimeter D sub); lateral quickness is a tool (lateral): lateral and pdef are almost
+	// uncorrelated, r .05, and the average made speedsters into stoppers)
 	perimD: {
-		value: (r) =>
-			mean([r.pdef ?? r.diq, sub(r, "pdf"), sub(r, "lat") ?? r.spd]),
+		value: (r) => mean([r.pdef ?? r.diq, sub(r, "pdf")]),
 		table: (r) => (r.pdef !== undefined ? "pdef" : "diq"),
 	},
 	steal: {
-		// (without the steals sub-rating: his IQ and quickness)
-		// (audit L1 2061, production check: steals per 36 follow the steals sub and speed together, r .70 for guards
-		// against .43 for the sub alone)
-		value: (r) => mean([sub(r, "stl") ?? r.diq, r.spd]),
+		// (archetype review 2082: the steals sub alone; speed is a tool. Without the sub-rating: defensive IQ)
+		value: (r) => sub(r, "stl") ?? r.diq,
 		table: () => "diq",
 	},
 	handle: { value: (r) => r.drb, table: () => "drb" },
@@ -358,6 +395,52 @@ const NOUN_VALUE: Record<
 		value: (r) => mean([r.spd, r.dnk, sub(r, "flt") ?? r.ins]),
 		table: () => "spd",
 	},
+	// archetype review 2082: touch (floaters and close shots: the small finisher's game, which read as "post" and was vetoed on
+	// a guard); without sub-ratings, the inside rating
+	touch: {
+		value: (r) => {
+			const f = sub(r, "flt");
+			const c = sub(r, "cls");
+			return f === undefined && c === undefined ? r.ins : mean([f, c]);
+		},
+		table: () => "ins",
+	},
+	// The sub-skills (SUB_SKILLS): they choose a noun and test a catalog name, never a family of their own
+	pullUpJ: {
+		value: (r) => mean([sub(r, "tod"), sub(r, "pul"), r.dsh]) || undefined,
+		table: () => "fg",
+	},
+	spotUpJ: {
+		value: (r) => mean([sub(r, "tcs"), sub(r, "spu"), r.csh]) || undefined,
+		table: () => "tp",
+	},
+	range: { value: (r) => sub(r, "rng"), table: () => "tp" },
+	vision: { value: (r) => sub(r, "vis"), table: () => "pss" },
+	accuracy: { value: (r) => sub(r, "acc"), table: () => "pss" },
+	dreb: { value: (r) => sub(r, "drd") ?? r.dreb, table: () => "reb" },
+	blocks: { value: (r) => sub(r, "blk"), table: () => "idef" },
+	interiorD: {
+		value: (r) => sub(r, "idf") ?? r.idef,
+		table: (r) => (r.idef !== undefined ? "idef" : "diq"),
+	},
+	freeThrow: { value: (r) => r.ft, table: () => "ft" },
+	// (veteran: what he knows, oiq, diq and the veteran-savvy trait; only read from age 30, cover.ts)
+	veteran: {
+		value: (r, t) => mean([r.oiq, r.diq, numTrait(t, "veteranSavvy")]),
+		table: () => "oiq",
+	},
+	// The tools (TOOL_KEYS): read against the same norms, never a skill
+	burst: { value: (r) => sub(r, "sls") ?? r.spd, table: () => "spd" },
+	lateral: { value: (r) => sub(r, "lat") ?? r.spd, table: () => "spd" },
+	leap: {
+		value: (r) => Math.max(r.jmp, sub(r, "mxv") ?? 0),
+		table: () => "jmp",
+	},
+	reach: {
+		value: (r) => sub(r, "stj") ?? (typeof r.wng === "number" ? r.wng : r.hgt),
+		table: () => "hgt",
+	},
+	size: { value: (r) => r.hgt, table: () => "hgt" },
 	// Motor: the motor and hustle traits and endurance (only with traits: never read without them)
 	motor: {
 		value: (r, t) => {
@@ -454,6 +537,22 @@ export const NOUN_RATING: Record<NounKey, keyof ArchetypeRatings> = {
 	roll: "stre",
 	transition: "spd",
 	motor: "endu",
+	touch: "ins",
+	pullUpJ: "fg",
+	spotUpJ: "tp",
+	range: "tp",
+	vision: "pss",
+	accuracy: "pss",
+	dreb: "reb",
+	blocks: "diq",
+	interiorD: "diq",
+	freeThrow: "ft",
+	veteran: "oiq",
+	burst: "spd",
+	lateral: "spd",
+	leap: "jmp",
+	reach: "hgt",
+	size: "hgt",
 };
 // The rating at a standing among the league's players
 export const ratingAtPct = (k: string, p: number, rq?: RatingQuantiles) => {
@@ -751,7 +850,9 @@ export const wordsFit = (
 	) {
 		return false;
 	}
-	if (/Stretch/.test(name) && !BIG_POS.has(pos)) {
+	// (archetype review 2082: Stretch on wings and bigs, never on a guard: the review's Stretch Help Defender and Stretch Glass
+	// Cleaner are wings)
+	if (/Stretch/.test(name) && GUARD_POS.has(pos)) {
 		return false;
 	}
 	if (/\bFour\b/.test(name) && pos !== "F" && pos !== "PF") {
@@ -1139,6 +1240,12 @@ export type NameCtx = {
 	// a young player with upside (honest.ts hasUpside)
 	upside: boolean;
 	age?: number;
+	// archetype review 2082: whether a skill is at the elite tier (an elite word checks the skill it names)
+	eliteOf?: (k: NounKey) => boolean;
+	// the name's own skills
+	list?: readonly NounKey[];
+	// the name itself (the elite words read it)
+	name?: string;
 };
 type WordReq =
 	// each of these nouns: top 30% and among his three best
@@ -1259,11 +1366,12 @@ export const WORD_REQ: WordReq[] = [
 	},
 	{
 		re: /Two-Way|2-Way/,
-		// (archfam: his best defensive and best offensive skill both in the top 20%)
+		// (archetype review 2082: perimeter D or rim protection, and a core offensive family, at TWO_WAY_PCT2; by position,
+		// with the value floor and the ovr bar: baseWordProblems)
 		check: (c) =>
-			Math.max(...[...DEF_NOUNS].map((n) => c.pct(n))) >= 0.8 &&
-			Math.max(...[...OFFENSE].map((n) => c.pct(n))) >= 0.8,
-		why: "two ways (his best defensive and best offensive skill in the top 20%)",
+			Math.max(c.pct("perimD"), c.pct("rimD")) >= TWO_WAY_PCT2 &&
+			Math.max(...TWO_WAY_OFFENSE.map((n) => c.pct(n))) >= TWO_WAY_PCT2,
+		why: "two ways (perimeter or rim D and an offensive skill at the 88th)",
 	},
 	{
 		re: /Rim-Protect|Rim Protector|Shot-Block|Shot Blocker|Eras|Anchor|Swat|Post-Defend|Post Defender|Protector/,
@@ -1397,10 +1505,19 @@ export const WORD_REQ: WordReq[] = [
 	{ re: /High-Motor|Motor Wing|Energy Big/, nouns: ["motor"], why: "motor" },
 	// elite words (archskill, reading 29: and the development words of the older readings' names, never given now)
 	// (audit L1 2061: an elite skill, not an elite ovr; the Great shooting tier's plain "Sharpshooter" is no elite word)
+	// (archetype review 2082: per word: an elite word checks the elite tier of the skill it names, not any elite skill; the
+	// Great tier's Sharpshooter and the Deep-Range flavor are no elite words)
 	{
-		re: new RegExp(`^(?!(Spot-Up )?Sharpshooter$).*(?:${ELITE_RE.source})`),
-		check: (c) => c.eliteOvr,
-		why: "an elite skill",
+		re: ELITE_RE,
+		check: (c) => eliteWordsOk(c),
+		why: "the elite tier of the skill an elite word names",
+	},
+	// (archetype review 2082: the age words: Old-School on a slow player 29+)
+	{
+		re: /Old-School/,
+		check: (c) =>
+			(c.age ?? 0) >= 29 && c.pct("speed") < 0.5 && c.pct("leap") < 0.5,
+		why: "an old-school game (29+, speed and leaping under the 50th)",
 	},
 	// (archcov, the user's 2064 audit: "athlete with no game" with steals in the top 1%)
 	{
@@ -1409,9 +1526,15 @@ export const WORD_REQ: WordReq[] = [
 		why: "no basketball skill in the top 30%",
 	},
 	{
-		re: /\bRaw\b|Developing|Project|Late Bloomer|Lottery/,
+		re: /Developing|Project|Late Bloomer|Lottery/,
 		check: (c) => c.ovr <= 30 || c.cleared.size === 0,
 		why: "ovr 30 or below, or no skill",
+	},
+	// (archetype review 2082: Raw: 23 and under, his best skill under the Good tier)
+	{
+		re: /\bRaw\b/,
+		check: (c) => (c.age ?? 99) <= 23 && c.cleared.size === 0,
+		why: "23 or under, with no skill at the Good tier",
 	},
 ];
 // archfam: a 3-Level name needs 3PT, mid-range and finishing at this standing (cover.ts THREE_LEVEL_BAR)
@@ -1422,8 +1545,82 @@ export const JACK_CLEARED = 4;
 export const HIGH_FLYER_FINISH = 0.6;
 // (or his leaping alone at this standing)
 export const HIGH_FLYER_ALONE = 0.95;
+// archetype review 2082: 2-Way by the numbers, by position: guards and wings perimeter D at TWO_WAY_PCT2 with a value of
+// TWO_WAY_VALUE+, bigs rim protection the same; everyone a core offensive family at TWO_WAY_PCT2 and an ovr above the league's
+// TWO_WAY_OVR_PCT
+export const TWO_WAY_PCT2 = 0.88;
+export const TWO_WAY_LAT_PCT = 0.5;
+export const TWO_WAY_VALUE = 65;
+export const TWO_WAY_OVR_PCT = 0.6;
+export const TWO_WAY_OFFENSE: readonly NounKey[] = [
+	"three",
+	"mid",
+	"post",
+	"finish",
+	"handle",
+	"creator",
+	"pass",
+	"touch",
+];
+export const twoWayBy = (
+	pct: (k: NounKey) => number,
+	r: ArchetypeRatings,
+	group: PosGroup,
+	ovrPct: number | undefined,
+): boolean => {
+	const d: NounKey = group === "big" ? "rimD" : "perimD";
+	return (
+		pct(d) >= TWO_WAY_PCT2 &&
+		(nounValue(d, r) ?? 0) >= TWO_WAY_VALUE &&
+		Math.max(...TWO_WAY_OFFENSE.map((n) => pct(n))) >= TWO_WAY_PCT2 &&
+		(ovrPct === undefined || ovrPct > TWO_WAY_OVR_PCT)
+	);
+};
+// archetype review 2082: the skills an elite word names (a word not listed: any of the name's own skills, else any skill)
+const ELITE_WORD_NOUNS: [RegExp, NounKey[]][] = [
+	[/Sniper|Sharpshoot|Logo|Splash|Laser|Big Range|Deadeye/, ["three"]],
+	[/Lockdown|\bLock\b|Clamp|Eliminator/, ["perimD", "steal"]],
+	[/Eras|Obliterat|Rim Reaper|Rim-Reaping|Fortress/, ["rimD"]],
+	[
+		/Shot Creator|Shot-Creating|Ankle|Walking Bucket|Walking-Bucket|\bAce\b|\bGlide\b/,
+		["creator", "handle"],
+	],
+	[/Wizard|Architect|\bGeneral\b|Engine/, ["pass", "creator", "handle"]],
+	[/Maestro/, ["mid"]],
+	[/Pharaoh/, ["post"]],
+	[/Titan|Juggernaut/, ["reb", "rimD", "post"]],
+	[/Triple-Double/, ["pass", "reb"]],
+	[/Yamming|Force of Nature/, ["finish"]],
+];
+// (the Great tier's words: Sharpshooter as a noun, Deep-Range as a flavor; no elite word)
+const GREAT_WORDS_RE = /\b(Pull-Up |Spot-Up )?Sharpshooter$|Deep-Range/g;
+const eliteWordsOk = (c: NameCtx & { name?: string }): boolean => {
+	const name = (c.name ?? "").replace(GREAT_WORDS_RE, "");
+	if (!ELITE_RE.test(name)) {
+		return true;
+	}
+	if (!c.eliteOf) {
+		return c.eliteOvr;
+	}
+	const eliteOf = c.eliteOf;
+	let named = false;
+	for (const [re, ks] of ELITE_WORD_NOUNS) {
+		if (re.test(name)) {
+			named = true;
+			if (!ks.some((k) => eliteOf(k))) {
+				return false;
+			}
+		}
+	}
+	if (named) {
+		return true;
+	}
+	const list = (c.list ?? []).filter((k) => !ATH_KEYS.has(k));
+	return list.length > 0 ? list.some((k) => eliteOf(k)) : c.eliteOvr;
+};
 // What a name promises that he doesn't have (empty: every word fits)
-export const namePromises = (name: string, c: NameCtx): string[] => {
+export const namePromises = (name: string, c0: NameCtx): string[] => {
+	const c: NameCtx = { ...c0, name };
 	const out: string[] = [];
 	for (const w of WORD_REQ) {
 		if (!w.re.test(name)) {
@@ -1485,6 +1682,8 @@ export type SpecialCtx = {
 	ovr: number;
 	age?: number;
 	best: NounKey | undefined;
+	// archetype review 2082: his two best families (a one-skill gap name needs its skill among them)
+	top2?: readonly NounKey[];
 };
 const subGe = (r: ArchetypeRatings, a: string, ...others: string[]) =>
 	others.every((o) => (sub(r, a) ?? 0) >= (sub(r, o) ?? 0));
@@ -1503,6 +1702,11 @@ export const CUSTOM_SPECIALS: {
 	anyBest?: true;
 	// archaudit 2059: a gap name (GAP_SPECIALS), read more loosely (cover.ts GAP_EDGE)
 	gap?: true;
+	// archetype review 2082: a star name (no cap on his elite skills; cover.ts), a name whose shooting word is the
+	// family's own (3PT or mid-range, whichever names his shooting), and a catalog name that should win its close calls
+	star?: true;
+	shootAny?: true;
+	edge?: number;
 	test: (c: SpecialCtx) => boolean;
 }[] = [
 	{
@@ -1628,11 +1832,14 @@ function GAP_SPECIALS(): {
 			positions: ["PF", "FC", "C"],
 			nouns: ["post", "crafty"],
 			gap: true,
+			// (archetype review 2082: "Post Technician needs Post Moves to lead": the post-moves sub leads, 29+, slow)
 			test: (c: SpecialCtx) =>
-				(c.age ?? 0) >= GAP_VET_AGE &&
+				(c.age ?? 0) >= 29 &&
 				c.pct.post >= 0.65 &&
 				c.pct.crafty >= 0.45 &&
-				c.pct.jump <= 0.5,
+				leadSub(c.r, ["pst", "cls", "flt"]) === "pst" &&
+				c.pct.speed < 0.5 &&
+				c.pct.leap < 0.5,
 		},
 		{
 			key: "sBelowRimShotmaker", // "Below-the-Rim Shotmaker"
@@ -1724,18 +1931,15 @@ function GAP_SPECIALS(): {
 			nouns: ["three"],
 			gap: true,
 			// (audit L1 2061: the Good shooting tier only, tp 56+ at the 70th; Great and Elite shooters get their own names)
+			// (archetype review 2082: and 3PT his best or second-best family: 9 of 21 Floor Spacers named a lesser skill)
 			test: (c: SpecialCtx) =>
 				c.pct.three >= 0.7 &&
 				c.r.tp >= GOOD_MIN &&
-				!(c.r.tp >= GREAT_MIN && c.pct.three >= GREAT_PCT),
+				!(c.r.tp >= GREAT_MIN && c.pct.three >= GREAT_PCT) &&
+				(c.top2 === undefined || c.top2.includes("three")),
 		},
-		{
-			key: "sPoaStopper", // "Point-of-Attack Stopper"
-			positions: ["PG", "G", "SG", "GF"],
-			nouns: ["perimD"],
-			gap: true,
-			test: (c: SpecialCtx) => c.pct.perimD >= 0.7 && !c.eliteOvr,
-		},
+		// (archetype review 2082: the Point-of-Attack Stopper gap name is retired: the perimeter-D noun names him, with the
+		// skill noun's test, perimeter D his and lateral quickness at the 60th, nouns.ts SKILL_NOUNS)
 		{
 			key: "sSparkPlug", // "Spark Plug"
 			positions: ["PG", "G", "SG"],
@@ -2030,6 +2234,28 @@ function USER_SPECIALS_2(): {
 export const GOOD_MIN = 56;
 export const GREAT_MIN = 72;
 export const GREAT_PCT = 0.85;
+// archetype review 2082: every named skill has a tier, from that skill alone: Elite (value ELITE_VALUE+ at the ELITE_PCT
+// standing), Great (GREAT_MIN+ at GREAT_PCT), Good (the STRONG_BAR standing), Role (ROLE_PCT), Raw (below). The tier chooses
+// the noun (Elite and Great change it: Sniper > Sharpshooter > Shooter) and the confidence; it never gates the name.
+export const ROLE_PCT = 0.45;
+export type SkillTier = "elite" | "great" | "good" | "role" | "raw";
+export const skillTier = (
+	k: NounKey,
+	p: number,
+	r: ArchetypeRatings,
+	t?: Record<string, number>,
+): SkillTier => {
+	const v = nounValue(k, r, t) ?? 0;
+	return p >= ELITE_PCT && v >= ELITE_VALUE
+		? "elite"
+		: p >= GREAT_PCT && v >= GREAT_MIN
+			? "great"
+			: p >= STRONG_BAR
+				? "good"
+				: p >= ROLE_PCT
+					? "role"
+					: "raw";
+};
 const great = (c: SpecialCtx, k: NounKey) =>
 	c.pct[k] >= GREAT_PCT && (nounValue(k, c.r, c.traits) ?? 0) >= GREAT_MIN;
 const elite = (c: SpecialCtx, k: NounKey) =>
@@ -2043,6 +2269,7 @@ function AUDIT_L1_SPECIALS(): {
 	key: string;
 	positions: readonly Pos[];
 	nouns: NounKey[];
+	edge?: number;
 	test: (c: SpecialCtx) => boolean;
 }[] {
 	const ALL: Pos[] = ["PG", "G", "SG", "GF", "SF", "F", "PF", "FC", "C"];
@@ -2087,6 +2314,8 @@ function AUDIT_L1_SPECIALS(): {
 			key: "s5CompleteShooter",
 			positions: ALL,
 			nouns: ["three", "mid"],
+			// (archetype review 2082: the catalog's name should win over a lesser shooting name)
+			edge: 0.15,
 			test: (c) => c.r.tp >= 85 && c.r.fg >= 85 && c.pct.three >= 0.85,
 		},
 		{
@@ -2154,16 +2383,279 @@ function AUDIT_L1_SPECIALS(): {
 			key: "s5TwoWayPostAnchor",
 			positions: BIGS,
 			nouns: ["post", "rimD"],
+			edge: 0.15,
 			test: (c) => great(c, "post") && great(c, "rimD"),
 		},
 		{
 			key: "s5TableSetter",
 			positions: ALL,
 			nouns: ["pass"],
-			test: (c) => great(c, "pass") && s0(c, "acc") >= 80 && s0(c, "sec") >= 80,
+			// (archetype review 2082: "Table Setter at Great with Ball Security 80+"; accuracy 80+ or leading vision)
+			edge: 0.1,
+			test: (c) =>
+				great(c, "pass") &&
+				(s0(c, "acc") >= 80 || s0(c, "acc") >= s0(c, "vis")) &&
+				Math.max(s0(c, "sec"), c.r.bsc ?? 0) >= 80,
 		},
 	];
 }
+// archetype review 2082: the names that fill the gaps the review found (grammar.ts registers them). Standings are the averaged
+// league/position standings; "Great" and "Elite" the skill tiers; every word's premise is still re-tested (baseWordProblems).
+function REVIEW_2082_SPECIALS(): {
+	key: string;
+	positions: readonly Pos[];
+	nouns: NounKey[];
+	gap?: true;
+	anyBest?: true;
+	star?: true;
+	shootAny?: true;
+	test: (c: SpecialCtx) => boolean;
+}[] {
+	const ALL: Pos[] = ["PG", "G", "SG", "GF", "SF", "F", "PF", "FC", "C"];
+	const GUARDS: Pos[] = ["PG", "G", "SG"];
+	const WINGS: Pos[] = ["GF", "SF", "F"];
+	const BIGS: Pos[] = ["PF", "FC", "C"];
+	const G_W: Pos[] = [...GUARDS, ...WINGS];
+	const creation = (c: SpecialCtx) => Math.max(c.pct.handle, c.pct.creator);
+	// (the age words' veteran: 31+, speed and leaping both under the 35th)
+	const vet = (c: SpecialCtx) => slowVet(c);
+	const core = (c: SpecialCtx) =>
+		Math.max(
+			...(
+				["three", "mid", "post", "finish", "handle", "creator", "pass"] as const
+			).map((k) => c.pct[k]),
+		);
+	const offFams = (c: SpecialCtx, min: number) =>
+		[
+			Math.max(c.pct.three, c.pct.mid),
+			c.pct.post,
+			c.pct.finish,
+			creation(c),
+			c.pct.pass,
+		].filter((p) => p >= min).length;
+	return [
+		// Athletes with no skill to name (the tools name them; each still needs the skill its words say)
+		{
+			key: "s6JetSlasher",
+			positions: G_W,
+			nouns: ["finish", "speed"],
+			gap: true,
+			test: (c) =>
+				c.pct.speed >= ATH_WORD_BAR &&
+				c.pct.burst >= 0.9 &&
+				c.r.spd >= ATH_FLOOR &&
+				c.pct.finish >= 0.6 &&
+				c.r.dnk >= FINISH_BASE_MIN &&
+				c.pct.handle >= 0.5,
+		},
+		{
+			key: "s6JetPullUp",
+			positions: G_W,
+			nouns: ["mid", "speed"],
+			gap: true,
+			test: (c) =>
+				c.pct.speed >= ATH_WORD_BAR &&
+				c.r.spd >= ATH_FLOOR &&
+				c.pct.pullUpJ >= 0.75 &&
+				c.pct.mid >= 0.5,
+		},
+		{
+			key: "s6HighFlyingFinisher",
+			positions: ALL,
+			nouns: ["finish", "leap"],
+			gap: true,
+			test: (c) =>
+				c.pct.leap >= ATH_WORD_BAR &&
+				Math.max(c.r.jmp, s0(c, "mxv")) >= ATH_FLOOR &&
+				c.pct.finish >= 0.7 &&
+				c.r.dnk >= FINISH_BASE_MIN,
+		},
+		{
+			key: "s6RawAthlete",
+			positions: ALL,
+			nouns: ["speed", "leap"],
+			gap: true,
+			test: (c) =>
+				(c.age ?? 99) <= 23 &&
+				Math.max(c.pct.speed, c.pct.leap) >= 0.9 &&
+				core(c) < 0.6,
+		},
+		{
+			key: "s6PogoRimProtector",
+			positions: ["GF", "SF", "F", ...BIGS],
+			nouns: ["rimD", "leap"],
+			gap: true,
+			test: (c) =>
+				c.pct.leap >= 0.85 &&
+				c.pct.reach >= 0.85 &&
+				c.pct.blocks >= 0.7 &&
+				c.pct.rimD >= 0.7,
+		},
+		// Two-skill combinations with no name before
+		{
+			key: "s6PullUpPlaymaker",
+			positions: G_W,
+			nouns: ["three", "pass"],
+			shootAny: true,
+			test: (c) => c.pct.pullUpJ >= 0.8 && c.pct.pass >= 0.8,
+		},
+		{
+			key: "s6TwoWayLeadGuard",
+			positions: GUARDS,
+			nouns: ["handle", "perimD"],
+			test: (c) =>
+				creation(c) >= 0.85 &&
+				c.pct.perimD >= 0.85 &&
+				(nounValue("perimD", c.r) ?? 0) >= TWO_WAY_VALUE,
+		},
+		{
+			key: "s6ShiftyLeadGuard",
+			positions: GUARDS,
+			nouns: ["handle", "pass"],
+			test: (c) =>
+				c.pct.handle >= 0.8 &&
+				c.pct.vision >= 0.8 &&
+				s0(c, "hnd") >= s0(c, "crt"),
+		},
+		{
+			key: "s6AthleticPointGuard",
+			positions: ["PG", "G"],
+			nouns: ["perimD", "speed", "leap"],
+			gap: true,
+			test: (c) =>
+				c.pct.perimD >= 0.85 &&
+				c.pct.speed >= 0.85 &&
+				c.pct.leap >= 0.85 &&
+				c.pct.pass >= 0.6,
+		},
+		{
+			key: "s6StretchHelpDefender",
+			positions: ["SF", "F", "PF"],
+			nouns: ["three", "rimD"],
+			test: (c) =>
+				great(c, "three") && Math.max(c.pct.interiorD, c.pct.blocks) >= 0.8,
+		},
+		{
+			key: "s6StretchGlassCleaner",
+			positions: ["SF", "F", ...BIGS],
+			nouns: ["three", "reb"],
+			test: (c) => c.pct.three >= 0.8 && c.pct.reb >= 0.8,
+		},
+		{
+			key: "s6SwitchableShotBlocker",
+			positions: ["GF", "SF", "F", ...BIGS],
+			nouns: ["rimD", "perimD"],
+			test: (c) =>
+				c.pct.blocks >= 0.85 && c.pct.perimD >= 0.85 && c.pct.lateral >= 0.5,
+		},
+		{
+			key: "s6ElbowBig",
+			positions: BIGS,
+			nouns: ["mid"],
+			test: (c) => c.pct.mid >= 0.75 && s0(c, "spu") >= s0(c, "pul"),
+		},
+		{
+			key: "s6SpotUpMidShooter",
+			positions: G_W,
+			nouns: ["mid"],
+			test: (c) => c.pct.mid >= 0.8 && s0(c, "spu") >= 85,
+		},
+		{
+			key: "s6BoardCrasher",
+			positions: G_W,
+			nouns: ["reb"],
+			test: (c) => c.pct.reb >= 0.75,
+		},
+		{
+			key: "s6GrabAndGo",
+			positions: G_W,
+			nouns: ["reb", "handle"],
+			test: (c) => c.pct.reb >= 0.8 && creation(c) >= 0.8,
+		},
+		// Veterans (31+, speed and leaping under the 35th unless noted)
+		{
+			key: "s6OldSchoolStretchBig",
+			positions: BIGS,
+			nouns: ["three", "post"],
+			gap: true,
+			test: (c) => vet(c) && great(c, "three") && c.pct.post >= 0.8,
+		},
+		{
+			key: "s6OldSchoolPostScorer",
+			positions: BIGS,
+			nouns: ["post"],
+			gap: true,
+			test: (c) =>
+				vet(c) &&
+				c.pct.post >= 0.75 &&
+				leadSub(c.r, ["pst", "cls", "flt"]) === "pst",
+		},
+		{
+			key: "s6VeteranPaintAnchor",
+			positions: BIGS,
+			nouns: ["rimD", "reb"],
+			gap: true,
+			test: (c) => vet(c) && c.pct.rimD >= 0.8 && c.pct.reb >= 0.8,
+		},
+		{
+			key: "s6VeteranFloorGeneral",
+			positions: G_W,
+			nouns: ["pass"],
+			gap: true,
+			// (no tool test)
+			test: (c) =>
+				(c.age ?? 0) >= VET_AGE &&
+				c.pct.pass >= 0.8 &&
+				c.r.oiq >= 75 &&
+				trOf(c, "veteranSavvy") >= 65,
+		},
+		{
+			key: "s6VeteranPointForward",
+			positions: ["GF", "SF", "F", "PF"],
+			nouns: ["pass", "handle"],
+			gap: true,
+			// (no tool test)
+			test: (c) =>
+				(c.age ?? 0) >= VET_AGE &&
+				c.pct.pass >= 0.75 &&
+				creation(c) >= 0.75 &&
+				trOf(c, "veteranSavvy") >= 55,
+		},
+		{
+			key: "s6ProfessionalShooter",
+			positions: G_W,
+			nouns: ["three"],
+			gap: true,
+			test: (c) =>
+				(c.age ?? 0) >= VET_AGE &&
+				c.pct.three >= 0.75 &&
+				trOf(c, "shotDiscipline") >= 65 &&
+				trOf(c, "consistency") >= 60,
+		},
+		// Star names: a top-5% player with 4+ offensive families at the 90th
+		{
+			key: "s6OffensiveEngine",
+			positions: [...GUARDS, "FC", "C"],
+			nouns: ["pass", "creator"],
+			anyBest: true,
+			star: true,
+			test: (c) =>
+				(c.ovrPct ?? 0) >= STAR_OVR_PCT &&
+				offFams(c, 0.9) >= 4 &&
+				c.pct.pass >= 0.85,
+		},
+		{
+			key: "s6DoItAllWing",
+			positions: ["GF", "SF", "F", "PF"],
+			nouns: ["three", "finish", "handle"],
+			anyBest: true,
+			star: true,
+			test: (c) => (c.ovrPct ?? 0) >= STAR_OVR_PCT && offFams(c, 0.9) >= 4,
+		},
+	];
+}
+// archetype review 2082: a star: ovr in the league's top 5%
+export const STAR_OVR_PCT = 0.95;
 function SKILL_SPECIALS(): {
 	key: string;
 	positions: readonly Pos[];
@@ -2175,6 +2667,7 @@ function SKILL_SPECIALS(): {
 	const tv = (c: SpecialCtx, k: string) => c.traits?.[k] ?? -Infinity;
 	return [
 		...AUDIT_L1_SPECIALS(),
+		...REVIEW_2082_SPECIALS(),
 		{
 			key: "s4Pterodactyl",
 			positions: ["GF", "SF", "F", "PF", "FC", "C"],
@@ -2212,8 +2705,8 @@ function SKILL_SPECIALS(): {
 			key: "s4RelocationSniper",
 			positions: G_F,
 			nouns: ["cut", "three"],
-			test: ({ pct, eliteOvr }) =>
-				eliteOvr && pct.three >= ELITE_PCT && pct.cut >= 0.85,
+			// (archetype review 2082: Sniper names his three, not any elite skill)
+			test: (c) => elite(c, "three") && c.pct.cut >= 0.85,
 		},
 		{
 			key: "s4OneThroughFour",
@@ -3038,69 +3531,177 @@ export type SkillNounCtx = {
 	elite: (k: NounKey) => boolean;
 	rq?: RatingQuantiles;
 	traits?: Record<string, number>;
+	// archetype review 2082: his age and position (the age words, and the words a position rules out)
+	age?: number;
+	pos?: Pos;
 };
 type SkillNoun = { key: string; ok?: (c: SkillNounCtx) => boolean };
 const leadOver = (a: number, b: number) => a - b >= SUB_LEAN;
+// archetype review 2082: a veteran whose legs are gone: 31+ with speed and leaping both under VET_SLOW_PCT (the age words:
+// a post name turns Old-School, a finishing name Crafty, a stopper name Positional)
+export const VET_AGE = 31;
+export const VET_SLOW_PCT = 0.35;
+export const slowVet = (c: {
+	age?: number;
+	pct: Record<NounKey, number> | ((k: NounKey) => number);
+}) => {
+	const p = (k: NounKey) =>
+		typeof c.pct === "function" ? c.pct(k) : (c.pct[k] ?? 0);
+	return (
+		(c.age ?? 0) >= VET_AGE &&
+		p("speed") < VET_SLOW_PCT &&
+		p("leap") < VET_SLOW_PCT
+	);
+};
+// A stopper's feet: lateral quickness at this standing (Point-of-Attack Stopper, Wing Stopper); under it, a Positional
+// Defender
+export const STOPPER_LAT_PCT = 0.6;
+const greatSkill = (c: SkillNounCtx, k: NounKey) =>
+	c.pct[k] >= GREAT_PCT && (nounValue(k, c.r, c.traits) ?? 0) >= GREAT_MIN;
+const lead = (c: SkillNounCtx, keys: string[]) => leadSub(c.r, keys);
+const subOf = (c: SkillNounCtx, k: string) => sub(c.r, k) ?? 0;
+// archetype review 2082: the noun of each skill, chosen at every tier by its tier (Elite and Great change the noun: Sniper >
+// Sharpshooter > Shooter), its sub-ratings (one sub leading its sibling by SUB_LEAN), his tools and his age. The first that
+// fits is his; the last is the plain noun.
 export const SKILL_NOUNS: Partial<Record<NounKey, SkillNoun[]>> = {
 	three: [
+		// (bigs: Pick-and-Pop Big -> Stretch Big -> Stretch Five Sniper by tier)
+		{
+			key: "kStretchFiveSniper",
+			ok: (c) =>
+				c.group === "big" &&
+				(c.pos === "FC" || c.pos === "C") &&
+				c.elite("three"),
+		},
+		{
+			key: "kStretchBig",
+			ok: (c) => c.group === "big" && greatSkill(c, "three"),
+		},
+		{
+			key: "kPickPopBig",
+			ok: (c) => c.group === "big" && (c.traits?.screen ?? 0) >= 50,
+		},
+		{ key: "kShootingBig", ok: (c) => c.group === "big" },
+		{ key: "kSniper", ok: (c) => c.elite("three") },
+		{
+			key: "kPullUpSharpshooter",
+			ok: (c) => greatSkill(c, "three") && lead(c, ["tcs", "tod"]) === "tod",
+		},
+		{
+			key: "kSpotUpSharpshooter",
+			ok: (c) => greatSkill(c, "three") && lead(c, ["tcs", "tod"]) === "tcs",
+		},
 		// (audit L1 2061: the Great tier, tp 72+ at the 85th; the elite shooters have their own names)
 		{
 			key: "kSharpshooter",
-			ok: (c) => c.pct.three >= GREAT_PCT && c.r.tp >= GREAT_MIN,
+			ok: (c) => greatSkill(c, "three"),
+		},
+		// (the range sub over his 3PT by SUB_LEAN: a deep shooter)
+		{
+			key: "kDeepRangeShooter",
+			ok: (c) => subOf(c, "rng") - c.r.tp >= SUB_LEAN,
+		},
+		// (a catch-and-shoot shooter who moves without the ball: the off-ball trait 65+, and the legs, speed at the 50th)
+		{
+			key: "kMovementShooter",
+			ok: (c) =>
+				lead(c, ["tcs", "tod"]) === "tcs" &&
+				(c.traits?.offBall ?? 0) >= 65 &&
+				c.pct.speed >= 0.5,
 		},
 		{
 			key: "kSpotUpShooter",
-			ok: (c) => leadSub(c.r, ["tcs", "tod"]) === "tcs",
+			ok: (c) => lead(c, ["tcs", "tod"]) === "tcs",
 		},
 		{
 			key: "kPullUpShooter",
-			ok: (c) => leadSub(c.r, ["tcs", "tod"]) === "tod",
+			ok: (c) => lead(c, ["tcs", "tod"]) === "tod",
 		},
 		{ key: "kShooter" },
 	],
 	mid: [
 		{
 			key: "kPullUpArtist",
-			ok: (c) => leadSub(c.r, ["pul", "spu"]) === "pul" && c.pct.mid >= 0.7,
+			ok: (c) => lead(c, ["pul", "spu"]) === "pul",
+		},
+		{
+			key: "kElbowShooter",
+			ok: (c) => lead(c, ["pul", "spu"]) === "spu",
 		},
 		{ key: "kMidShooter" },
 	],
 	post: [
 		{
-			key: "kCloseScorer",
+			key: "kPostBully",
 			ok: (c) =>
-				c.group !== "big" && leadSub(c.r, ["pst", "cls", "flt"]) === "cls",
+				lead(c, ["pst", "cls", "flt"]) === "pst" && c.pct.strength >= 0.85,
+		},
+		{ key: "kOldSchoolPost", ok: (c) => slowVet(c) },
+		{
+			key: "kBackToBasket",
+			ok: (c) => lead(c, ["pst", "cls", "flt"]) === "pst",
 		},
 		{
-			key: "kTouchScorer",
-			ok: (c) =>
-				c.group !== "big" && leadSub(c.r, ["pst", "cls", "flt"]) === "flt",
+			key: "kHookShot",
+			ok: (c) => c.group === "big" && lead(c, ["pst", "cls", "flt"]) === "flt",
 		},
 		{ key: "kPostScorer" },
 	],
+	touch: [
+		{
+			key: "kFloaterSpecialist",
+			ok: (c) => c.group !== "big" && subOf(c, "flt") >= subOf(c, "cls"),
+		},
+		{
+			key: "kCloseScorer",
+			ok: (c) => lead(c, ["cls", "flt"]) === "cls",
+		},
+		{ key: "kTouchScorer" },
+	],
 	finish: [
+		{
+			key: "kLobThreat",
+			ok: (c) =>
+				c.group === "big" && subOf(c, "mxv") >= 70 && c.pct.speed >= 0.5,
+		},
+		{
+			key: "kCraftyFinisher",
+			ok: (c) =>
+				slowVet(c) ||
+				(lead(c, ["con", "fns"]) === "fns" &&
+					(c.group === "big" || (c.age ?? 0) >= VET_AGE)),
+		},
+		{
+			key: "kBruisingFinisher",
+			ok: (c) =>
+				c.group === "big" &&
+				lead(c, ["con", "fns"]) === "con" &&
+				c.pct.strength >= ATH_WORD_BAR &&
+				c.r.stre >= ATH_FLOOR,
+		},
 		{
 			key: "kBulldozer",
 			ok: (c) =>
-				leadSub(c.r, ["con", "fns", "flt"]) === "con" &&
+				c.group !== "big" &&
+				lead(c, ["con", "fns", "flt"]) === "con" &&
 				c.pct.strength >= ATH_WORD_BAR,
 		},
 		{
-			key: "kContactFinisher",
-			ok: (c) => leadSub(c.r, ["con", "fns", "flt"]) === "con",
+			key: "kPowerFinisher",
+			ok: (c) => lead(c, ["con", "fns"]) === "con",
 		},
 		{
-			key: "kAcroFinisher",
-			ok: (c) => leadSub(c.r, ["con", "fns", "flt"]) === "fns",
+			key: "kFinesseFinisher",
+			ok: (c) => lead(c, ["con", "fns"]) === "fns",
 		},
 		{
 			key: "kTouchFinisher",
-			ok: (c) => leadSub(c.r, ["con", "fns", "flt"]) === "flt",
+			ok: (c) => lead(c, ["con", "fns", "flt"]) === "flt",
 		},
 		{ key: "kFinisher" },
 	],
 	rimRun: [
-		{ key: "kLobThreat", ok: (c) => c.pct.jump >= ATH_WORD_BAR },
+		{ key: "kLobThreat", ok: (c) => c.pct.leap >= ATH_WORD_BAR },
 		{ key: "kRimRunner" },
 	],
 	foulDraw: [
@@ -3116,19 +3717,19 @@ export const SKILL_NOUNS: Partial<Record<NounKey, SkillNoun[]>> = {
 		},
 		{ key: "kFoulMagnet" },
 	],
-	cut: [
-		{
-			key: "kMovementShooter",
-			ok: (c) =>
-				leadOver(sub(c.r, "spu") ?? c.r.fg, c.r.dnk) &&
-				c.pct.three >= SKILL_BAR,
-		},
-		{ key: "kBackdoorCutter" },
-	],
+	cut: [{ key: "kBackdoorCutter" }],
 	rimD: [
 		{
 			key: "kShotBlocker",
-			ok: (c) => leadSub(c.r, ["blk", "idf"]) === "blk",
+			ok: (c) => lead(c, ["blk", "idf"]) === "blk",
+		},
+		{
+			key: "kPostDefender",
+			ok: (c) => c.group === "big" && lead(c, ["blk", "idf"]) === "idf",
+		},
+		{
+			key: "kInteriorHelper",
+			ok: (c) => c.group !== "big" && lead(c, ["blk", "idf"]) === "idf",
 		},
 		{ key: "kRimProtector" },
 	],
@@ -3143,32 +3744,73 @@ export const SKILL_NOUNS: Partial<Record<NounKey, SkillNoun[]>> = {
 	],
 	perimD: [
 		{ key: "kLockdownDefender", ok: (c) => c.elite("perimD") },
+		// (archetype review 2082: the stopper words test the feet: lateral quickness at STOPPER_LAT_PCT; a slow veteran or a
+		// defender without the feet is a Positional Defender)
+		{
+			key: "kPositionalDefender",
+			ok: (c) =>
+				c.group !== "big" && (slowVet(c) || c.pct.lateral < STOPPER_LAT_PCT),
+		},
+		// (archetype review 2082: "Point-of-Attack: perimeter D at the 70th and Lateral at the 60th"; under the Good tier, the
+		// plain Perimeter Defender)
+		{
+			key: "kPoaStopper",
+			ok: (c) => c.group === "guard" && c.pct.perimD >= STRONG_BAR,
+		},
+		{
+			key: "kWingStopper",
+			ok: (c) => c.group === "wing" && c.pct.perimD >= STRONG_BAR,
+		},
 		{ key: "kLengthDefender", ok: (c) => c.pct.length >= ATH_WORD_BAR },
 		{ key: "kPerimDefender" },
 	],
 	steal: [{ key: "kBallHawk" }],
 	switchD: [{ key: "kSwitchDefender" }],
-	handle: [{ key: "kBallHandler" }],
+	handle: [
+		{ key: "kShiftyHandler", ok: (c) => lead(c, ["hnd", "sec"]) === "hnd" },
+		{ key: "kSteadyHandler", ok: (c) => lead(c, ["hnd", "sec"]) === "sec" },
+		{ key: "kBallHandler" },
+	],
 	creator: [
 		{
 			key: "kShotCreator",
 			ok: (c) => {
 				const crt = sub(c.r, "crt");
-				return crt === undefined || pctOf("drb", crt, c.rq) >= NOUN_CLEAR;
+				return (
+					crt === undefined ||
+					(pctOf("drb", crt, c.rq) >= NOUN_CLEAR &&
+						crt >= (sub(c.r, "hnd") ?? 0))
+				);
 			},
 		},
+		{ key: "kShiftyHandler", ok: (c) => lead(c, ["hnd", "sec"]) === "hnd" },
+		{ key: "kSteadyHandler", ok: (c) => lead(c, ["hnd", "sec"]) === "sec" },
 		{ key: "kBallHandler" },
 	],
 	secure: [{ key: "kMistakeFree" }],
 	pass: [
-		{ key: "kVisionary", ok: (c) => leadSub(c.r, ["vis", "acc"]) === "vis" },
+		{
+			key: "kVisionaryPlaymaker",
+			ok: (c) => lead(c, ["vis", "acc"]) === "vis",
+		},
 		{
 			key: "kPrecisionPasser",
-			ok: (c) => leadSub(c.r, ["vis", "acc"]) === "acc",
+			ok: (c) => lead(c, ["vis", "acc"]) === "acc",
 		},
 		{ key: "kPasser" },
 	],
-	reb: [{ key: "kRebounder" }],
+	reb: [
+		{ key: "kGlassCrasher", ok: (c) => lead(c, ["orb", "drd"]) === "orb" },
+		{
+			key: "kBoxoutBig",
+			ok: (c) => c.group === "big" && lead(c, ["orb", "drd"]) === "drd",
+		},
+		{
+			key: "kBoxoutRebounder",
+			ok: (c) => lead(c, ["orb", "drd"]) === "drd",
+		},
+		{ key: "kRebounder" },
+	],
 	oreb: [{ key: "kGlassCrasher" }],
 	roll: [
 		{ key: "kShortRoll", ok: (c) => c.pct.pass >= STRONG_BAR },
@@ -3295,6 +3937,37 @@ export const defLabelNouns = (label: string | undefined): NounKey[] => {
 	}
 	return /Hawk|Menace|Interceptor/.test(base) ? ["steal"] : [];
 };
+// archetype review 2082: stickiness is on the family: the family last season's label led with (its first named skill)
+export const prevLeadFamily = (x: NounInput): NounKey | undefined => {
+	const pm = prevMainOf(x, x.pos);
+	if (!pm) {
+		return undefined;
+	}
+	const first = (ns: readonly NounKey[]) => {
+		const n = ns.find((k) => !ATH_KEYS.has(k) && k !== "crafty");
+		return n === undefined ? undefined : familyOf(n);
+	};
+	switch (pm.kind) {
+		case "special":
+			return first(pm.sp.nouns);
+		case "custom":
+			return pm.c.anyBest ? undefined : first(pm.c.nouns);
+		case "composed": {
+			const k = SKILL_ROLE_NOUN.get(pm.role);
+			if (k) {
+				return familyOf(k);
+			}
+			const e = END_WORDS.find((w) => w.key === pm.role);
+			const ns = pm.descs
+				.filter((d) => d !== "twoWay")
+				.map((d) => nounOfDesc(d))
+				.filter((n): n is NounKey => n !== undefined);
+			return first(e?.covers ? [...ns, e.covers] : ns);
+		}
+		default:
+			return undefined;
+	}
+};
 export const prevMainOf = (x: NounInput, pos: Pos): PrevMain | undefined => {
 	const id = x.prev?.id;
 	if (!id) {
@@ -3387,6 +4060,50 @@ export const ATH_KEYS: ReadonlySet<NounKey> = new Set([
 	"length",
 	"transition",
 	"motor",
+	// archetype review 2082: the tools table (never a skill; a word at most): burst, lateral quickness, leaping (jmp or max
+	// vertical), reach and size
+	"burst",
+	"lateral",
+	"leap",
+	"reach",
+	"size",
+	// (and the sub-skills: they choose a noun or test a catalog name, never a skill of their own: SUB_SKILLS)
+	"pullUpJ",
+	"spotUpJ",
+	"range",
+	"vision",
+	"accuracy",
+	"dreb",
+	"blocks",
+	"interiorD",
+	"freeThrow",
+	"veteran",
+]);
+// archetype review 2082: the sub-skills (in ATH_KEYS so nothing counts them as a skill; never a word of their own)
+export const SUB_SKILLS: ReadonlySet<NounKey> = new Set([
+	"pullUpJ",
+	"spotUpJ",
+	"range",
+	"vision",
+	"accuracy",
+	"dreb",
+	"blocks",
+	"interiorD",
+	"freeThrow",
+	"veteran",
+]);
+// The tools of the review (the reading-29 modifiers and the new ones)
+export const TOOL_KEYS: ReadonlySet<NounKey> = new Set([
+	"speed",
+	"jump",
+	"strength",
+	"length",
+	"motor",
+	"burst",
+	"lateral",
+	"leap",
+	"reach",
+	"size",
 ]);
 // An athletic noun leads a name (no basketball skill clears) from this standing
 export const ATH_LEAD_BAR = 0.7;
@@ -3498,19 +4215,12 @@ const coverScoresOf = (
 			const l = gv ?? (lt ? percentileIn(lt, s.value) : s.pct);
 			const t = groupTable(group, s.key, ng);
 			const g0 = gv ?? (t ? percentileIn(t, s.value) : l);
-			let league = Math.max(0, Math.min(1, l + shift));
+			const league = Math.max(0, Math.min(1, l + shift));
 			const g = Math.max(0, Math.min(1, g0 + shift));
-			// Ratings audit 2 A2: rim protection needs a league standing (not his group's) in the sim's blocking composite: below
-			// RIM_BLOCK_PCT his rim-protection standing is held under the skill ramp, so no rim word names a wing who blocks no more than
-			// an average wing
-			if (
-				s.key === "rimD" &&
-				gv === undefined &&
-				pctOf("blkC", blockingValue(r), rq) + shift < RIM_BLOCK_PCT
-			) {
-				league = Math.min(league, RIM_BLOCK_HOLD);
-			}
-			return { ...s, league, group: g, pct: Math.min(league, g) };
+			// (archetype review 2082: the standing is the average of the two, not the lower: the minimum made a skill count only
+			// when it beat both tables, and sent most players to the fallback. The rim hold of ratings audit 2 is gone with the
+			// tools out of the rim-protection value)
+			return { ...s, league, group: g, pct: (league + g) / 2 };
 		})
 		.sort(byCover());
 };
@@ -3562,7 +4272,8 @@ export const familyRep = (
 				? "creator"
 				: "handle"
 			: head === "perimD"
-				? pct("steal") > pct("perimD")
+				? // (archetype review 2082: Ball Hawk only when steals lead perimeter D by STEAL_LEAD)
+					pct("steal") >= pct("perimD") + STEAL_LEAD
 					? "steal"
 					: "perimD"
 				: head;
@@ -3578,6 +4289,8 @@ export const familyRep = (
 	}
 	return rep;
 };
+// archetype review 2082: steals name the perimeter-D family only with this lead over perimeter D
+export const STEAL_LEAD = 0.1;
 // archskill (reading 29): the new skills in an old family (they name it only with a clear lead, NEW_MEMBER_EDGE: familyRep)
 export const NEW_MEMBER_EDGE = 0.15;
 const NEW_MEMBERS: Partial<Record<NounKey, NounKey[]>> = {
@@ -3605,12 +4318,17 @@ export const NEW_NOUNS: ReadonlySet<NounKey> = new Set([
 	"roll",
 	"transition",
 	"motor",
+	// archetype review 2082: touch reads ratings post scoring also reads
+	"touch",
 ]);
 // (the skills of reading 28: what the catalog's and the user's names count, "8 skills in the top 30%", read on)
+// (archetype review 2082: never a tool or sub-skill)
 export const OLD_NOUNS: readonly NounKey[] = NOUNS.filter(
-	(n) => !NEW_NOUNS.has(n),
+	(n) =>
+		!NEW_NOUNS.has(n) &&
+		!(ATH_KEYS.has(n) && !["speed", "jump", "strength"].includes(n)),
 );
-export const NEW_OWN: ReadonlySet<NounKey> = new Set(["foulDraw"]);
+export const NEW_OWN: ReadonlySet<NounKey> = new Set(["foulDraw", "touch"]);
 export const leadEdgeOf = (k: NounKey) =>
 	k === "mid" || k === "crafty" ? LEAD_EDGE : NEW_OWN.has(k) ? NEW_EDGE : 0;
 // His basketball skills that clear their bar, best first, one per family (its naming word, at the family's standing);
@@ -3645,10 +4363,29 @@ export const coverSkills = (
 	}
 	const fav = (k: NounKey) =>
 		familyMembers(familyOf(k)).some((m) => favored?.has(m));
-	return out.sort(
-		byCover((s) => s.pct - leadEdgeOf(s.key) + (fav(s.key) ? STICK_TIE : 0)),
+	const sorted = out.sort(
+		byCover(
+			(s) =>
+				s.pct -
+				leadEdgeOf(s.key) +
+				(fav(s.key) ? STICK_TIE : 0) +
+				(SIM_FIRST.has(familyOf(s.key)) ? SIM_TIE : 0),
+		),
 	);
+	// (archetype review 2082: foul drawing, the sim's weakest lever, never leads a name)
+	if (sorted.length > 1 && sorted[0]!.key === "foulDraw") {
+		sorted.splice(1, 0, sorted.shift()!);
+	}
+	return sorted;
 };
+// archetype review 2082: a small tie-break toward the skills the sim values most (3PT, finishing, perimeter and rim D)
+export const SIM_TIE = 0.01;
+export const SIM_FIRST: ReadonlySet<NounKey> = new Set([
+	"three",
+	"finish",
+	"perimD",
+	"rimD",
+]);
 
 export type CoverCtx = {
 	// standing (lower of league and position) and league standing
@@ -3671,6 +4408,9 @@ export type CoverCtx = {
 	r?: ArchetypeRatings;
 	pos?: Pos;
 	rq?: RatingQuantiles;
+	// archetype review 2082: his ovr's league standing (2-Way's ovr bar), and the elite tier of each skill
+	ovrPct?: number;
+	eliteOf?: (k: NounKey) => boolean;
 };
 export const coverCtxOf = (x: NounInput): CoverCtx => {
 	const scores = coverScores(x.r, x.pos, x.rq, x.ng, x.slack, x.traits);
@@ -3703,6 +4443,10 @@ export const coverCtxOf = (x: NounInput): CoverCtx => {
 		upside: hasUpside(x),
 		age: x.age,
 		...(crt === undefined ? {} : { crtPct: pctOf("drb", crt, x.rq) }),
+		...(x.ovr === undefined ? {} : { ovrPct: pctOf("ovr", x.ovr, x.rq) }),
+		eliteOf: (k: NounKey) =>
+			eliteSkillOk(k, pct[k] ?? 0, x.r, x.traits) &&
+			(k !== "perimD" || mobile(x.r, x.rq)),
 	};
 };
 // The rank of a skill among his best (Infinity when it doesn't clear): its family's rank (archfam), when the skill itself
@@ -3746,6 +4490,22 @@ const WHY_NOUN: Record<NounKey, string> = {
 	roll: "screen and roll",
 	transition: "transition",
 	motor: "motor",
+	touch: "touch (floaters, close shots)",
+	pullUpJ: "the pull-up jumper",
+	spotUpJ: "the catch-and-shoot jumper",
+	range: "range",
+	vision: "vision",
+	accuracy: "passing accuracy",
+	dreb: "defensive rebounding",
+	blocks: "shot blocking",
+	interiorD: "interior D",
+	freeThrow: "free throws",
+	veteran: "veteran know-how",
+	burst: "straight-line speed",
+	lateral: "lateral quickness",
+	leap: "leaping",
+	reach: "reach",
+	size: "size",
 };
 // archcov: what a name promises, from its own skill list (every kind of name has one: a special name's skills, a noun
 // name's front and end words, an honest name's skill, a defensive label's), so a name's promises never drift from what
@@ -3798,6 +4558,9 @@ export const coverPromises = (
 		ovr: c.ovr,
 		upside: c.upside,
 		age: c.age,
+		...(c.eliteOf ? { eliteOf: c.eliteOf } : {}),
+		list,
+		name,
 	};
 	out.push(...baseWordProblems(name, c));
 	for (const w of WORD_REQ) {
@@ -4034,10 +4797,17 @@ export const CREATE_WORDS_RE =
 export const HANDLE_WORDS_RE =
 	/Ball-Handling|Ball Handler|\bHandler\b|Shifty|Step-Back|Slash|\bEngine\b|Dribble/;
 export const CREATE_PCT = 0.7;
+// archetype review 2082: a handle word names his handle at the Role tier or better (the skill pick names a Role-tier
+// handle "Ball Handler"), with the dribble rating itself at the league's HANDLE_DRB_PCT: no unchecked "Ball Handler"
+export const HANDLE_PCT = 0.45;
+export const HANDLE_DRB_PCT = 0.4;
 export const RIM_BASE_PCT = 0.7;
 // 2-Way by position: guards and wings need on-ball D (perimD: pdef, its sub, lateral quickness) at this standing; bigs rim
 // protection or switchability
+// (archetype review 2082: replaced by twoWayBy, 0.88 with a value floor; kept for the rim words on a wing)
 export const TWO_WAY_POS_PCT = 0.75;
+// archetype review 2082: a rim word on a wing names a real rim protector
+export const WING_RIM_PCT = 0.8;
 // Athletic adjectives: an absolute floor on the rating too
 export const ATH_FLOOR = 80;
 const ATH_WORDS: [RegExp, (r: ArchetypeRatings) => number, NounKey][] = [
@@ -4045,10 +4815,38 @@ const ATH_WORDS: [RegExp, (r: ArchetypeRatings) => number, NounKey][] = [
 	[
 		/High-Flying|High Flyer|Highlight|Aerial|Above-the-Rim/,
 		(r) => Math.max(r.jmp, sub(r, "mxv") ?? 0),
-		"jump",
+		"leap",
 	],
 	[/Bruising|Bruiser/, (r) => r.stre, "strength"],
 ];
+// archetype review 2082: every word carries its premise, checked every season (a kept label too): the tool words test the
+// tool, by his league standing in it. Point-of-Attack and Wing Stopper need lateral quickness at the 60th; the words that
+// say he gets somewhere fast or high (Downhill, Cutter, Roll, Lob, Rim Runner, Rim Rocker, Vertical, Relocation, Movement)
+// speed or leaping at the 50th; Pogo leaping at the 85th
+export const TOOL_PREMISES: [RegExp, NounKey[], number, string][] = [
+	[/Point-of-Attack|Wing Stopper/, ["lateral"], 0.6, "lateral quickness"],
+	[
+		/Downhill|Cutter|Cutting|Backdoor|\bRoll\b|Rolling|Roll Man|Screen-and-Roll|Lob|Rim Runner|Rim-Running|Rim Rocker|Rim-Rocking|Vertical|Relocation|Movement|Transition|Open-Court/,
+		["speed", "leap"],
+		0.5,
+		"speed or leaping",
+	],
+	[/Pogo|Springy/, ["leap"], 0.85, "leaping"],
+	// (steals in the sim follow quickness too: a Ball Hawk has the feet to jump a lane)
+	[
+		/Ball Hawk|Ball-Hawk|Interceptor|Pick-Pocket|Pickpocket/,
+		["speed", "lateral"],
+		0.4,
+		"quickness",
+	],
+];
+// archetype review 2082: the tool premise of a rim word: shots are blocked in the sim by size and leaping as much as by the
+// blocks rating (gateScale.ts blockingValue), so a rim word also needs the blocking composite at this league standing
+export const RIM_TOOL_PCT = 0.6;
+// (archetype review 2082: the stopper words need the perimeter-D rating itself above the middle, as 2-Way does)
+const STOPPER_WORDS_RE =
+	/Stopper|Lockdown|Perimeter Defender|Positional Defender|3 & D|3-and-D|Point-of-Attack/;
+export const STOPPER_PDEF_PCT = 0.55;
 export const baseWordProblems = (name: string, c: CoverCtx): string[] => {
 	const r = c.r;
 	if (!r) {
@@ -4066,39 +4864,69 @@ export const baseWordProblems = (name: string, c: CoverCtx): string[] => {
 			out.push("scorer/creation word: handle and shot creation below the 70th");
 		}
 	} else if (HANDLE_WORDS_RE.test(name)) {
-		if (Math.max(c.pct("handle"), c.pct("creator")) < CREATE_PCT) {
-			out.push("handle word: handle below the 70th");
+		if (
+			Math.max(c.pct("handle"), c.pct("creator")) < HANDLE_PCT ||
+			lg("drb", Math.max(r.drb, sub(r, "hnd") ?? 0)) < HANDLE_DRB_PCT
+		) {
+			out.push("handle word: handle under the Role tier");
 		}
 	}
-	if (RIM_WORDS_RE.test(name)) {
+	if (RIM_WORDS_RE.test(name) || /\bAnchor\b/.test(name)) {
 		const v = Math.max(r.idef ?? r.diq, sub(r, "blk") ?? 0);
 		if (lg(r.idef !== undefined ? "idef" : "diq", v) < RIM_BASE_PCT) {
 			out.push("rim word: interior D and blocks below the 70th");
 		}
-	}
-	// (a wing or guard with a rim-protection word is shown with a "Two-Way" pair name, naming.ts PAIR_NAMES)
-	if (
-		c.pos &&
-		(/2-Way|Two-Way/.test(name) ||
-			(groupOfPos(c.pos) !== "big" &&
-				(RIM_WORDS_RE.test(name) ||
-					/Help-Side|Post-Defend|Post Defender|Post Stopper|Interior/.test(
-						name,
-					))))
-	) {
-		const ok =
-			groupOfPos(c.pos) === "big"
-				? Math.max(c.pct("rimD"), c.pct("switchD")) >= TWO_WAY_POS_PCT
-				: c.pct("perimD") >= TWO_WAY_POS_PCT &&
-					// (and the perimeter-D rating itself above the middle: lateral quickness alone is no defense)
-					lg(r.pdef !== undefined ? "pdef" : "diq", r.pdef ?? r.diq) >= 0.6;
-		if (!ok) {
-			out.push("2-Way: no on-ball D (guards, wings) or rim D (bigs)");
+		if (lg("blkC", blockingValue(r)) < RIM_TOOL_PCT) {
+			out.push(
+				"rim word: the blocking tools (size, reach, leaping) below the 60th",
+			);
 		}
+	}
+	const group = c.pos ? groupOfPos(c.pos) : undefined;
+	const pdefPct = lg(r.pdef !== undefined ? "pdef" : "diq", r.pdef ?? r.diq);
+	if (/2-Way|Two-Way/.test(name)) {
+		// (archetype review 2082: 2-Way by the numbers, by position; and on a guard or wing the pdef rating above the middle)
+		// (and its tool premise: the feet on a guard or wing, lateral quickness at TWO_WAY_LAT_PCT; on a big the blocking tools,
+		// the sim's blocking composite at RIM_TOOL_PCT: steals and blocks in the sim follow them)
+		if (
+			!twoWayBy(c.pct, r, group ?? "wing", c.ovrPct) ||
+			(group !== "big" &&
+				(pdefPct < 0.6 || c.league("lateral") < TWO_WAY_LAT_PCT)) ||
+			(group === "big" && lg("blkC", blockingValue(r)) < RIM_TOOL_PCT)
+		) {
+			out.push(
+				"2-Way: perimeter D (guards, wings) or rim D (bigs) at the 88th with 65+, an offensive skill at the 88th, ovr above the 60th",
+			);
+		}
+	}
+	// (a rim or interior word on a wing names a real rim protector: archetype review 2082, no more the 2-Way reading)
+	if (
+		group === "wing" &&
+		(RIM_WORDS_RE.test(name) ||
+			/Help-Side|Post-Defend|Post Defender|Post Stopper|Interior|Help Defender/.test(
+				name,
+			)) &&
+		c.pct("rimD") < WING_RIM_PCT
+	) {
+		out.push("rim word on a wing: rim protection below the 80th");
+	}
+	if (STOPPER_WORDS_RE.test(name) && pdefPct < STOPPER_PDEF_PCT) {
+		out.push("stopper word: the perimeter-D rating below the 55th");
+	}
+	if (
+		/Point-of-Attack|Wing Stopper/.test(name) &&
+		c.pct("perimD") < STRONG_BAR
+	) {
+		out.push("stopper word: perimeter D below the 70th");
 	}
 	for (const [re, v, k] of ATH_WORDS) {
 		if (re.test(name) && (v(r) < ATH_FLOOR || c.pct(k) < ATH_WORD_BAR)) {
 			out.push(`athletic word: ${k} below ${ATH_FLOOR} or the 92nd`);
+		}
+	}
+	for (const [re, ks, min, why] of TOOL_PREMISES) {
+		if (re.test(name) && Math.max(...ks.map((k) => c.league(k))) < min) {
+			out.push(`tool word: ${why} below the ${Math.round(100 * min)}th`);
 		}
 	}
 	if (c.pos && !wordsFit(name, c.pos, c.traits)) {

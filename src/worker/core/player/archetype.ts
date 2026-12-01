@@ -40,6 +40,14 @@ import {
 } from "../../../common/archetypes/v2/engine.ts";
 import { VISIBLE_TRAITS } from "../../../common/archetypes/classify.ts";
 import { labelEvidence } from "../../../common/archetypes/v2/evidence.ts";
+import {
+	composeName,
+	GROUP_OF,
+	isComposedId,
+	parseComposedId,
+} from "../../../common/archetypes/v2/grammar.ts";
+import { nounsOfName } from "../../../common/archetypes/v2/nouns.ts";
+import { coverReading } from "../../../common/archetypes/v2/cover.ts";
 import { labelContradictions } from "../../../common/archetypes/v2/lint.ts";
 import { RATING_KEYS } from "../../../common/ratingsBuilds/solver.ts";
 import type { Player } from "../../../common/types.ts";
@@ -970,9 +978,43 @@ export type PlayerArchetypeInfo = {
 };
 // audit L1 2061: a label below this confidence (0-100) is shown greyed out as tentative
 export const LOW_CONF = 35;
+// archetype review 2082: what the evidence reads besides the shown words: the full composed name behind a pair name, and the
+// label's own skills (a catalog name's); from the label's id (his stored label's when it is the one shown)
+const evidenceSource = (
+	p: Player,
+	label: string,
+	id: string | undefined,
+): { fullName?: string; nouns?: string[] } => {
+	const e = currentEntry(p.archetypes);
+	const theId =
+		id ?? (e && archetypeById(e.id)?.name === label ? e.id : undefined);
+	// (a many-skills name, "Swiss-Army-Knife", names no skill of its own: the skills its stored reason names)
+	const reasonNouns =
+		e && e.id === theId && Array.isArray(e.why?.skills) ? e.why.skills : [];
+	const withReason = (ns: string[]) => (ns.length > 0 ? ns : reasonNouns);
+	if (!theId) {
+		return { nouns: nounsOfName(label)?.nouns ?? [] };
+	}
+	if (isComposedId(theId)) {
+		const pc = parseComposedId(theId);
+		if (pc) {
+			const full = composeName(pc.role, pc.descs, pc.group, pc.pick);
+			return {
+				fullName: full,
+				nouns: withReason(nounsOfName(full)?.nouns ?? []),
+			};
+		}
+	}
+	const name = archetypeById(theId)?.name ?? label;
+	return { nouns: withReason(nounsOfName(name)?.nouns ?? []) };
+};
 // The evidence lines for his label: from the ratings the user sees (scouting fuzz) and his visible traits; none under the
 // No Visible Ratings challenge
-export const evidenceFor = (p: Player, label: string): string[] | undefined => {
+export const evidenceFor = (
+	p: Player,
+	label: string,
+	id?: string,
+): string[] | undefined => {
 	if (g.get("challengeNoRatings")) {
 		return undefined;
 	}
@@ -984,7 +1026,21 @@ export const evidenceFor = (p: Player, label: string): string[] | undefined => {
 	const season =
 		typeof row.season === "number" ? (row.season as number) : g.get("season");
 	const traits = archetypeTraits(p, season);
+	const src0 = evidenceSource(p, label, id);
+	// (a name that names no skill, Jack-Of-All-Trades or Swiss-Army-Knife: his three best skills, as the reading sees them)
+	const src =
+		(src0.nouns ?? []).length > 0 || !isPos(row.pos)
+			? src0
+			: {
+					...src0,
+					nouns: coverReading(shown, row.pos as Pos, {
+						...(normsCache?.norms.nq ? { rq: normsCache.norms.nq } : {}),
+						...(normsCache?.norms.ng ? { ng: normsCache.norms.ng } : {}),
+					}).skills.slice(0, 3),
+				};
 	const ev = labelEvidence(label, shown, {
+		...src,
+		...(isPos(row.pos) ? { group: GROUP_OF[row.pos as Pos] } : {}),
 		rq: normsCache?.norms.nq,
 		...(traits
 			? {
@@ -1148,7 +1204,7 @@ export const archetypeInfoForPlayer = async (
 		pid: p.pid,
 		...(found.user ? { user: true } : {}),
 		...(() => {
-			const ev = evidenceFor(p, tk && mode === "twoK" ? v.label : v.label);
+			const ev = evidenceFor(p, v.label, v.id);
 			return ev ? { evidence: ev } : {};
 		})(),
 		...(v.conf !== undefined && v.conf < LOW_CONF ? { lowConf: true } : {}),
