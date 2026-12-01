@@ -1,14 +1,14 @@
-# Archetypes (reading 31)
+# Archetypes (reading 32)
 
-Generated from the code (`RUN_ARCH_LIST=1 npx vitest --run --project basketball src/common/archetypes/v2/archetypeList.script.test.ts`). ★ marks an elite name: it needs an elite skill (audit L1 2061: rating 85+ at the 95th percentile against the league and his position; ovr plays no part). Standings are read against rotation players (the 10 best by ovr on each roster). A label is one name: there is no defensive tag. A two-way player's name takes the prefix 2-Way when his best defensive skill and his best offensive skill are both at the 80th percentile and, by position, a guard or wing has on-ball D (perimeter D, its sub-rating and lateral quickness) at the 75th percentile, a big rim protection or switchability there; 2-Way covers all his defensive skills.
+Generated from the code (`RUN_ARCH_LIST=1 npx vitest --run --project basketball src/common/archetypes/v2/archetypeList.script.test.ts`). ★ marks an elite name: an elite word needs the elite tier (rating 85+ at the 95th percentile) of the skill it names (archetype review 2082); ovr plays no part. Standings are the average of the league and position-group percentiles, read against rotation players (the 10 best by ovr on each roster); skill values read skill ratings only, tools (speed, lateral quickness, leaping, strength, length, size) add a word at most. Every player is named by his best skill at its tier (Elite, Great, Good, Role, Raw); no name is a position word alone. A label is one name: there is no defensive tag. A two-way player's name takes the prefix 2-Way when, by position, a guard or wing has perimeter D (a big rim protection) at the 88th percentile with a value of 65+, a core offensive skill is at the 88th, his ovr is above the league's 60th percentile, and the tool premise holds (lateral quickness at the 50th; a big's blocking composite at the 60th); 2-Way covers all his defensive skills.
 
 ## How a main name is built
 
-Each skill is read against the league and against his position group (guards, wings, bigs): its standing is the lower of the two, so a skill counts only when it is good outright and good for his position. A skill may be named from the 65th percentile (offensive IQ from the 75th percentile); its weight ramps from nothing at the 60th percentile to full at the 80th percentile, so there is no cliff. Speed, leaping, strength, length, transition and motor are modifiers, not skills: they add at most a word next to a skill (from the 92th percentile) or appear in a catalog name. Reading 29 added twelve skills read from ratings, sub-ratings and visible traits (foul drawing, cutting, help defense, post defense, offensive rebounding, length, ball security, switchability, rim running, screen and roll, transition, motor); the ones that are skills clear higher (the 80th percentile, a real skill from the 85th percentile), since each reads ratings an older skill also reads.
+Each skill is read against the league and against his position group (guards, wings, bigs): its standing is the average of the two (archetype review 2082; it was the lower). A skill may be named from the 65th percentile (offensive IQ from the 75th percentile); its weight ramps from nothing at the 60th percentile to full at the 80th percentile, so there is no cliff. Speed, leaping, strength, length, transition and motor are modifiers, not skills: they add at most a word next to a skill (from the 92th percentile) or appear in a catalog name. Reading 29 added twelve skills read from ratings, sub-ratings and visible traits (foul drawing, cutting, help defense, post defense, offensive rebounding, length, ball security, switchability, rim running, screen and roll, transition, motor); the ones that are skills clear higher (the 80th percentile, a real skill from the 85th percentile), since each reads ratings an older skill also reads.
 
 Skills that say the same thing count once, as a family: shooting (3PT and mid-range), creation (handle and shot creation) and perimeter D (perimeter D and steals). A family stands where its best member stands and is named by one word: shooting by 3PT unless mid-range leads it by 0.06 of standing, creation and perimeter D by the higher member. No name spends two words on one family; 3-Level is the one word for shooting and finishing, when 3PT, mid-range and finishing are all at the 78th percentile. Mid-range and offensive IQ need 0.03 of standing over the next skill to lead; offensive IQ is mostly a flavor word (it covers 0.5 of a skill word, costs nothing to name or to leave out).
 
-Every name in the catalog (the special names, the user's own names, Jack-Of-All-Trades, and noun names: front words with an end word) is scored by how much of his strengths it covers: the weights of his 4 best families it names (2-Way names all his defensive ones), minus 2 times the weight of either of his top two it leaves out, minus 0.3 for a second skill named and 0.6 for each beyond two (2-Way counts as one; a noun name says at most 3). Its skills must be among his best 4 families (with 2-Way, his defensive families count as one) and it must cover his best one (offensive IQ apart). A special name (a build, the user's own names, Jack) gets 0.15 over a noun name that covers the same. The many-skills names are gated by how many elite skills (the 90th percentile) he has: a broad one (Jack-Of-All-Trades, Swiss-Army-Knife) needs at most 3 and covers each of his best 0.52 of the way, an elite one (Complete All-Court Prototype, the Unicorns) needs 9 or more and covers each 0.9. The best-covering name wins; a near tie goes to the rarer name, never to chance. An end word is picked after the front words and only when it fits them (a Gunner names a jumper; Bruiser a physical skill; Enigma a scoring or creating one). Every skill has a plain noun (Rebounder, Spot-Up Shooter, Contact Finisher, Rim Protector, ...): a one-skill name is that noun, a two-skill name the front word of one skill and the noun of the other ("Glass-Cleaning Contact Finisher"). With no real skill (or one at OVR under 50, with no modifier) he is named by his best skill (or best two) against the league and his position, provided it stands at the 50th percentile or better; below that, by his position alone (Guard, Wing, Forward, Big): there are no honest, depth or development names. Some words never go with a position, whatever his ratings say: rim-protection words (Rim-Protecting, Shot-Erasing, Shot Blocker, Paint Protector, Backline) not on a guard (PG, G, SG), post words not on a PG or G, and on an FC or C the primary handler's words (Ball-Handling, Ball Handler, Floor General, Point, Playmaker / Playmaking, Dimer) only with his handle at the 40th percentile or better; a skill his position rules out is never his plain skill name either.
+Every name in the catalog (the special names, the user's own names, Jack-Of-All-Trades, and noun names: front words with an end word) is scored by how much of his strengths it covers: the weights of his 4 best families it names (2-Way names all his defensive ones), minus 2 times the weight of either of his top two it leaves out, minus 0.3 for a second skill named and 0.6 for each beyond two (2-Way counts as one; a noun name says at most 3). Its skills must be among his best 4 families (with 2-Way, his defensive families count as one) and it must cover his best one (offensive IQ apart). A special name (a build, the user's own names, Jack) gets 0.15 over a noun name that covers the same. The many-skills names are gated by how many elite skills (the 90th percentile) he has: a broad one (Jack-Of-All-Trades, Swiss-Army-Knife) needs at most 3 and covers each of his best 0.52 of the way, an elite one (Complete All-Court Prototype, the Unicorns) needs 9 or more and covers each 0.9. The best-covering name wins; a near tie goes to the rarer name, never to chance. An end word is picked after the front words and only when it fits them (a Gunner names a jumper; Bruiser a physical skill; Enigma a scoring or creating one). Every skill has a plain noun (Rebounder, Spot-Up Shooter, Contact Finisher, Rim Protector, ...): a one-skill name is that noun, a two-skill name the front word of one skill and the noun of the other ("Glass-Cleaning Contact Finisher"). With no real skill (or one at OVR under 50, with no modifier) he is named by his best skill (or best two) at its tier, whatever its standing (archetype review 2082): the noun its tier, sub-ratings, tools and age choose, every word checked, "Raw" in front for a Raw-tier player 23 and under; never by his position alone, and a position word ends a name only inside a pair name ("3 & D Wing"). Some words never go with a position, whatever his ratings say: rim-protection words (Rim-Protecting, Shot-Erasing, Shot Blocker, Paint Protector, Backline) not on a guard (PG, G, SG), post words not on a PG or G, and on an FC or C the primary handler's words (Ball-Handling, Ball Handler, Floor General, Point, Playmaker / Playmaking, Dimer) only with his handle at the 40th percentile or better; a skill his position rules out is never his plain skill name either.
 
 Last season's label is re-checked every season: it stays only while every rule still holds (with a slack of 0.02 on each standing, so a point of noise doesn't take it away), it still covers his top two skills (families), and this season's best name doesn't cover more by 0.05 or more; a lower tier than this season's pick (no elite word where the fresh pick has one) is never kept. The label is stored with why it was chosen: the skills it names, their standing and weight, the rule that let it name him, its score, the share of his three biggest strengths it covers, and the closest other name.
 
@@ -23,7 +23,7 @@ A name's promises come from its own skill list (a special name's skills, a noun 
 - `Step Back|Step-Back|Live-Dribble|Shot-Creat|Shot Creator|Ankle/`: the shot-creation sub-rating
 - `Slash|Open-Lane/`: a slasher's handle (top 50%) and speed
 - `High-Flying|Flyer|Flier|Highlight|Above-the-Rim|Aerial/`: finishing in the top 40%, or leaping in the top 5% (a high flyer uses his leaping at the rim)
-- `Two-Way|2-Way/`: two ways (his best defensive and best offensive skill in the top 20%)
+- `Two-Way|2-Way/`: two ways (perimeter or rim D and an offensive skill at the 88th)
 - `Lockdown|\bLock\b|Clamp/`: mobility
 - `Jack|Swiss|Do-It-All|All-Around/`: 4 skills in the top 30%
 - `Wing-Running|Rim-Running|Demon|Motor|Workhorse|Relentless/`: trait motor 75+
@@ -38,9 +38,11 @@ A name's promises come from its own skill list (a special name's skills, a noun 
 - `Savvy|Veteran|Old Head/`: veteran savvy
 - `Ruthless/`: trait competitiveness 55+
 - `Iron\b|Durable/`: trait durability 55+
-- `^(?!(Spot-Up )?Sharpshooter$).*(?:Sniper|Sharpshoot|Logo|Deep-Range|S`: an elite skill
+- `Sniper|Sharpshoot|Logo|Deep-Range|Splash|Laser|Automatic|Silk|Big Ran`: the elite tier of the skill an elite word names
+- `Old-School/`: an old-school game (29+, speed and leaping under the 50th)
 - `No Game|Raw Athlete|Big Body|Toolsy/`: no basketball skill in the top 30%
-- `\bRaw\b|Developing|Project|Late Bloomer|Lottery/`: ovr 30 or below, or no skill
+- `Developing|Project|Late Bloomer|Lottery/`: ovr 30 or below, or no skill
+- `\bRaw\b/`: 23 or under, with no skill at the Good tier
 
 ## Front words of the nouns
 
@@ -71,6 +73,22 @@ A name's promises come from its own skill list (a special name's skills, a noun 
 - **screen and roll**: Screen-and-Roll
 - **transition**: Transition
 - **motor**: High-Motor
+- **touch**: Soft-Touch
+- **pullUpJ**: Pull-Up
+- **spotUpJ**: Spot-Up
+- **range**: Deep-Range
+- **vision**: Playmaking
+- **accuracy**: Playmaking
+- **dreb**: Glass-Cleaning
+- **blocks**: Shot-Blocking
+- **interiorD**: Post-Defending
+- **freeThrow**: Foul-Drawing
+- **veteran**: Veteran
+- **burst**: Speedy
+- **lateral**: Quick-Footed
+- **leap**: High-Flying
+- **reach**: Long
+- **size**: Physical
 
 ## End words (31)
 
@@ -108,10 +126,10 @@ A name's promises come from its own skill list (a special name's skills, a noun 
 
 ## 2-Way and 3-Level
 
-- **2-Way**: a prefix any noun name or user's own name may take (the catalog's builds have their own 2-Way forms) when his best defensive skill and his best offensive skill are both at the 80th percentile. It covers all his defensive skills and counts as one skill named.
+- **2-Way**: a prefix any noun name or user's own name may take (the catalog's builds have their own 2-Way forms) by the numbers (archetype review 2082): a guard or wing perimeter D, a big rim protection, at the 88th percentile with 65+, a core offensive skill at the 88th, ovr above the league's 60th percentile, and the tool premise (lateral quickness at the 50th; a big's blocking composite at the 60th). It covers all his defensive skills and counts as one skill named.
 - **3-Level**: one word for shooting and finishing, when 3PT, mid-range and finishing are all at the 78th percentile.
 
-## Special names: the user's own (132)
+## Special names: the user's own (155)
 
 - **Swimming Mid-Range Stopper** [PG/G/SG/GF/SF/F] (perimeter D, mid-range): A slippery, mobile perimeter stopper who also hits from mid-range.
 - ★ **Paint Scoring Sniper** [PG/G/SG/GF/SF/F] (3PT, inside): An elite shooter who also scores in the paint with touch.
@@ -220,6 +238,30 @@ A name's promises come from its own skill list (a special name's skills, a noun 
 - **Board Eater** [PG/G/SG/GF/SF/F/PF/FC/C] (rebounding): An elite rebounder.
 - **Two-Way Post Anchor** [PF/FC/C] (inside, rim protection): A big who scores in the post and protects the rim.
 - **Table Setter** [PG/G/SG/GF/SF/F/PF/FC/C] (passing): A safe, accurate passer who sets the table without turning it over.
+- **Jet Slasher** [PG/G/SG/GF/SF/F] (finishing, speed): A jet in a straight line who gets to the rim and finishes.
+- **Jet Pull-Up Scorer** [PG/G/SG/GF/SF/F] (mid-range, speed): A blur who stops on a dime for the pull-up jumper.
+- **High-Flying Finisher** [PG/G/SG/GF/SF/F/PF/FC/C] (finishing, ): A leaper who finishes above the rim.
+- **Raw Athlete** [PG/G/SG/GF/SF/F/PF/FC/C] (speed, ): A young athlete whose game hasn't caught up with his tools.
+- **Pogo Rim Protector** [GF/SF/F/PF/FC/C] (rim protection, ): A leaper with long reach who blocks shots at the rim.
+- **Pull-Up Playmaker** [PG/G/SG/GF/SF/F] (3PT, passing): A playmaker who scores off the dribble when the pass isn't there.
+- **2-Way Lead Guard** [PG/G/SG] (handle, perimeter D): Runs the offense and picks up the other team's ball handler.
+- **Shifty Lead Guard** [PG/G/SG] (handle, passing): A shifty ball handler who runs the offense and sees the floor.
+- **Two-Way Athletic Point Guard** [PG/G] (perimeter D, speed, ): An explosive point guard who defends the ball.
+- **Stretch Help Defender** [SF/F/PF] (3PT, rim protection): A forward who shoots threes and protects the paint from the weak side.
+- **Stretch Glass Cleaner** [SF/F/PF/FC/C] (3PT, rebounding): Shoots threes and cleans the glass.
+- **Switchable Shot Blocker** [GF/SF/F/PF/FC/C] (rim protection, perimeter D): Blocks shots at the rim and can still guard the perimeter.
+- **Elbow Big** [PF/FC/C] (mid-range): A big who knocks down mid-range jumpers on the catch from the elbows.
+- **Spot-Up Mid-Range Shooter** [PG/G/SG/GF/SF/F] (mid-range): A mid-range shooter on the catch.
+- **Board-Crashing Guard / Board-Crashing Wing** [PG/G/SG/GF/SF/F] (rebounding): A perimeter player who rebounds like a forward.
+- **Grab-and-Go Handler** [PG/G/SG/GF/SF/F] (rebounding, handle): Grabs the rebound and brings the ball up himself.
+- **Old-School Stretch Big** [PF/FC/C] (3PT, inside): A veteran big who scores in the post and from three, not with his legs.
+- **Old-School Post Scorer** [PF/FC/C] (inside): A veteran big who scores in the post on footwork.
+- **Veteran Paint Anchor** [PF/FC/C] (rim protection, rebounding): A veteran big who protects the paint and rebounds on positioning.
+- ★ **Veteran Floor General** [PG/G/SG/GF/SF/F] (passing): A veteran who runs the offense on IQ and passing.
+- **Veteran Point Forward** [GF/SF/F/PF] (passing, handle): A veteran forward who handles and passes.
+- **Professional Shooter** [PG/G/SG/GF/SF/F] (3PT): A veteran shooter with discipline and a steady stroke.
+- ★ **Offensive Engine** [PG/G/SG/FC/C] (passing, shot creation): A star the offense runs through: he shoots, creates and passes.
+- ★ **Do-It-All Wing** [GF/SF/F/PF] (3PT, finishing, handle): A star wing who does everything on offense.
 - **Pterodactyl** [GF/SF/F/PF/FC/C] (length, rim protection): Extraordinary length that blocks and bothers everything near the rim.
 - **Transition Weapon** [PG/G/SG/GF/SF/F] (transition, finishing): Gets out on the break and finishes in the open floor.
 - **Open-Court Blur** [PG/G/SG] (transition, handle): A blur with the ball in the open floor.
@@ -239,7 +281,6 @@ A name's promises come from its own skill list (a special name's skills, a noun 
 - **Glue Big** [PF/FC/C] (rim protection, rebounding): Defends, rebounds and makes the simple pass; no standout skill.
 - **Connector Forward** [SF/F/PF] (passing, offensive IQ): Moves the ball and makes the right read.
 - **Floor Spacer** [PG/G/SG/GF/SF/F/PF] (3PT): A real shooter who spaces the floor.
-- **Point-of-Attack Stopper** [PG/G/SG/GF] (perimeter D): A small defender who picks up the ball handler.
 - **Spark Plug** [PG/G/SG] (handle, speed): Comes off the bench and pushes the pace.
 - **Energy Wing** [SG/GF/SF/F] (rebounding, steals): A high-motor wing who rebounds and flies around.
 - **Clutch Shotmaker** [PG/G/SG/GF/SF/F] (mid-range, shot creation): Wants the ball late and gets his shot.
@@ -466,25 +507,26 @@ A name's promises come from its own skill list (a special name's skills, a noun 
 - **offBall**: in front: Off-Ball / Cutting; as a name: Off-Ball Mover / Cutter
 - **hustle**: in front: Hustle / Gritty; as a name: Hustler / Grinder
 
-## Skill nouns (43)
+## Skill nouns (71)
 
-- **3PT**: Sharpshooter / Spot-Up Shooter / Pull-Up Shooter / Shooter
-- **mid-range**: Pull-Up Artist / Mid-Range Shooter
-- **inside**: Close-Range Scorer / Touch Scorer / Post Scorer
-- **finishing**: Bulldozer / Contact Finisher / Acrobatic Finisher / Touch Finisher / Finisher
+- **3PT**: Stretch Five Sniper / Stretch Big / Pick-and-Pop Big / Shooting Big / Sniper / Pull-Up Sharpshooter / Spot-Up Sharpshooter / Sharpshooter / Deep-Range Shooter / Movement Shooter / Spot-Up Shooter / Pull-Up Shooter / Shooter
+- **mid-range**: Pull-Up Artist / Elbow Shooter / Mid-Range Shooter
+- **inside**: Post Bully / Old-School Post Scorer / Back-to-Basket Scorer / Hook-Shot Specialist / Post Scorer
+- **touch**: Floater Specialist / Close-Range Scorer / Touch Scorer
+- **finishing**: Lob Threat / Crafty Finisher / Bruising Finisher / Bulldozer / Power Finisher / Finesse Finisher / Touch Finisher / Finisher
 - **rim running**: Lob Threat / Rim Runner
 - **foul drawing**: And-One Artist / Free-Throw Merchant / Foul Magnet
-- **cutting**: Movement Shooter / Backdoor Cutter
-- **rim protection**: Shot Blocker / Rim Protector
+- **cutting**: Backdoor Cutter
+- **rim protection**: Shot Blocker / Post Defender / Interior Helper / Rim Protector
 - **post defense**: Low-Post Wall / Post Stopper
 - **help defense**: Defensive Quarterback / Help-Side Anchor / Help Defender
-- **perimeter D**: Lockdown Defender / Length Defender / Perimeter Defender
+- **perimeter D**: Lockdown Defender / Positional Defender / Point-of-Attack Stopper / Wing Stopper / Length Defender / Perimeter Defender
 - **steals**: Ball Hawk
 - **switchability**: Switchable Defender
-- **handle**: Ball Handler
-- **shot creation**: Shot Creator / Ball Handler
+- **handle**: Shifty Ball Handler / Steady Ball Handler / Ball Handler
+- **shot creation**: Shot Creator / Shifty Ball Handler / Steady Ball Handler / Ball Handler
 - **ball security**: Mistake-Free Handler
-- **passing**: Visionary / Precision Passer / Passer
-- **rebounding**: Rebounder
+- **passing**: Visionary Playmaker / Precision Passer / Passer
+- **rebounding**: Glass Crasher / Boxout Big / Boxout Rebounder / Rebounder
 - **offensive rebounding**: Glass Crasher
 - **screen and roll**: Short-Roll Playmaker / Roll Man

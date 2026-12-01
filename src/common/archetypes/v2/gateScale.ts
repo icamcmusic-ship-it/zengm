@@ -69,19 +69,17 @@ export const gateScaleValue = (
 };
 
 // Rim protection (nouns.ts rimD): his interior defense (defensive IQ without expanded ratings) and, with Sub-Ratings on,
-// his shot blocking. The block sub-rating and defensive IQ carry no size, so with either of them his size and leaping count
-// too: a small guard who blocks well is not a rim protector. (the expanded interior-defense rating alone, without the
-// sub-rating, is read as it is: its split from defensive IQ leans on size; a sub-rating of 0 is missing)
+// his shot blocking and interior-D sub-ratings (a sub-rating of 0 is missing)
 export const rimDValue = (r: ArchetypeRatings): number => {
-	const blk = r.sub?.[SUB_INDEX.blk!];
-	const hasBlk = typeof blk === "number" && blk > 0;
-	if (!hasBlk && r.idef !== undefined) {
-		return r.idef;
-	}
-	// (audit L1 2061, production check: blocks per 36 follow the blocks sub, height and leaping, r .64 for bigs, against
-	// .52 with interior D in the mean; interior D stands in only without the blocks sub)
-	const xs = hasBlk ? [blk, r.hgt, r.jmp] : [r.idef ?? r.diq, r.hgt, r.jmp];
-	return xs.reduce((x, y) => x + y, 0) / xs.length;
+	// (archetype review 2082: skill ratings only: mean(Blocks, Interior D, idef). Height and leaping are tools: they made a
+	// bouncy forward with Blocks 52 and idef 50 stand at the 81st in rim protection, then fail the rim word's test. Without
+	// sub-ratings, idef; without expanded ratings, defensive IQ)
+	const xs = [
+		r.sub?.[SUB_INDEX.blk!],
+		r.sub?.[SUB_INDEX.idf!],
+		r.idef ?? r.diq,
+	].filter((x): x is number => typeof x === "number" && x > 0);
+	return xs.length > 0 ? xs.reduce((x, y) => x + y, 0) / xs.length : r.diq;
 };
 
 const subOr = (r: ArchetypeRatings, key: string, base: number): number => {

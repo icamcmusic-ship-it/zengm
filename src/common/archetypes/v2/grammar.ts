@@ -650,6 +650,37 @@ DESCRIPTORS.push(
 		slot: 1,
 		nounOnly: true,
 	},
+	// archetype review 2082: Raw (a young player whose best skill is still under the Role tier: nouns.ts skillTier), Veteran
+	// (veteran savvy 65+ and oiq 70+ on a shooting, passing, creation or defense noun), Deep-Range (the range sub over his
+	// 3PT), Soft-Touch (the touch skill: floaters and close shots)
+	{
+		key: "rawD",
+		names: ["Raw"],
+		concept: "traitWord",
+		slot: 0,
+		nounOnly: true,
+	},
+	{
+		key: "veteranD",
+		names: ["Veteran"],
+		concept: "traitWord",
+		slot: 0,
+		nounOnly: true,
+	},
+	{
+		key: "deepRange",
+		names: ["Deep-Range"],
+		concept: "catchShoot",
+		slot: 2,
+		nounOnly: true,
+	},
+	{
+		key: "softTouch",
+		names: ["Soft-Touch"],
+		concept: "post",
+		slot: 2,
+		nounOnly: true,
+	},
 	{
 		key: "rimFinishing",
 		names: ["Paint-Finishing"],
@@ -2413,6 +2444,175 @@ export const SKILL_NOUN_ROLES: {
 		desc: "Sets screens and rolls to the rim.",
 		family: "postBig",
 	},
+	// archetype review 2082: the nouns the tiers, sub-ratings, tools and age choose (nouns.ts SKILL_NOUNS)
+	{
+		key: "kStretchFiveSniper",
+		name: "Stretch Five Sniper",
+		desc: "A center who is an elite three-point shooter.",
+		family: "stretchBig",
+	},
+	{
+		key: "kStretchBig",
+		name: "Stretch Big",
+		desc: "A big who shoots threes well enough to pull his man out of the paint.",
+		family: "stretchBig",
+	},
+	{
+		key: "kPickPopBig",
+		name: "Pick-and-Pop Big",
+		desc: "A big who sets the screen and pops out for the jumper.",
+		family: "stretchBig",
+	},
+	{
+		key: "kShootingBig",
+		name: "Shooting Big",
+		desc: "A big whose jumper is his best skill.",
+		family: "stretchBig",
+	},
+	{
+		key: "kSniper",
+		name: "Sniper",
+		desc: "An elite three-point shooter.",
+		family: "shooter",
+	},
+	{
+		key: "kPullUpSharpshooter",
+		name: "Pull-Up Sharpshooter",
+		desc: "A very good three-point shooter off the dribble.",
+		family: "shooter",
+	},
+	{
+		key: "kSpotUpSharpshooter",
+		name: "Spot-Up Sharpshooter",
+		desc: "A very good catch-and-shoot three-point shooter.",
+		family: "shooter",
+	},
+	{
+		key: "kDeepRangeShooter",
+		name: "Deep-Range Shooter",
+		desc: "A shooter who pulls up from well beyond the arc.",
+		family: "shooter",
+	},
+	{
+		key: "kElbowShooter",
+		name: "Elbow Shooter",
+		desc: "A mid-range shooter on the catch, from the elbows and the baseline.",
+		family: "scorer",
+	},
+	{
+		key: "kPostBully",
+		name: "Post Bully",
+		desc: "A strong post scorer who backs his man down.",
+		family: "postBig",
+	},
+	{
+		key: "kOldSchoolPost",
+		name: "Old-School Post Scorer",
+		desc: "A veteran who scores in the post on footwork and touch, not legs.",
+		family: "postBig",
+	},
+	{
+		key: "kBackToBasket",
+		name: "Back-to-Basket Scorer",
+		desc: "Scores with post moves, his back to the basket.",
+		family: "postBig",
+	},
+	{
+		key: "kHookShot",
+		name: "Hook-Shot Specialist",
+		desc: "A big who scores over the top with hooks and floaters.",
+		family: "postBig",
+	},
+	{
+		key: "kFloaterSpecialist",
+		name: "Floater Specialist",
+		desc: "Scores in the lane with floaters over bigger defenders.",
+		family: "scorer",
+	},
+	{
+		key: "kCraftyFinisher",
+		name: "Crafty Finisher",
+		desc: "Finishes at the rim with angles, touch and craft rather than bounce.",
+		family: "slasher",
+	},
+	{
+		key: "kBruisingFinisher",
+		name: "Bruising Finisher",
+		desc: "A strong big who finishes through contact.",
+		family: "slasher",
+	},
+	{
+		key: "kPowerFinisher",
+		name: "Power Finisher",
+		desc: "Finishes at the rim through contact.",
+		family: "slasher",
+	},
+	{
+		key: "kFinesseFinisher",
+		name: "Finesse Finisher",
+		desc: "Finishes at the rim with finesse and body control.",
+		family: "slasher",
+	},
+	{
+		key: "kPostDefender",
+		name: "Post Defender",
+		desc: "A big who defends the post and holds his ground inside.",
+		family: "rimProtector",
+	},
+	{
+		key: "kInteriorHelper",
+		name: "Interior Helper",
+		desc: "A wing who helps inside and defends the paint.",
+		family: "wingDefender",
+	},
+	{
+		key: "kPositionalDefender",
+		name: "Positional Defender",
+		desc: "Guards with positioning and anticipation rather than foot speed.",
+		family: "wingDefender",
+	},
+	{
+		key: "kPoaStopper",
+		name: "Point-of-Attack Stopper",
+		desc: "A quick-footed defender who picks up the ball handler.",
+		family: "wingDefender",
+	},
+	{
+		key: "kWingStopper",
+		name: "Wing Stopper",
+		desc: "A quick-footed wing who guards the other team's best perimeter scorer.",
+		family: "wingDefender",
+	},
+	{
+		key: "kShiftyHandler",
+		name: "Shifty Ball Handler",
+		desc: "A handler who shakes his man off the dribble.",
+		family: "playmaker",
+	},
+	{
+		key: "kSteadyHandler",
+		name: "Steady Ball Handler",
+		desc: "A handler who takes care of the ball.",
+		family: "playmaker",
+	},
+	{
+		key: "kVisionaryPlaymaker",
+		name: "Visionary Playmaker",
+		desc: "A passer who sees the whole floor and finds the open man.",
+		family: "playmaker",
+	},
+	{
+		key: "kBoxoutBig",
+		name: "Boxout Big",
+		desc: "A big who boxes out and secures the defensive glass.",
+		family: "glass",
+	},
+	{
+		key: "kBoxoutRebounder",
+		name: "Boxout Rebounder",
+		desc: "Boxes out and secures the defensive glass.",
+		family: "glass",
+	},
 ];
 for (const k of SKILL_NOUN_ROLES) {
 	ROLES.push({
@@ -2520,6 +2720,151 @@ for (const [key, name, desc, family] of [
 		"playmaker",
 	],
 
+	// archetype review 2082: the names for the gaps the review found (nouns.ts REVIEW_2082_SPECIALS)
+	[
+		"s6JetSlasher",
+		"Jet Slasher",
+		"A jet in a straight line who gets to the rim and finishes.",
+		"slasher",
+	],
+	[
+		"s6JetPullUp",
+		"Jet Pull-Up Scorer",
+		"A blur who stops on a dime for the pull-up jumper.",
+		"scorer",
+	],
+	[
+		"s6HighFlyingFinisher",
+		"High-Flying Finisher",
+		"A leaper who finishes above the rim.",
+		"slasher",
+	],
+	[
+		"s6RawAthlete",
+		"Raw Athlete",
+		"A young athlete whose game hasn't caught up with his tools.",
+		"slasher",
+	],
+	[
+		"s6PogoRimProtector",
+		"Pogo Rim Protector",
+		"A leaper with long reach who blocks shots at the rim.",
+		"rimProtector",
+	],
+	[
+		"s6PullUpPlaymaker",
+		"Pull-Up Playmaker",
+		"A playmaker who scores off the dribble when the pass isn't there.",
+		"playmaker",
+	],
+	[
+		"s6TwoWayLeadGuard",
+		"2-Way Lead Guard",
+		"Runs the offense and picks up the other team's ball handler.",
+		"playmaker",
+	],
+	[
+		"s6ShiftyLeadGuard",
+		"Shifty Lead Guard",
+		"A shifty ball handler who runs the offense and sees the floor.",
+		"playmaker",
+	],
+	[
+		"s6AthleticPointGuard",
+		"Two-Way Athletic Point Guard",
+		"An explosive point guard who defends the ball.",
+		"playmaker",
+	],
+	[
+		"s6StretchHelpDefender",
+		"Stretch Help Defender",
+		"A forward who shoots threes and protects the paint from the weak side.",
+		"wingDefender",
+	],
+	[
+		"s6StretchGlassCleaner",
+		"Stretch Glass Cleaner",
+		"Shoots threes and cleans the glass.",
+		"glass",
+	],
+	[
+		"s6SwitchableShotBlocker",
+		"Switchable Shot Blocker",
+		"Blocks shots at the rim and can still guard the perimeter.",
+		"rimProtector",
+	],
+	[
+		"s6ElbowBig",
+		"Elbow Big",
+		"A big who knocks down mid-range jumpers on the catch from the elbows.",
+		"stretchBig",
+	],
+	[
+		"s6SpotUpMidShooter",
+		"Spot-Up Mid-Range Shooter",
+		"A mid-range shooter on the catch.",
+		"scorer",
+	],
+	[
+		"s6BoardCrasher",
+		"Board-Crashing Guard",
+		"A perimeter player who rebounds like a forward.",
+		"glass",
+	],
+	[
+		"s6GrabAndGo",
+		"Grab-and-Go Handler",
+		"Grabs the rebound and brings the ball up himself.",
+		"playmaker",
+	],
+	[
+		"s6OldSchoolStretchBig",
+		"Old-School Stretch Big",
+		"A veteran big who scores in the post and from three, not with his legs.",
+		"stretchBig",
+	],
+	[
+		"s6OldSchoolPostScorer",
+		"Old-School Post Scorer",
+		"A veteran big who scores in the post on footwork.",
+		"postBig",
+	],
+	[
+		"s6VeteranPaintAnchor",
+		"Veteran Paint Anchor",
+		"A veteran big who protects the paint and rebounds on positioning.",
+		"rimProtector",
+	],
+	[
+		"s6VeteranFloorGeneral",
+		"Veteran Floor General",
+		"A veteran who runs the offense on IQ and passing.",
+		"playmaker",
+	],
+	[
+		"s6VeteranPointForward",
+		"Veteran Point Forward",
+		"A veteran forward who handles and passes.",
+		"playmaker",
+	],
+	[
+		"s6ProfessionalShooter",
+		"Professional Shooter",
+		"A veteran shooter with discipline and a steady stroke.",
+		"shooter",
+	],
+	[
+		"s6OffensiveEngine",
+		"Offensive Engine",
+		"A star the offense runs through: he shoots, creates and passes.",
+		"scorer",
+	],
+	[
+		"s6DoItAllWing",
+		"Do-It-All Wing",
+		"A star wing who does everything on offense.",
+		"allAround",
+	],
 	[
 		"s4Pterodactyl",
 		"Pterodactyl",
@@ -2572,6 +2917,10 @@ for (const [key, name, desc, family] of [
 	ROLES.push({
 		key,
 		names: [name],
+		// (archetype review 2082: the board-crashing name says his group)
+		...(key === "s6BoardCrasher"
+			? { byGroup: { wing: "Board-Crashing Wing" } }
+			: {}),
 		concepts: [],
 		groups: ALL,
 		bare: true,
@@ -2873,6 +3222,31 @@ export const displayName = (
 		roleWord(role, group, shortForm(role, dd), pick),
 		defPair,
 	).name;
+};
+// archetype review 2082: whether the name as shown is a hand-written pair name (naming.ts PAIR_NAMES): a position word ends a
+// name only inside a pair name ("3 & D Wing"), never after one skill word ("Mid-Range Guard")
+export const isPairDisplay = (
+	role: RoleDef,
+	descs: readonly DescDef[],
+	group: PosGroup,
+	pick?: WordPick,
+): boolean => {
+	const { descs: dd, defPair } = dedupeDescs(role, orderDescs(descs));
+	const full = composeName(role, dd, group, pick);
+	if (comboName(role, dd, group)) {
+		return false;
+	}
+	return (
+		compactName(
+			role,
+			dd,
+			group,
+			full,
+			(d) => descWord(d, pick, group),
+			roleWord(role, group, shortForm(role, dd), pick),
+			defPair,
+		).how === "pair"
+	);
 };
 // The role's short form ("Bully", "Creator") follows a style or skill word; after 2-Way alone the role keeps its whole
 // name where the short form is no name of its own ("2-Way Post Bully", not "2-Way Bully": archv3)

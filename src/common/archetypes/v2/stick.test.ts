@@ -152,14 +152,19 @@ describe("archstick: sticky labels", () => {
 		const scores = [s("reb", 0.8), s("three", 0.8), s("pass", 0.8)];
 		const order = (xs: CoverScore[], fav?: Set<(typeof NOUNS)[number]>) =>
 			coverSkills(xs, fav).map((x) => x.key);
-		const want = [...scores]
-			.map((x) => x.key)
-			.sort((a, b) => NOUNS.indexOf(a) - NOUNS.indexOf(b));
+		// (archetype review 2082: at equal standings the sim's tie-break, SIM_TIE, puts 3PT first; then the fixed order)
+		const want = [
+			"three",
+			...[...scores]
+				.map((x) => x.key)
+				.filter((k) => k !== "three")
+				.sort((a, b) => NOUNS.indexOf(a) - NOUNS.indexOf(b)),
+		];
 		assert.deepEqual(order(scores), want);
 		assert.deepEqual(order([...scores].reverse()), want);
 		// (within STICK_TIE: last season's noun first; further: the standing decides)
 		assert.strictEqual(
-			order([s("three", 0.81), s("pass", 0.8)], new Set(["pass"]))[0],
+			order([s("reb", 0.81), s("pass", 0.8)], new Set(["pass"]))[0],
 			"pass",
 		);
 		assert.strictEqual(

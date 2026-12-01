@@ -37,6 +37,7 @@ import {
 	composeName,
 	DESC_BY_KEY,
 	displayName,
+	isPairDisplay,
 	GROUP_OF,
 	ROLE_BY_KEY,
 	type PosGroup,
@@ -74,8 +75,6 @@ import {
 	eliteSkillOk,
 	hasEliteSkill,
 	baseWordProblems,
-	STRONG_BAR,
-	TWO_WAY_POS_PCT,
 	familyMembers,
 	familyOf,
 	familyRep,
@@ -102,8 +101,17 @@ import {
 	specialsAt,
 	tieFavored,
 	traitKeywordOf,
+	prevLeadFamily,
+	SIM_FIRST,
+	SIM_TIE,
 	wordsFit,
 	nounFitsPos,
+	twoWayBy,
+	skillTier,
+	TOOL_KEYS,
+	STAR_OVR_PCT,
+	STEAL_LEAD,
+	type SkillTier,
 	type CoverCtx,
 	type CoverScore,
 	type CustomSpecial,
@@ -122,11 +130,9 @@ export const MISS_TOP2 = 2;
 // A second skill named costs this much (it is named from about the 66th percentile), each beyond two this much (from
 // about the 72nd), so a skill earns its word smoothly, with no cliff
 export const SECOND_COST = 0.3;
-// archaudit: a skill name (skillPick) needs his best skill at this standing or more (league and position group); below it
-// he is named by his position alone
+// (archetype review 2082: the position-only names and the honest lean names are retired: every player gets his best skill's
+// noun at its tier, skillPick; SKILL_NAME_MIN and LEAN_MIN are no longer read)
 export const SKILL_NAME_MIN = 0.5;
-// audit L1 2061: the honest lean name ("3PT Wing") from this standing (rotation players: a bench player's best skill often
-// stands under their median); below it, his position word alone
 export const LEAN_MIN = 0.35;
 export const EXTRA_COST = 0.6;
 // archfam: the many-skills names are gated by how many elite skills he has (skills at ELITE_SKILL, offensive IQ apart),
@@ -157,15 +163,48 @@ export const TWO_WAY_BAR = 0.8;
 // switch D alone gave the prefix to players whose best perimeter/interior D sat near the league median). Ratings audit 2 A1:
 // 0.70 -> 0.90 (2-Way was on 26% of players; at the proposed 0.80 still on 20%, at 0.90 on 11.6%: audit2.script, 4 leagues)
 export const TWO_WAY_CORE = 0.9;
-// Ratings audit 2 A1: the defensive side of 2-Way reads only the perimeter-D and rim-protection families (perimeter D, steals; rim
-// D), not post D, help D or switchability (strong or tall players passed through post D without being defenders)
-const TWO_WAY_DEF: readonly NounKey[] = ["perimD", "steal", "rimD"];
+// (archetype review 2082: the 2-Way test of ratings audit 2, TWO_WAY_BAR and TWO_WAY_CORE, is replaced by nouns.ts twoWayBy)
 // archaudit 2059: a skill name names his second skill too when it is at this standing (lower of league and position; the
 // audit flagged 62nd+, and a name's word promises top 35%),
 // so a low-ovr player with two real skills isn't reduced to one noun
 export const PAIR_PCT = 0.65;
 // archfam: 3-Level: 3PT, mid-range and finishing all at this standing
 export const THREE_LEVEL_BAR = 0.78;
+// archetype review 2082: names that name two strong skills. A pair (his second family at PAIR_SECOND, within PAIR_WITHIN of his
+// first) named together gets PAIR_EDGE; a top-15% player (TOP_OVR_PCT) gets TOP_PAIR_EDGE for any name of two skills or more
+// over a one-skill noun; a star (ovr at STAR_OVR_PCT with STAR_FAMS families at STAR_FAM_PCT) pays STAR_ONE_PEN for a
+// one-skill name
+export const PAIR_SECOND = 0.8;
+export const PAIR_WITHIN = 0.15;
+export const PAIR_EDGE = 0.1;
+export const TOP_OVR_PCT = 0.85;
+export const TOP_PAIR_EDGE = 0.15;
+export const STAR_FAMS = 3;
+export const STAR_FAM_PCT = 0.9;
+export const STAR_ONE_PEN = 0.4;
+// archetype review 2082: confidence from the tier of the named skill and its lead over the next family (no bar): the base of
+// each tier, CONF_GAP_W more for a lead of CONF_GAP_SPAN; tentative (under 0.35, archetype.ts LOW_CONF) means a Raw tier or
+// two families within TENTATIVE_GAP
+export const TIER_CONF: Record<SkillTier, number> = {
+	elite: 0.85,
+	great: 0.7,
+	good: 0.55,
+	role: 0.4,
+	raw: 0.15,
+};
+export const CONF_GAP_W = 0.15;
+export const CONF_GAP_SPAN = 0.15;
+export const TENTATIVE_GAP = 0.03;
+export const TENTATIVE_CONF = 0.3;
+// archetype review 2082: a Veteran word on a shooting, passing, creation or defense noun (savvy 65+, oiq 70+, 30+)
+const VETERAN_FAMS: ReadonlySet<NounKey> = new Set([
+	"three",
+	"pass",
+	"handle",
+	"perimD",
+	"rimD",
+]);
+const VETERAN_EDGE = 0.02;
 // archskill (reading 29): a one-skill noun name ("Rebounder") over his position word ("Glass-Cleaning Big") that covers
 // the same: the plain noun of his one skill is his name
 export const SINGLE_NOUN_EDGE = 0.01;
@@ -265,7 +304,17 @@ const pickIdOf = (p: NounPick, pos: Pos): string | undefined => {
 // archstick: a near tie goes to last season's skills (coverSkills); when that order loses his label and the plain order
 // keeps it, the plain order's pick (a near tie never takes away the label it was meant to keep)
 // archfam: last season's label is kept only while it still covers his top two skills (families)
-const pickCoverTies = (x: NounInput): NounPick => {
+const pickCoverTies = (x0: NounInput): NounPick => {
+	// (archetype review 2082: stickiness is on the family, not the words: last season's label is kept only while the family it
+	// led with is still among his two best; otherwise it is rebuilt, the near ties still going to its families)
+	const lead = x0.prev?.id === undefined ? undefined : prevLeadFamily(x0);
+	const x: NounInput =
+		lead !== undefined && !topFamilies(x0).slice(0, 2).includes(lead)
+			? {
+					...x0,
+					prev: { nouns: [...(tieFavored(x0) ?? [])] },
+				}
+			: x0;
 	const a = pickCoverOnce(x);
 	const prevId = x.prev?.id;
 	if (x.tie === false || prevId === undefined) {
@@ -307,6 +356,48 @@ const pickCoverTies = (x: NounInput): NounPick => {
 		tierOfId(prevId) >= tierOfId(pickIdOf(a, x.pos))
 		? { ...b, tie: false }
 		: a;
+};
+// archetype review 2082: his families, best first, every family (not only those at their bar): the skill pick's order and
+// stickiness's top two
+const topFamilies = (x: NounInput): NounKey[] => {
+	const scores = coverScores(x.r, x.pos, x.rq, x.ng, 0, x.traits);
+	const pct = Object.fromEntries(
+		scores.map((sc) => [sc.key, sc.pct]),
+	) as Record<NounKey, number>;
+	return familyOrder(pct, x.pos).map((f) => f.head);
+};
+// (each family his position allows, its standing the best of its members, best first: lead edges, the sim's tie-break, foul
+// drawing never first)
+const familyOrder = (
+	pct: Record<NounKey, number>,
+	pos: Pos,
+): { head: NounKey; p: number }[] => {
+	const heads = [
+		...new Set(
+			NOUNS.filter((n) => !ATH_KEYS.has(n) && n !== "crafty").map(familyOf),
+		),
+	].filter((h) => nounFitsPos(h, pos, pct.handle));
+	const out = heads
+		.map((h) => ({
+			head: h,
+			p: Math.max(
+				...familyMembers(h)
+					.filter((m) => !ATH_KEYS.has(m))
+					.map((m) => pct[m] ?? 0),
+			),
+		}))
+		.sort(
+			(a, b) =>
+				b.p -
+					leadEdgeOf(b.head) +
+					(SIM_FIRST.has(b.head) ? SIM_TIE : 0) -
+					(a.p - leadEdgeOf(a.head) + (SIM_FIRST.has(a.head) ? SIM_TIE : 0)) ||
+				NOUNS.indexOf(a.head) - NOUNS.indexOf(b.head),
+		);
+	if (out.length > 1 && out[0]!.head === "foulDraw") {
+		out.splice(1, 0, out.shift()!);
+	}
+	return out;
 };
 // audit L1 2061: a label's tier, read from its name: an elite word (Sniper, Lockdown, Shot-Erasing, ...) is the top tier
 const tierOfId = (id: string | undefined): number => {
@@ -377,19 +468,11 @@ const pickCoverOnce = (x: NounInput): NounPick => {
 	const isMobile = mobile(r, rq);
 	const isElite = (k: NounKey) =>
 		eliteSkillOk(k, pct[k], r, x.traits) && (k !== "perimD" || isMobile);
-	// archfam: 2-Way: his best defensive and best offensive skill both at TWO_WAY_BAR
-	const bestD = Math.max(...TWO_WAY_DEF.map((n) => pct[n]));
-	const bestO = Math.max(...[...OFFENSE].map((n) => pct[n]));
-	// (audit L1 2061: 2-Way by position: guards and wings need on-ball D, bigs rim protection or switchability)
-	const twoWayPos =
-		group === "big"
-			? Math.max(pct.rimD, pct.switchD) >= TWO_WAY_POS_PCT
-			: pct.perimD >= TWO_WAY_POS_PCT;
-	const twoWay =
-		twoWayPos &&
-		bestD >= TWO_WAY_BAR &&
-		bestO >= TWO_WAY_BAR &&
-		Math.max(pct.perimD, pct.rimD) >= TWO_WAY_CORE;
+	// archetype review 2082: 2-Way by the numbers, by position: guards and wings perimeter D at the 88th with a value of 65+,
+	// bigs rim protection the same; everyone a core offensive family at the 88th and an ovr above the league's 60th
+	// (nouns.ts twoWayBy; it replaces TWO_WAY_BAR, TWO_WAY_CORE and the position test of the earlier readings)
+	const ovrPctX = x.ovr === undefined ? undefined : pctOf("ovr", x.ovr, rq);
+	const twoWay = twoWayBy((k) => pct[k], r, group, ovrPctX);
 	// archfam: 3-Level: 3PT, mid-range and finishing all at THREE_LEVEL_BAR
 	const threeLevel =
 		pct.three >= THREE_LEVEL_BAR &&
@@ -405,6 +488,28 @@ const pickCoverOnce = (x: NounInput): NounPick => {
 			!NEW_NOUNS.has(n) &&
 			pct[n] >= ELITE_SKILL,
 	).length;
+	// archetype review 2082: every family's standing (not only those at their bar), for the confidence and the pair
+	const allFams = familyOrder(pct, pos);
+	const allFamPct = new Map(allFams.map((f) => [f.head, f.p]));
+	const famAll = (n: NounKey) => allFamPct.get(familyOf(n)) ?? pct[n] ?? 0;
+	const ovrPct = ovrPctX ?? 0;
+	const topPlayer = ovrPct >= TOP_OVR_PCT;
+	const starPlayer =
+		ovrPct >= STAR_OVR_PCT &&
+		realFams.filter((f) => (famPct.get(f) ?? 0) >= STAR_FAM_PCT).length >=
+			STAR_FAMS;
+	// (his two best families, a pair when the second is at PAIR_SECOND and within PAIR_WITHIN of the first)
+	const [pf1, pf2] = realFams;
+	const pairFams =
+		pf1 !== undefined &&
+		pf2 !== undefined &&
+		(famPct.get(pf2) ?? 0) >= PAIR_SECOND &&
+		(famPct.get(pf1) ?? 0) - (famPct.get(pf2) ?? 0) <= PAIR_WITHIN
+			? [pf1, pf2]
+			: undefined;
+	// (a Veteran word: 30+, veteran savvy 65+ (as his scouts see it) and oiq 70+)
+	const veteranOk =
+		(x.age ?? 0) >= 30 && (x.traits?.veteranSavvy ?? 0) >= 65 && r.oiq >= 70;
 	const broadFams = realFams.filter((f) => !NEW_OWN.has(f));
 	const nBroad = ctx.strong.filter((k) => !NEW_OWN.has(familyOf(k))).length;
 	const long = isLong(r);
@@ -596,20 +701,30 @@ const pickCoverOnce = (x: NounInput): NounPick => {
 		}
 		return out;
 	};
+	// archetype review 2082: confidence from the named skill's tier (its lowest named skill) and its lead over the next family
+	// not named, never from a bar; tentative (TENTATIVE_CONF) for a Raw tier or two families within TENTATIVE_GAP
 	const confFor = (main: readonly NounKey[]) => {
 		const named = main.filter((n) => !ATH_KEYS.has(n));
-		const ps = named.map((n) => pct[n]);
-		if (ps.length === 0) {
+		if (named.length === 0) {
 			return 0.5;
 		}
-		const low = Math.min(...ps);
-		const nextKey = skills.find(
-			(k) => !named.some((n) => familyOf(n) === familyOf(k)),
-		);
-		const next = nextKey === undefined ? 0.6 : fp(nextKey);
-		const clear = Math.min(1, (low - 0.7) / 0.2);
-		const gap = Math.min(1, Math.max(0, (low - next) / 0.1));
-		return Math.round((0.4 + 0.35 * clear + 0.25 * gap) * 100) / 100;
+		const low = named.reduce((a, b) => (famAll(b) < famAll(a) ? b : a));
+		const lowP = famAll(low);
+		const namedFams = new Set(named.map(familyOf));
+		const next =
+			allFams.find((f) => !namedFams.has(f.head) && f.head !== "crafty")?.p ??
+			0;
+		const tier = skillTier(low, Math.max(pct[low], lowP), r, x.traits);
+		const gap = lowP - next;
+		let conf =
+			TIER_CONF[tier] +
+			CONF_GAP_W * Math.min(1, Math.max(0, gap / CONF_GAP_SPAN));
+		// (two families within TENTATIVE_GAP: a one-skill name that could as well have named the next; a name of two skills or
+		// more names the close ones together)
+		if (tier === "raw" || (namedFams.size === 1 && gap < TENTATIVE_GAP)) {
+			conf = Math.min(conf, TENTATIVE_CONF);
+		}
+		return Math.round(conf * 100) / 100;
 	};
 
 	// ---- the candidates ----
@@ -624,12 +739,30 @@ const pickCoverOnce = (x: NounInput): NounPick => {
 		tw = false,
 	) => {
 		const top2 = coversTop2(main, tw, generic);
+		// archetype review 2082: two strong skills get a pair name; a top player a name of two skills over a one-skill noun; a
+		// star never a one-skill name
+		const nf =
+			generic > 0
+				? 2
+				: new Set(
+						main
+							.filter((n) => !ATH_KEYS.has(n) && n !== "crafty")
+							.map(familyOf),
+					).size + (tw ? 1 : 0);
+		const cov = coveredFams(main, tw);
+		const starAdj =
+			(pairFams && generic === 0 && pairFams.every((f) => cov.has(f))
+				? PAIR_EDGE
+				: 0) +
+			(topPlayer && nf >= 2 ? TOP_PAIR_EDGE : 0) -
+			(starPlayer && nf <= 1 ? STAR_ONE_PEN : 0);
 		cands.push({
 			pick: { ...pick, main, coversTop2: top2 },
 			main,
 			twoWay: tw,
 			top2,
-			score: coverOf(main, tw, generic) + bonus - SPREAD_PEN * common(id),
+			score:
+				coverOf(main, tw, generic) + bonus + starAdj - SPREAD_PEN * common(id),
 			common: common(id),
 			order: order++,
 		});
@@ -650,11 +783,17 @@ const pickCoverOnce = (x: NounInput): NounPick => {
 		ovr: x.ovr ?? 0,
 		age: x.age,
 		best,
+		top2: realFams.slice(0, 2),
 	};
+	// (archetype review 2082: "elite" for a custom name is the elite tier of a skill it names, not any elite skill)
+	const ctxFor = (c: CustomSpecial): SpecialCtx => ({
+		...customCtx,
+		eliteOvr: c.nouns.some((n) => !ATH_KEYS.has(n) && isElite(n)),
+	});
 	// (a name only an elite player may have: its test needs his elite ovr; over one anybody may, an elite name for an
 	// elite player)
 	const eliteGated = (c: CustomSpecial) =>
-		eliteOvr && !c.test({ ...customCtx, eliteOvr: false });
+		ctxFor(c).eliteOvr && !c.test({ ...customCtx, eliteOvr: false });
 	const customName = (c: CustomSpecial, tw = false) =>
 		composeName(
 			ROLE_BY_KEY.get(c.key)!,
@@ -663,14 +802,19 @@ const pickCoverOnce = (x: NounInput): NounPick => {
 		);
 	// (archaudit 2059: a gap name claims only the skills it names that are among his best; its own test vouches for the
 	// combination, and every word still keeps its promise)
+	// (archetype review 2082: a name about his jumper says the shooting family by its own word, 3PT or mid-range)
+	const nounsOfC = (c: CustomSpecial): NounKey[] =>
+		c.shootAny
+			? c.nouns.map((n) => (familyOf(n) === "three" ? shootRep : n))
+			: c.nouns;
 	const customMain = (c: CustomSpecial) =>
 		c.anyBest
 			? []
 			: c.gap
-				? mainOfNouns(c.nouns, customName(c)).filter((n) => listOk([n]))
-				: mainOfNouns(c.nouns, customName(c));
+				? mainOfNouns(nounsOfC(c), customName(c)).filter((n) => listOk([n]))
+				: mainOfNouns(nounsOfC(c), customName(c));
 	const customOk = (c: CustomSpecial, tw = false): boolean => {
-		if (!c.positions.includes(pos) || !c.test(customCtx)) {
+		if (!c.positions.includes(pos) || !c.test(ctxFor(c))) {
 			return false;
 		}
 		const name = customName(c, tw);
@@ -690,14 +834,24 @@ const pickCoverOnce = (x: NounInput): NounPick => {
 		}
 		if (c.gap) {
 			// (one of its skills, by family, among his best TOP_N + 1, or no real skill at all)
+			// (archetype review 2082: among his best two: a gap name names his best skill or his second, never a lesser one)
 			if (
 				nStrong > 0 &&
-				!c.nouns.some((n) => !ATH_KEYS.has(n) && windowIndex(n, tw) <= TOP_N)
+				!c.nouns.some((n) => !ATH_KEYS.has(n) && windowIndex(n, tw) <= 1)
+			) {
+				return false;
+			}
+			// (and a one-skill gap name, Floor Spacer, never on a top player with two strong skills)
+			if (
+				c.nouns.filter((n) => !ATH_KEYS.has(n)).length <= 1 &&
+				topPlayer &&
+				realFams.filter((f) => (famPct.get(f) ?? 0) >= 0.85).length >= 2
 			) {
 				return false;
 			}
 		} else if (c.anyBest) {
-			if (!manyOk(eliteGated(c))) {
+			// (archetype review 2082: a star name is for a star, however many elite skills he has)
+			if (c.star ? nBroad < 3 : !manyOk(eliteGated(c))) {
 				return false;
 			}
 		} else if (!listOk(customMain(c), { tw })) {
@@ -741,8 +895,13 @@ const pickCoverOnce = (x: NounInput): NounPick => {
 			},
 			main,
 			composedId(ROLE_BY_KEY.get(c.key)!, [], GROUP_OF[pos]),
-			c.gap ? GAP_EDGE : SPECIAL_EDGE + (eliteGated(c) ? FLAVOR : 0),
-			c.gap || c.anyBest ? (eliteGated(c) ? ELITE_COVER : GENERIC_COVER) : 0,
+			(c.gap ? GAP_EDGE : SPECIAL_EDGE + (eliteGated(c) ? FLAVOR : 0)) +
+				(c.edge ?? 0),
+			c.gap || c.anyBest
+				? eliteGated(c) || c.star
+					? ELITE_COVER
+					: GENERIC_COVER
+				: 0,
 		);
 	};
 
@@ -912,6 +1071,16 @@ const pickCoverOnce = (x: NounInput): NounPick => {
 					return undefined;
 				}
 				tw = true;
+			} else if (d === "veteranD") {
+				// (archetype review 2082: Veteran: savvy 65+ and oiq 70+, 30+)
+				if (!veteranOk) {
+					return undefined;
+				}
+			} else if (d === "rawD") {
+				// (archetype review 2082: Raw: 23 and under, no skill at the Good tier)
+				if ((x.age ?? 99) > 23 || nStrong > 0) {
+					return undefined;
+				}
 			} else if (d === "threeLevel") {
 				if (!threeLevel || !add("three", "mid", "finish")) {
 					return undefined;
@@ -1016,6 +1185,18 @@ const pickCoverOnce = (x: NounInput): NounPick => {
 	): boolean => {
 		const skillNoun = SKILL_ROLE_NOUN.has(role);
 		if (descs.length === 0 && !skillNoun) {
+			return false;
+		}
+		// (archetype review 2082: a position word ends a name only as part of a pair name, "3 & D Wing"; never "Mid-Range Guard")
+		if (
+			role.startsWith("pos") &&
+			!isPairDisplay(
+				ROLE_BY_KEY.get(role)!,
+				descs.map((k) => DESC_BY_KEY.get(k)!),
+				GROUP_OF[pos],
+				pick,
+			)
+		) {
 			return false;
 		}
 		const cn = composedNouns(role, descs);
@@ -1145,6 +1326,22 @@ const pickCoverOnce = (x: NounInput): NounPick => {
 				undefined,
 				sk.length === 1 && !tw ? SINGLE_NOUN_EDGE : 0,
 			);
+			// (archetype review 2082: Veteran in front of a shooting, passing, creation or defense noun)
+			if (
+				sk.length === 1 &&
+				rest.length === 0 &&
+				!tw &&
+				veteranOk &&
+				VETERAN_FAMS.has(familyOf(head))
+			) {
+				pushComposed(
+					role,
+					["veteranD"],
+					{},
+					undefined,
+					SINGLE_NOUN_EDGE + VETERAN_EDGE,
+				);
+			}
 		}
 	};
 	const pushFront = (front: NounKey[], tw = false) => {
@@ -1211,137 +1408,84 @@ const pickCoverOnce = (x: NounInput): NounPick => {
 		const n = probe[h];
 		return n === undefined || baseWordProblems(n, ctx).length === 0;
 	};
+	// archetype review 2082: always name the best skill. His families best first (each his position allows and whose word passes
+	// its base test), each said by its own word; the pair when his second may be named and adds more than it costs, else his
+	// best with a tool word at the word bar, else each family alone, best first; each with the noun its tier, sub-ratings,
+	// tools and age choose (nouns.ts SKILL_NOUNS), then its plain noun. Every word is checked: there is no unchecked fallback
+	// and no position-only name ("Guard", "Mid-Range Guard"); a Raw-tier best skill (under the Role tier) says "Raw" for a
+	// player 23 and under, and its label is tentative (confFor)
 	const skillPick = (): NounPick => {
-		// (archaudit: a skill his position rules out, rim protection on a guard, ..., never names him: nouns.ts nounFitsPos)
-		const heads = [
-			...new Set(
-				NOUNS.filter((n) => !ATH_KEYS.has(n) && n !== "crafty").map(familyOf),
-			),
-		]
-			.filter((h) => nounFitsPos(h, pos, pct.handle))
-			// (audit L1 2061: a family whose word fails its base rating test never names him: no "Finisher" at dnk 39)
-			.filter((h) => baseFamOk(h));
-		const fams = heads
-			.map((h) => {
-				let rep = h;
-				for (const m of familyMembers(h)) {
+		const fams = allFams
+			.filter((f) => baseFamOk(f.head))
+			.map((f) => {
+				let rep = f.head;
+				for (const m of familyMembers(f.head)) {
+					if (m === f.head || ATH_KEYS.has(m)) {
+						continue;
+					}
 					// (a reading-29 member only from its own bar, as familyRep)
 					if (NEW_NOUNS.has(m) && pct[m] < coverBar(m)) {
 						continue;
 					}
 					const edge =
-						(h === "handle" && m === "creator") ||
-						(h === "perimD" && m === "steal")
+						f.head === "handle" && m === "creator"
 							? 1e-9
-							: NEW_NOUNS.has(m)
-								? NEW_MEMBER_EDGE
-								: MID_EDGE;
-					if (m !== h && pct[m] >= pct[rep] + edge) {
+							: f.head === "perimD" && m === "steal"
+								? STEAL_LEAD
+								: NEW_NOUNS.has(m)
+									? NEW_MEMBER_EDGE
+									: MID_EDGE;
+					if (pct[m] >= pct[rep] + edge) {
 						rep = m;
 					}
 				}
-				const p = Math.max(...familyMembers(h).map((m) => pct[m]));
-				return { rep, p };
-			})
-			.sort(
-				(a, b) =>
-					b.p - leadEdgeOf(b.rep) - (a.p - leadEdgeOf(a.rep)) ||
-					NOUNS.indexOf(a.rep) - NOUNS.indexOf(b.rep),
-			);
+				return { rep, p: f.p };
+			});
 		const w = (p: number) => skillWeight(p) + p / 100;
 		const [f1, f2] = fams;
-		// audit L1 2061: below the Good tier (STRONG_BAR), the honest low-end name: his lean and his position ("3PT Wing",
-		// "Rebounding Big"), not a weak family's head word
-		if (f1 && f1.p >= LEAN_MIN && f1.p < STRONG_BAR) {
-			const role = POS_WORD[pos];
-			const descs = [descWord(f1.rep)];
-			const name = nameOf(role, descs, {});
-			if (
-				!vetoed(name) &&
-				nameProblem(name) === undefined &&
-				wordsFit(name, pos, x.traits, pct.handle) &&
-				coverPromises(name, [f1.rep], ctx, true).length === 0
-			) {
-				skillPicked = true;
-				push(
-					{
-						kind: "composed",
-						descs,
-						role,
-						nouns: [f1.rep],
-						pick: {},
-						conf: confFor([f1.rep]),
-					},
-					[f1.rep],
-					idOf(role, descs, {}),
-					0,
-				);
-				return skillCand();
-			}
-		}
-		// archaudit: a skill name needs a skill: when even his best one is below SKILL_NAME_MIN (the league's and his
-		// position group's median), he is named by his position alone ("Guard", "Wing", "Forward", "Big"), the modest
-		// form, rather than by a skill he doesn't have
-		if (!f1 || f1.p < SKILL_NAME_MIN) {
-			skillPicked = true;
-			const role = POS_WORD[pos];
-			push(
-				{
-					kind: "composed",
-					descs: [],
-					role,
-					nouns: [],
-					pick: {},
-					conf: confFor([]),
-				},
-				[],
-				idOf(role, [], {}),
-				0,
-			);
-			return skillCand();
-		}
 		// (a second skill only when it may be named: its bar, SKILL_BAR, "two modest skills")
 		const pair =
+			f1 !== undefined &&
 			f2 !== undefined &&
 			((pct[f2.rep] >= coverBar(f2.rep) &&
-				w(f1!.p) + w(f2.p) - SECOND_COST >
-					w(f1!.p) - MISS_TOP2 * skillWeight(f2.p)) ||
+				w(f1.p) + w(f2.p) - SECOND_COST >
+					w(f1.p) - MISS_TOP2 * skillWeight(f2.p)) ||
 				f2.p >= PAIR_PCT);
 		const modifier = athWord.find(
-			(a) => skillNounOf(a, skillCtx) === undefined,
+			(a) => TOOL_KEYS.has(a) && skillNounOf(a, skillCtx) === undefined,
 		);
-		// (the names in order: the pair (his best skill as the noun first), then his best skill with a modifier, then each
-		// one alone; the first whose words that are no skill keep their promises; else his best skill's plain noun)
 		const tries: { head: NounKey; front: NounKey[] }[] = [];
 		if (pair) {
 			tries.push(
-				{ head: f1!.rep, front: [f2.rep] },
-				{ head: f2.rep, front: [f1!.rep] },
+				{ head: f1.rep, front: [f2.rep] },
+				{ head: f2.rep, front: [f1.rep] },
 			);
 		}
 		if (modifier && f1) {
 			tries.push({ head: f1.rep, front: [modifier] });
 		}
-		for (const f of fams.slice(0, pair ? 2 : 1)) {
+		for (const f of fams) {
 			tries.push({ head: f.rep, front: [] });
 		}
 		const build = (
 			t: { head: NounKey; front: NounKey[] },
 			role: string,
-			check: boolean,
+			pre: string[],
 		) => {
-			const descs = t.front.map((n) =>
-				ATH_KEYS.has(n) ? NOUN_DESC[n].desc : descWord(n),
-			);
+			const descs = [
+				...pre,
+				...t.front.map((n) =>
+					ATH_KEYS.has(n) ? NOUN_DESC[n].desc : descWord(n),
+				),
+			];
 			const name = nameOf(role, descs, {});
 			const main = [...t.front, t.head];
 			if (
-				check &&
-				(vetoed(name) ||
-					nameProblem(name) !== undefined ||
-					stemRepeat(name) ||
-					!wordsFit(name, pos, x.traits, pct.handle) ||
-					coverPromises(name, main, ctx, true).length > 0)
+				vetoed(name) ||
+				nameProblem(name) !== undefined ||
+				stemRepeat(name) ||
+				!wordsFit(name, pos, x.traits, pct.handle) ||
+				coverPromises(name, main, ctx, true).length > 0
 			) {
 				return undefined;
 			}
@@ -1358,50 +1502,47 @@ const pickCoverOnce = (x: NounInput): NounPick => {
 		};
 		skillPicked = true;
 		for (const t of tries) {
+			// (the words in front: Veteran on a shooting, passing, creation or defense noun; Raw on a young Raw-tier skill)
+			const tier = skillTier(t.head, famAll(t.head), r, x.traits);
+			const pres: string[][] = [];
+			if (
+				t.front.length === 0 &&
+				veteranOk &&
+				VETERAN_FAMS.has(familyOf(t.head))
+			) {
+				pres.push(["veteranD"]);
+			}
+			if (tier === "raw" && (x.age ?? 99) <= 23) {
+				pres.push(["rawD"]);
+			}
+			pres.push([]);
 			// (the noun his skill takes, else its plain noun)
 			for (const role of new Set([
 				skillNounOf(t.head, skillCtx),
 				SKILL_NOUNS[t.head]?.at(-1)?.key,
 			])) {
-				const p = role ? build(t, role, true) : undefined;
-				if (p) {
-					return p;
+				for (const pre of pres) {
+					const p = role ? build(t, role, pre) : undefined;
+					if (p) {
+						return p;
+					}
 				}
 			}
 		}
-		// (his best skill's plain noun: always says him; audit L1 2061: else his position word)
-		if (!f1) {
-			const role = POS_WORD[pos];
-			push(
-				{
-					kind: "composed",
-					descs: [],
-					role,
-					nouns: [],
-					pick: {},
-					conf: confFor([]),
-				},
-				[],
-				idOf(role, [], {}),
-				0,
-			);
-			return skillCand();
-		}
-		const head = f1.rep;
-		const plainRole = SKILL_NOUNS[head]?.at(-1)?.key ?? "kRebounder";
-		const descs: string[] = [];
-		const main = [head];
+		// (no word of any family passes its test, which the families' plain nouns make all but impossible: his rebounding,
+		// whose noun has no test of its own)
+		const main: NounKey[] = ["reb"];
 		push(
 			{
 				kind: "composed",
-				descs,
-				role: plainRole as PosWord,
+				descs: [],
+				role: "kRebounder" as PosWord,
 				nouns: main,
 				pick: {},
 				conf: confFor(main),
 			},
 			main,
-			idOf(plainRole, descs, {}),
+			idOf("kRebounder", [], {}),
 			0,
 		);
 		return skillCand();

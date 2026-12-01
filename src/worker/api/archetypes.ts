@@ -448,7 +448,7 @@ export const feedbackSubmit = async ({
 		picked: a ? a.id : null,
 		...(() => {
 			const name = archetypeById(shown)?.name;
-			const ev = name ? evidenceFor(r.p, name) : undefined;
+			const ev = name ? evidenceFor(r.p, name, shown) : undefined;
 			return ev ? { evidence: ev } : {};
 		})(),
 		...(better ? { better: true } : {}),

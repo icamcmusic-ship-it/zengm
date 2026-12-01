@@ -81,7 +81,11 @@ const POS_SIZE: Record<string, ArchetypeGroup> = {
 // stickiness; the runner-up written as shown)
 // audit L1 2061: 31 (elite tiers by the skill, every word's base-rating test, 2-Way by position, standings against rotation
 // players, tighter stickiness, honest lean names, the hardcoded gap names, production-checked skill formulas)
-export const ARCHETYPE_READING_VERSION = 31;
+// archetype review 2082: 32 (skill values from skill ratings only and a tools table; standings the average of league and
+// position; every player named by his best skill at its tier, no position-only or unchecked names; sub-ratings choose the
+// noun at every tier; 2-Way by the numbers; tool premises re-tested every season; stickiness on the family; age words;
+// confidence from tier and gap; elite words per word; the review's 24 new names)
+export const ARCHETYPE_READING_VERSION = 32;
 
 export const toStored = (
 	season: number,
