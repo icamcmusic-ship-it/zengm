@@ -1,76 +1,57 @@
 # Archetype formulas (basketball)
 
+**Current as of 2026-12-01, code `0200540`** (branch `claude/affectionate-brown-brd8cd`), **archetype reading 31**
+(`src/common/archetypes/helpers.ts ARCHETYPE_READING_VERSION`).
+
 The complete, exact formulas of the archetype engine, read from the code: what it reads about a player, how each reading is
-computed and normalised against the league, how candidate names are scored and chosen, how names and descriptions are composed,
-how labels are stored and kept from season to season, and the 2K label source option. Worked examples at the end follow real
-players of a generated league from their ratings to their label.
+computed and normalised against the league, how candidate names are scored and chosen, how names, descriptions and evidence lines
+are composed, how labels are stored and kept from season to season, where the label is shown, and the 2K label source option.
+The worked examples at the end were produced by running the engine on a generated league (§15), not computed by hand.
 
-**Version.** Current as of **2026-11-29**, code at `ec6295b` (branch `claude/affectionate-brown-brd8cd`), **archetype reading 29**
-(`common/archetypes/helpers.ts ARCHETYPE_READING_VERSION`). Companion documents: `docs/archetypes-list.md` (every name, generated
-from the code by `v2/archetypeList.script.test.ts`), `docs/archetype-rulebook.md` (the judging rulebook for the answer keys and the
-classic reading's promises), `docs/ratings-guide.md` §8 (summary), `docs/ratings-audit-2.md` (labels against what players do in
-games).
+What this version covers that the previous one (reading 29/30, with a reading-31 addendum) did not have in its sections: the
+user's naming patch (`v2/naming.ts`: idea dedupe, pair names, dynamic descriptions that drop a role word the shown name dropped);
+ratings audit 2 (the 2-Way core bar, rim words need a blocking standing, finishing reads the sim's at-rim make); reading 31 from
+the 2061 audit (elite by the skill, Good/Great/Elite tiers, base-rating word tests, 2-Way by position, stickiness within 0.05 and
+never a lower tier, the sub-ratings choosing the kind of shooter, trait words at 75, the honest low end, tentative labels under
+confidence 35, 16 new catalog names, norms against rotation players, the contradiction lint, the production re-weighted skill
+values, evidence on hover); the kept-label promise re-check (`v2/cover.ts keepsPromises`); the label in the player popup and the
+game data download.
 
-> **Reading 31 (audit L1 2061, 2026-11-30).** Changes on top of the sections below (which describe reading 30 unless noted):
->
-> - **Norms against rotation players** (`gateScale.ts rotationOnly`): `nq` and `ng` are built from the 10 best players by ovr on each
->   roster (free agents out); fewer than 120 such rows: every row. `gateScale.data.ts` / `nounGroups.data.ts` regenerated the same way.
-> - **Elite by the skill** (`nouns.ts eliteSkillOk`, `ELITE_PCT` 0.95, `ELITE_VALUE` 85): an elite word needs the skill's value 85+ at
->   the 95th standing; `eliteOvr` now means "has an elite skill". Tiers for the gap names: Good 56+/0.70, Great 72+/0.85 (`GOOD_MIN`,
->   `GREAT_MIN`, `GREAT_PCT`). `kSharpshooter` is the Great shooter; Floor Spacer only the Good tier.
-> - **Base-rating word tests** (`nouns.ts baseWordProblems`, run inside `coverPromises`, so for every candidate and for a kept label):
->   finishing words (`FINISH_WORDS_RE`) dnk ≥ 60 at the 65th league percentile; scorer/creation words (`CREATE_WORDS_RE`) handle and
->   shot creation ≥ 0.70; handle words (`HANDLE_WORDS_RE`) either ≥ 0.70; rim words max(idef, blocks) at the 70th; 2-Way (and a rim or
->   help/post-D word on a guard or wing, which the pair names show as "Two-Way …") by position (`TWO_WAY_POS_PCT` 0.75: perimD for
->   guards/wings plus pdef at the league's 60th, max(rimD, switchD) for bigs); athletic adjectives the rating ≥ 80 (`ATH_FLOOR`) and
->   `ATH_WORD_BAR` 0.92; position and trait gates (`wordsFit`). Trait words need 75 (`TRAIT_WORD_MIN`, `TRAIT_WORDS`, `WORD_REQ`).
->   `LONG_MIN` 10. The skill pick never names a family whose word fails its test (`cover.ts baseFamOk`).
-> - **2-Way** in `cover.ts` also needs `twoWayPos`. **perimD** = mean(pdef, Perimeter D sub, Lateral sub or spd) (on-ball D, no diq).
-> - **Production-checked values** (audit L1 production check): `pass` = mean(pss, pss, drb, oiq); `steal` = mean(Steals sub, spd);
->   `creator` = mean(Shot Creation sub, drb, oiq); `foulDraw` = mean(Contact sub, dnk, drb, mean(ft, dnk, drb)); `rimDValue` =
->   mean(Blocks sub, hgt, jmp) (idef only without the sub).
-> - **Stickiness**: `STICK_COVER` 0.05; never a lower tier than the fresh pick (`tierOfId`: an elite word); a near tie that moves him off
->   the name his ratings alone give keeps that name when it is last season's.
-> - **Honest low end**: a best family between `LEAN_MIN` 0.35 and the real-skill bar is named by its word and his position ("3PT Wing");
->   below, his position word. Labels under confidence 35 (`archetype.ts LOW_CONF`) show greyed as tentative.
-> - **New catalog names** (`nouns.ts AUDIT_L1_SPECIALS`, registered in `grammar.ts`): Limitless / Pull-Up / Movement / Catch-and-Shoot
->   Sniper, Complete Shooter, 3-and-D Sniper, Shot-Making Guard / Wing, Stretch Anchor, Shooting Connector, Three-Level Scorer, Iso
->   Engine, Face-Up Driver, Board Eater, Two-Way Post Anchor, Table Setter.
-> - **Evidence** (`v2/evidence.ts labelEvidence`, `archetype.ts evidenceFor`): the 2-3 ratings behind each word, from the fuzzed
->   ratings the user sees and visible traits; in the label popover, the ratings popover (hover) and saved with "Doesn't fit" picks.
-> - **Contradiction lint** (`v2/lint.ts labelContradictions`): logged every preseason; `player/archetypeLint.script.test.ts` runs it on
->   generated leagues over several seasons.
+Companion documents: `docs/archetypes-list.md` (every name, generated from the code by `v2/archetypeList.script.test.ts`; re-run on
+this code, it is unchanged), `docs/archetype-rulebook.md` (the judging rulebook), `docs/ratings-guide.md` §8 (summary),
+`docs/ratings-audit-2.md` (labels against what players do in games).
 
 Contents: [1. Pipeline](#1-the-pipeline-at-a-glance) · [2. Inputs](#2-inputs) · [3. Norms](#3-league-norms) ·
 [4. Skill values](#4-the-skills-nouns-and-their-values) · [5. Standings](#5-standings-league-and-position-group) ·
-[6. Families and bars](#6-families-bars-and-his-skill-list) · [7. Candidates and scores](#7-candidate-names-and-their-scores) ·
-[8. Low-skill players](#8-players-with-no-real-skill-the-skill-pick) · [9. Promises and gates](#9-promises-gates-and-vetoes) ·
-[10. Names and descriptions](#10-composing-the-name-and-the-description) · [11. Stability](#11-stickiness-storage-and-staleness) ·
-[12. Confidence, tier, prospects](#12-confidence-tier-and-prospects) · [13. Classic reading](#13-the-classic-reading-and-the-v2-voters) ·
-[14. 2K label source](#14-the-2k-label-source-option) · [15. Worked examples](#15-worked-examples) · [16. Notes](#16-observations)
+[6. Families, bars, tiers](#6-families-bars-tiers-and-his-skill-list) · [7. Candidates and scores](#7-candidate-names-and-their-scores) ·
+[8. Low-skill players](#8-players-with-no-real-skill-the-skill-pick) · [9. Promises and word tests](#9-promises-word-tests-gates-and-vetoes) ·
+[10. Names, descriptions, evidence](#10-composing-the-name-the-description-and-the-evidence) · [11. Stability](#11-stickiness-storage-and-staleness) ·
+[12. Confidence, tier, prospects, display](#12-confidence-tier-prospects-and-where-the-label-is-shown) · [13. Classic reading](#13-the-classic-reading-and-the-v2-voters) ·
+[14. 2K label source](#14-the-2k-label-source-option) · [15. Worked examples](#15-worked-examples) · [16. Observations](#16-observations)
 
 ---
 
 ## 1. The pipeline at a glance
 
-Entry points: `src/worker/core/player/archetype.ts` (`classifyPlayer`, `archetypeFor`, `storeArchetype`, `getLeagueNorms`) and
-`src/common/archetypes/v2/engine.ts` (`classifyV2`, `classifyV2Label`).
+Entry points: `src/worker/core/player/archetype.ts` (`classifyPlayer`, `archetypeFor`, `storeArchetype`, `getLeagueNorms`,
+`evidenceFor`, `archetypeLabelAt`) and `src/common/archetypes/v2/engine.ts` (`classifyV2`, `classifyV2Label`).
 
 1. **Inputs** (§2): his ratings (true ratings, or scouted for a draft prospect), expanded ratings, sub-ratings, his traits as the
-   user's scouts see them, his position, age, ovr and pot. Since reading 22 **no box score and no play types** are read
-   (`V2_PARAMS.useStats = false`).
-2. **Norms** (§3): the league's own tables of every skill value, overall and by position group, rebuilt each phase.
+   user's scouts see them, his position, age, ovr and pot. No box score and no play types (`V2_PARAMS.useStats = false`).
+2. **Norms** (§3): the league's tables of every skill value, overall and by position group, **built from rotation players** (the
+   10 best by ovr on each roster), rebuilt each phase.
 3. **The noun reading decides the label** (`v2/cover.ts pickCover`, re-exported as `pickNouns`): 27 skill values (§4) become
-   standings against the league and his position group (§5), grouped into families with bars (§6); every candidate name is scored
-   by how much of his best four families it covers (§7), or, with no real skill, he gets a skill name (§8). Names must keep their
-   promises and pass position gates (§9). The winner is composed into a name and a description (§10).
-4. **The v2 engine around it** (`classifyV2`) still runs the classic reading (§13: composites → z-scores → build profile matches),
-   the family voters and the role/descriptor tests, but since reading 29 the noun reading always returns a name (a special, composed
-   or trait pick), and that pick replaces whatever the rest chose. The rest only supplies the "why" rows, runners-up and the
-   explanation of the classic build.
-5. **Storage and stickiness** (§11): the label is stored each preseason; last season's label is re-checked and kept while it still
-   qualifies and covers about as much.
-6. **Display** (§12, §14): confidence, the ovr tier shown with the label, and optionally NBA 2K's own label for real players.
+   standings against the league and his position group (§5), grouped into families with bars and tiers (§6); every candidate name
+   is scored by how much of his best four families it covers (§7), or, with no real skill, he gets a skill or lean name (§8). Every
+   word must keep its promise and pass its base-rating test (§9). The winner is composed into a name, a description and evidence
+   lines (§10).
+4. **The v2 engine around it** (`classifyV2`) still runs the classic reading (§13), the family voters and the role/descriptor tests,
+   but the noun reading always returns a name, and that pick replaces whatever the rest chose. The rest only supplies the "why"
+   rows, runners-up and the classic build's explanation.
+5. **Storage and stickiness** (§11): stored each preseason; last season's label is re-checked and kept only between near-equals
+   (within 0.05), never at a lower tier, and only while every word still keeps its promise.
+6. **Display** (§12, §14): confidence (greyed as tentative under 35), the ovr tier, evidence on hover, and optionally NBA 2K's own
+   label for real players. A contradiction lint (§12) logs labels that contradict their ratings every preseason.
 
 ---
 
@@ -79,48 +60,47 @@ Entry points: `src/worker/core/player/archetype.ts` (`classifyPlayer`, `archetyp
 `archetype.ts ratingsForArchetype(p, fuzzed = p.tid === UNDRAFTED)`:
 
 - **Base ratings** (15) from his latest ratings row. A missing or non-numeric rating gives no label. With scouting fuzz (draft
-  prospects only): every rating except height gets `round(bound(rating + fuzz, 0, 100))`, `fuzz = getFuzz(row.fuzz)` (one offset
-  per player; generated with sd 1-3 and cutoff 1-8 by scouting level; 0 in God Mode or multi-team mode). Everyone else is read from
-  his **true** ratings, whatever the user's scouting.
+  prospects only, and the evidence lines of §10.4 for everyone): every rating except height gets `round(bound(rating + fuzz, 0, 100))`,
+  `fuzz = getFuzz(row.fuzz)` (one offset per player; 0 in God Mode or multi-team mode). Everyone else is read from his **true**
+  ratings, whatever the user's scouting.
 - **Expanded ratings** (`wng`, `pdef`, `idef`, `oreb`, `dreb`, `csh`, `dsh`, `bsc`) when the setting applies to the row; wingspan is
   never fuzzed.
-- **Sub-ratings** (25, `common/subRatings.ts SUB_DEFS`) with Sub-Ratings on; a prospect's are fuzzed with
-  `fuzz + 0.8 |fuzz| × shapeNoise` per sub (`subRatings.ts fuzzSubs`; combine-measured subs fuzz less). A sub of 0 is read as
-  missing.
-- **Traits** (`archetypeTraits`): with Player Traits on, every trait as the user's scouts see it (`getBadgeTraits` at the user's
-  scouting level: visible traits exact, hidden traits with their scouting error until revealed). The skill values read only the
-  visible ones (`nouns.ts SKILL_TRAITS`: offBall, handle, defensiveVersatility, screen, motor, hustle); trait words and trait gates
-  (Clutch, Iron, Savvy, Ruthless, …) read any of them, as scouted.
-- **Position** (`row.pos`, Improved Positions: PG, G, SG, GF, SF, F, PF, FC, C), **age** (`season − born.year`), **ovr** and **pot**
-  (fuzzed like the ratings for a prospect).
-- **Not read** since reading 22: box score, shot zones, Advanced Tracking play types (`readOptionsFor` returns only the age when
-  `useStats` is false; a prospect gets `{ prospect: true }`). 2K badges are cited in the "why" text but never change the label.
+- **Sub-ratings** (25, `common/subRatings.ts SUB_DEFS`); a prospect's are fuzzed with `fuzz + 0.8 |fuzz| × shapeNoise` per sub
+  (`subRatings.ts fuzzSubs`). A sub of 0 is read as missing (`nouns.ts sub`).
+- **Traits** (`archetypeTraits`): with Player Traits on, every trait as the user's scouts see it (visible traits exact, hidden traits
+  with their scouting error until revealed). The skill values read only the visible ones (`nouns.ts SKILL_TRAITS`: offBall, handle,
+  defensiveVersatility, screen, motor, hustle); trait words and trait gates read any of them as scouted.
+- **Position** (`row.pos`: PG, G, SG, GF, SF, F, PF, FC, C), **age** (`season − born.year`), **ovr** and **pot** (fuzzed like the
+  ratings for a prospect).
+- **Not read**: box score, shot zones, Advanced Tracking play types. 2K badges are cited in the "why" text but never change the label.
 
-**Position groups.** The noun reading uses three groups (`nouns.ts groupOfPos`, `grammar.ts GROUP_OF`): **guard** PG/G/SG, **wing**
+**Position groups.** The noun reading uses three (`nouns.ts groupOfPos`, `grammar.ts GROUP_OF`): **guard** PG/G/SG, **wing**
 GF/SF/F, **big** PF/FC/C. The classic reading uses five buckets (`norms.ts POS_BUCKET`): PG; SG (G, SG); W (GF, SF); F (F, PF); C
-(FC, C). Note F is a wing in the noun reading but shares the F bucket with PF in the classic one.
+(FC, C).
 
 ---
 
 ## 3. League norms
 
 `archetype.ts getLeagueNorms()` rebuilds the tables whenever the league, season, phase, Expanded Ratings, Sub-Ratings or Advanced
-Tracking setting changes. Rows: every player on a roster or in free agency (not prospects, not retired), each read by
-`ratingsForArchetype` (true ratings), with his ovr, position and age.
+Tracking setting changes. Rows: every player on a roster or in free agency (not prospects, not retired), read by
+`ratingsForArchetype` (true ratings), with his ovr, position, age and team.
 
 With **at least 120 rows** (`MIN_LEAGUE_FOR_NORMS`):
 
-| Table                       | Built by                          | What it holds                                                                                                                                                                                                                                                             |
-| --------------------------- | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `nq` (rating quantiles)     | `v2/gateScale.ts ratingQuantiles` | 41-point quantiles (0%, 2.5%, … 100%) of tp, fg, ins, dnk, spd, jmp, stre, pss, drb, reb, oiq, diq, pdef, idef, hgt, `fin` = max(ins, dnk), `best` = max(tp, fg, ins, dnk), `ath` = max(spd, jmp), ovr, and `rimD` (the rim-protection value, §4); a key needs 50+ values |
-| `ng` (noun group quantiles) | `v2/nouns.ts nounGroupQuantiles`  | 41-point quantiles of **every skill's value** (§4), for `all` players and for each group (guard, wing, big); a group needs 40+ players, a skill 40+ values (so length without wingspans, motor without traits get no table)                                               |
-| `common`                    | label counts                      | each stored label's share of the league (only once 120+ players have a label)                                                                                                                                                                                             |
-| `rq`                        | = `nq`                            | only in a league where at least half the players are real players (`srID`): the absolute gates re-scaled to the league                                                                                                                                                    |
-| classic tables              | `match.ts buildNorms`             | §13: 101-point quantiles of every classic dimension, 21-point quantiles per position bucket, height correlations, ovr quantiles, a match table per build                                                                                                                  |
-| `sub`                       | `subStyle.ts buildSubNorms`       | the league's spread of sub-ratings around their bases (Sub-Ratings on)                                                                                                                                                                                                    |
+| Table                       | Built by                                        | What it holds                                                                                                                                                                                                                                               |
+| --------------------------- | ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| rotation rows               | `v2/gateScale.ts rotationOnly(rows, 120)`       | the `ROTATION_SIZE` = 10 best players by ovr on each team's roster (tid ≥ 0; free agents out). Fewer than 120 such rows: every row                                                                                                                          |
+| `nq` (rating quantiles)     | `gateScale.ts ratingQuantiles(rotation rows)`   | 41-point quantiles (0%, 2.5%, … 100%, `RQ_POINTS`) of tp, fg, ins, dnk, spd, jmp, stre, pss, drb, reb, oiq, diq, pdef, idef, hgt, `fin` = max(ins, dnk), `best`, `ath` = max(spd, jmp), ovr, `rimD` (§4), `blkC` and `rimMake` (§4); a key needs 50+ values |
+| `ng` (noun group quantiles) | `v2/nouns.ts nounGroupQuantiles(rotation rows)` | 41-point quantiles of **every skill's value**, for `all` and each group (guard, wing, big); a group needs 40+ players, a skill 40+ values                                                                                                                   |
+| `common`                    | label counts (all rows)                         | each stored label's share of the league (once 120+ players have a label)                                                                                                                                                                                    |
+| `rq`                        | = `nq`                                          | only when at least half the players are real players (`srID`): the absolute gates re-scaled to the league                                                                                                                                                   |
+| classic tables              | `match.ts buildNorms` (all rows)                | §13; also `norms.ovr`, the ovr table the shown tier reads                                                                                                                                                                                                   |
+| `sub`                       | `subStyle.ts buildSubNorms`                     | the league's spread of sub-ratings around their bases                                                                                                                                                                                                       |
 
-Below 120 rows the built-in reference league is used (`DEFAULT_NORMS_EXPANDED` / `DEFAULT_NORMS`; the noun standings then read
-`nounGroups.data.ts NOUN_GROUP_REF` and `gateScale.data.ts GATE_REF`, tables from generated leagues).
+Reading 31 moved `nq` and `ng` to rotation players (free agents, about a quarter of the pool, flattered every standing); the
+reference tables used below 120 rows (`gateScale.data.ts GATE_REF`, `nounGroups.data.ts NOUN_GROUP_REF`) were regenerated the same
+way (`gateScale.script.test.ts`).
 
 Percentiles from a 41-point table (`gateScale.ts percentileIn`): 0 at or below the minimum, 1 at or above the maximum, else linear
 between the two points around the value: `(i − 1 + (x − q[i−1]) / (q[i] − q[i−1])) / 40`.
@@ -129,506 +109,585 @@ between the two points around the value: `(i − 1 + (x − q[i−1]) / (q[i] �
 
 ## 4. The skills ("nouns") and their values
 
-`v2/nouns.ts NOUN_VALUE`. Each skill has a **value** on the 0-100 rating scale and the league table key its percentile is read
-against when no skill table exists (`table`). `sub(r, k)` is the sub-rating (undefined when missing or 0); `mean` ignores missing
-terms; trait nudge = `0.15 × (trait − 50)` for a visible trait (0 without traits); `clamp100` bounds 0-100.
+`v2/nouns.ts NOUN_VALUE` (and `v2/gateScale.ts` for the three composite values). Each skill has a **value** on the 0-100 scale and
+the rating table its percentile is read against when no skill table exists. `sub(r, k)` is the sub-rating (undefined when missing
+or 0); `mean` ignores missing terms; nudge(t) = `0.15 × (trait − 50)` for a visible trait (`TRAIT_NUDGE`; 0 without traits);
+`clamp100` bounds 0-100.
 
-| Noun                      | Value                                                                                                                                                                                                            | Notes                                                                                                                                                                                                                                                                      |
-| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `three` (3PT)             | `tp`                                                                                                                                                                                                             |                                                                                                                                                                                                                                                                            |
-| `mid` (mid-range)         | `fg`                                                                                                                                                                                                             |                                                                                                                                                                                                                                                                            |
-| `post` (inside)           | `ins`                                                                                                                                                                                                            |                                                                                                                                                                                                                                                                            |
-| `finish` (finishing)      | `rimMakeValue`: the sim's at-rim make composite (1.1 hgt + .4 wng + .3 stre + .8 dnk' + .2 oiq) / 2.8, dnk' with the finesse / max-vertical subs folded in as the sim does; table `rimMake` (ratings audit 2 A2) |                                                                                                                                                                                                                                                                            |
-| `rimD` (rim protection)   | `rimDValue`: with a blocks sub `blk`: mean(blk, idef or diq, hgt, jmp); without it, `idef` if expanded, else mean(diq, hgt, jmp)                                                                                 | size and leaping count whenever the block sub or diq is read; ratings audit 2 A2: below the 70th league percentile of the sim's blocking composite (`blockingValue`, table `blkC`) the league standing is held at 0.55 (`RIM_BLOCK_PCT`, `RIM_BLOCK_HOLD`), so no rim word |
-| `perimD` (perimeter D)    | mean(pdef, sub pdf, diq)                                                                                                                                                                                         |                                                                                                                                                                                                                                                                            |
-| `steal`                   | sub `stl`, else mean(diq, spd)                                                                                                                                                                                   |                                                                                                                                                                                                                                                                            |
-| `handle`                  | `drb`                                                                                                                                                                                                            |                                                                                                                                                                                                                                                                            |
-| `creator` (shot creation) | mean(sub crt or drb, drb)                                                                                                                                                                                        |                                                                                                                                                                                                                                                                            |
-| `pass`                    | `pss`                                                                                                                                                                                                            |                                                                                                                                                                                                                                                                            |
-| `reb`                     | `reb`                                                                                                                                                                                                            |                                                                                                                                                                                                                                                                            |
-| `speed`                   | `spd`                                                                                                                                                                                                            | modifier                                                                                                                                                                                                                                                                   |
-| `jump` (leaping)          | `jmp`                                                                                                                                                                                                            | modifier                                                                                                                                                                                                                                                                   |
-| `strength`                | `stre`                                                                                                                                                                                                           | modifier                                                                                                                                                                                                                                                                   |
-| `crafty` (offensive IQ)   | `oiq`                                                                                                                                                                                                            | a flavor word                                                                                                                                                                                                                                                              |
-| `foulDraw`                | mean(ft, sub con or dnk, mean(dnk, drb, spd))                                                                                                                                                                    | reading 29                                                                                                                                                                                                                                                                 |
-| `cut` (off-ball cutting)  | clamp100(mean(sub spu or fg, dnk, spd) + nudge(offBall))                                                                                                                                                         | reading 29                                                                                                                                                                                                                                                                 |
-| `helpD`                   | mean(diq, diq, idef or hgt)                                                                                                                                                                                      | reading 29                                                                                                                                                                                                                                                                 |
-| `postD`                   | mean(sub idf or idef or diq, stre, hgt)                                                                                                                                                                          | reading 29                                                                                                                                                                                                                                                                 |
-| `oreb`                    | sub `orb`, else oreb, else reb                                                                                                                                                                                   | reading 29                                                                                                                                                                                                                                                                 |
-| `length`                  | clamp100(mean(wng, 50 + 4 (wng − hgt))), only with a wingspan                                                                                                                                                    | modifier                                                                                                                                                                                                                                                                   |
-| `secure` (ball security)  | clamp100((sub sec or drb) + nudge(handle))                                                                                                                                                                       | reading 29                                                                                                                                                                                                                                                                 |
-| `switchD`                 | clamp100(mean(sub lat or spd, pdef or diq, idef or diq, 100 − 2 \|hgt − 48\|) + nudge(defensiveVersatility))                                                                                                     | reading 29                                                                                                                                                                                                                                                                 |
-| `rimRun` (rim running)    | mean(sub mxv or jmp, hgt, dnk, dnk, spd)                                                                                                                                                                         | reading 29                                                                                                                                                                                                                                                                 |
-| `roll` (screen and roll)  | clamp100(mean(stre, hgt, sub orb or oreb or reb, sub con or dnk) + nudge(screen))                                                                                                                                | reading 29                                                                                                                                                                                                                                                                 |
-| `transition`              | mean(spd, dnk, sub flt or ins)                                                                                                                                                                                   | modifier                                                                                                                                                                                                                                                                   |
-| `motor`                   | mean(endu, motor trait (or hustle), hustle (or motor)), only with traits                                                                                                                                         | modifier                                                                                                                                                                                                                                                                   |
+| Noun                          | Value                                                                                                                                                                                | Since / notes                                                                                                                         |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `three` (3PT)                 | `tp`                                                                                                                                                                                 |                                                                                                                                       |
+| `mid` (mid-range)             | `fg`                                                                                                                                                                                 |                                                                                                                                       |
+| `post` (inside)               | `ins`                                                                                                                                                                                |                                                                                                                                       |
+| `finish` (finishing)          | `rimMakeValue` = (1.1 hgt + 0.4 wng + 0.3 stre + 0.8 dnk' + 0.2 oiq) / 2.8, wng = hgt without wingspan, dnk' = dnk + bound((fns − dnk) + 0.5 (mxv − dnk), ±15) (subs default to dnk) | ratings audit 2: the sim's at-rim make composite. The finishing **words** still need a `dnk` test (§9.2)                              |
+| `rimD` (rim protection)       | `rimDValue`: with the blocks sub: mean(blk, hgt, jmp); without it: `idef` if expanded, else mean(diq, hgt, jmp)                                                                      | reading 31 (production check: blocks/36 follow blk, hgt, jmp, r .64 for bigs). Standing held at 0.55 without a blocking standing (§5) |
+| `perimD` (perimeter D)        | mean(pdef (diq without expanded), sub pdf, sub lat or spd)                                                                                                                           | reading 31: on-ball D, no diq                                                                                                         |
+| `steal`                       | mean(sub stl or diq, spd)                                                                                                                                                            | reading 31 (r .70 with steals/36 for guards vs .43 for the sub alone)                                                                 |
+| `handle`                      | `drb`                                                                                                                                                                                |                                                                                                                                       |
+| `creator` (shot creation)     | mean(sub crt or drb, drb, oiq)                                                                                                                                                       | reading 31: oiq added                                                                                                                 |
+| `pass`                        | mean(pss, pss, drb, oiq)                                                                                                                                                             | reading 31 (assists/36 r .87 for guards)                                                                                              |
+| `reb`                         | `reb`                                                                                                                                                                                |                                                                                                                                       |
+| `speed` / `jump` / `strength` | `spd` / `jmp` / `stre`                                                                                                                                                               | modifiers                                                                                                                             |
+| `crafty` (offensive IQ)       | `oiq`                                                                                                                                                                                | a flavor word                                                                                                                         |
+| `foulDraw`                    | mean(sub con or dnk, dnk, drb, mean(ft, dnk, drb))                                                                                                                                   | reading 31 (free throws drawn follow contact, dunking and the handle; ft a third as much)                                             |
+| `cut` (off-ball cutting)      | clamp100(mean(sub spu or fg, dnk, spd) + nudge(offBall))                                                                                                                             | reading 29                                                                                                                            |
+| `helpD`                       | mean(diq, diq, idef or hgt)                                                                                                                                                          | reading 29                                                                                                                            |
+| `postD`                       | mean(sub idf or idef or diq, stre, hgt)                                                                                                                                              | reading 29                                                                                                                            |
+| `oreb`                        | sub orb, else oreb, else reb                                                                                                                                                         | reading 29                                                                                                                            |
+| `length`                      | clamp100(mean(wng, 50 + 4 (wng − hgt))), only with a wingspan                                                                                                                        | modifier                                                                                                                              |
+| `secure` (ball security)      | clamp100((sub sec or drb) + nudge(handle))                                                                                                                                           | reading 29                                                                                                                            |
+| `switchD`                     | clamp100(mean(sub lat or spd, pdef or diq, idef or diq, 100 − 2 \|hgt − 48\|) + nudge(defensiveVersatility))                                                                         | reading 29                                                                                                                            |
+| `rimRun` (rim running)        | mean(sub mxv or jmp, hgt, dnk, dnk, spd)                                                                                                                                             | reading 29                                                                                                                            |
+| `roll` (screen and roll)      | clamp100(mean(stre, hgt, sub orb or oreb or reb, sub con or dnk) + nudge(screen))                                                                                                    | reading 29                                                                                                                            |
+| `transition`                  | mean(spd, dnk, sub flt or ins)                                                                                                                                                       | modifier                                                                                                                              |
+| `motor`                       | mean(endu, motor trait (or hustle), hustle (or motor)), only with traits                                                                                                             | modifier                                                                                                                              |
 
-**Modifiers** (`ATH_KEYS`): speed, jump, strength, length, transition, motor. They never count as skills; they lead a name only
-when he has no real skill, and otherwise add at most one word next to a skill.
+Two more composite values are read only as gates, never as skills (`gateScale.ts`):
+
+- `blockingValue` (table `blkC`), the sim's blocking composite: expanded `(1.5 hgt + 1.25 wng + 1.5 jmp' + 0.75 idef') / 5`, with
+  jmp' the standing-reach sub (`stj`) and idef' the blocks sub when present; stock `(2.5 hgt + 1.5 jmp' + 0.5 diq') / 4.5`.
+- `rimMakeValue` (table `rimMake`) is the finishing value above.
+
+**Modifiers** (`ATH_KEYS`): speed, jump, strength, length, transition, motor. They never count as skills; they lead a name only when
+he has no real skill, and otherwise add at most one word next to a skill.
 
 **Reading-29 skills** (`NEW_NOUNS`): foulDraw, cut, helpD, postD, oreb, length, secure, switchD, rimRun, roll, transition, motor.
-Each reads ratings an older skill also reads, so they have higher bars (§6) and name a family only with a clear lead.
-
-The noun reading reads **ratings at face value**, not the sim's composites: finishing is `dnk` alone, mid-range `fg`, post `ins`,
-rebounding `reb`. (The classic reading of §13 reads the composites.)
+Each reads ratings an older skill also reads, so they have higher bars (§6). The **reading-28 skills** (`OLD_NOUNS`, the other 15)
+are what "elite skill" and the many-skills names count.
 
 ---
 
 ## 5. Standings: league and position group
 
-`nouns.ts coverScores(r, pos, rq, ng, shift, traits)` → for every noun:
+`nouns.ts coverScores(r, pos, rq, ng, shift, traits)` → for every noun (memoized per ratings object):
 
 ```
-value     = NOUN_VALUE[k](ratings, traits)                         (missing → standing 0)
-league    = percentileIn(ng.all[k], value)                          (else the rating table rq[table(k)], else the reference)
-group     = percentileIn(ng[group][k], value)                       (else NOUN_GROUP_REF[group][k], else = league)
-league'   = clamp01(league + shift),  group' = clamp01(group + shift)   (shift = the slack of a re-check, §11; normally 0)
+value     = NOUN_VALUE[k](ratings, traits)                       (missing → standing 0)
+league    = percentileIn(ng.all[k], value)                        (else the rating table rq[table(k)] / GATE_REF, else NOUN_GROUP_REF)
+group     = percentileIn(ng[group][k], value)                     (else NOUN_GROUP_REF[group][k], else = league)
+league'   = clamp01(league + shift),  group' = clamp01(group + shift)     (shift: the slack of a re-check, §11; normally 0)
+rimD only: if percentile(blkC, blockingValue) + shift < 0.70 (RIM_BLOCK_PCT):  league' = min(league', 0.55)  (RIM_BLOCK_HOLD)
 standing  = pct = min(league', group')
-above     = (value − q90) / max(1, top − q90)                      (q90, top of the noun's own table: breaks ties at the very top)
+above     = (value − q90) / max(1, top − q90)                    (q90 and top of the noun's table: breaks ties at the very top)
 ```
 
-So a skill counts only when it is good outright **and** good for his position: a big's rebounding at the league's 78th percentile
-may be the 40th among bigs. Sort order (`byCover`): standing, then league + group, then `above`, then the fixed noun order.
+A skill counts only when it is good outright **and** good for his position, against rotation players. The rim hold (ratings audit 2
+A2) keeps rim protection under the skill ramp (§6) for anyone not in the league's top 30% of the sim's blocking composite. Sort order
+(`byCover`): standing, then league + group, then `above`, then the fixed noun order.
 
 ---
 
-## 6. Families, bars and his skill list
+## 6. Families, bars, tiers and his skill list
 
 **Bars** (`nouns.ts coverBar`, `strongBar`):
 
-|                                 | May be named from (`coverBar`)                                                            | Real skill from (`strongBar`) |
-| ------------------------------- | ----------------------------------------------------------------------------------------- | ----------------------------- |
-| basketball skills of reading 28 | 0.65 (`SKILL_BAR`)                                                                        | 0.70 (`STRONG_BAR`)           |
-| offensive IQ (`crafty`)         | 0.75 (`CRAFTY_BAR`)                                                                       | 0.80                          |
-| reading-29 skills               | 0.80 (`NEW_SKILL_BAR`)                                                                    | 0.85 (`NEW_STRONG_BAR`)       |
-| modifiers                       | lead a name from 0.70 (`ATH_LEAD_BAR`), a word next to a skill from 0.85 (`ATH_WORD_BAR`) | —                             |
+|                         | May be named from (`coverBar`)                                                                                      | Real skill from (`strongBar`) |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------- | ----------------------------- |
+| reading-28 skills       | 0.65 (`SKILL_BAR`)                                                                                                  | 0.70 (`STRONG_BAR`)           |
+| offensive IQ (`crafty`) | 0.75 (`CRAFTY_BAR`)                                                                                                 | 0.80 (`CRAFTY_STRONG`)        |
+| reading-29 skills       | 0.80 (`NEW_SKILL_BAR`)                                                                                              | 0.85 (`NEW_STRONG_BAR`)       |
+| modifiers               | lead a name from 0.70 (`ATH_LEAD_BAR`); a word next to a skill from **0.92** (`ATH_WORD_BAR`, reading 31; was 0.85) | —                             |
 
-**Skill weight** (`cover.ts skillWeight`): `w(p) = clamp01((p − 0.60) / 0.20)`: nothing at the 60th percentile, full at the 80th.
+**Skill weight** (`cover.ts skillWeight`): `w(p) = clamp01((p − 0.60) / 0.20)` (`RAMP_LO`, `RAMP_HI`).
 
-**Families** (`FAMILY_HEAD`): skills that say the same thing count once.
+**Families** (`FAMILY_HEAD`): three (three, mid) · handle (handle, creator, secure) · perimD (perimD, steal, switchD) · rimD (rimD,
+postD, helpD) · reb (reb, oreb) · finish (finish, rimRun, cut, roll) · every other skill its own family.
 
-| Family (head)     | Members                   |
-| ----------------- | ------------------------- |
-| three (shooting)  | three, mid                |
-| handle (creation) | handle, creator, secure   |
-| perimD            | perimD, steal, switchD    |
-| rimD              | rimD, postD, helpD        |
-| reb               | reb, oreb                 |
-| finish            | finish, rimRun, cut, roll |
-| every other skill | its own family            |
+A family's standing is its **best member's** (members that clear their own bar). The word that names it (`familyRep`): shooting by
+3PT unless mid-range leads by `MID_EDGE` 0.06 (or 3PT is under its bar); creation by the higher of handle and shot creation; perimeter
+D by the higher of perimeter D and steals; then a reading-29 member takes over only if it clears its own bar and leads the word by
+`NEW_MEMBER_EDGE` 0.15 (or the word is under its bar).
 
-A family's standing is its **best member's**. The word that names it (`familyRep`): shooting by 3PT unless mid-range leads by
-`MID_EDGE` 0.06 (or 3PT is under its bar); creation by the higher of handle and shot creation; perimeter D by the higher of perimeter D
-and steals; then a reading-29 member takes over only if it clears its own bar and leads the word by `NEW_MEMBER_EDGE` 0.15 (or the
-word is under its bar).
+**His skill list** (`coverSkills`): every non-modifier noun at or above its `coverBar`, one per family (its naming word, at the family's
+standing), sorted by `standing − leadEdge + favored`: `leadEdge` = 0.03 for mid-range and offensive IQ (`LEAD_EDGE`), 0.08 for foul
+drawing (`NEW_EDGE`); `favored` = +0.02 (`STICK_TIE`) for a family last season's label named. `ctx.strong` = the listed skills at or
+above their `strongBar`, `nStrong` their number. His **best family** (`bestFam`) is the first that isn't offensive IQ; his **top
+families** (`topFams`) the first `TOP_N` = 4.
 
-**His skill list** (`coverSkills`): every non-modifier noun at or above its `coverBar`, one per family (its naming word at the
-family's standing), sorted by `standing − leadEdge + favored`:
+**Tiers of a skill** (reading 31, `nouns.ts`; standings are the lower of league and group):
 
-- `leadEdge` = 0.03 for mid-range and offensive IQ (`LEAD_EDGE`), 0.08 for foul drawing (`NEW_EDGE`), else 0;
-- `favored` = +0.02 (`STICK_TIE`) for a family last season's label named (§11).
+| Tier  | Test                                            | Constants                  | Used by                                                                          |
+| ----- | ----------------------------------------------- | -------------------------- | -------------------------------------------------------------------------------- |
+| Good  | value ≥ 56 at the 70th                          | `GOOD_MIN`, `STRONG_BAR`   | the honest low end (§8), some catalog tests                                      |
+| Great | value ≥ 72 at the 85th                          | `GREAT_MIN`, `GREAT_PCT`   | the reading-31 catalog names, `kSharpshooter` (the Great shooter's noun)         |
+| Elite | value ≥ **85** at the **95th** (`eliteSkillOk`) | `ELITE_VALUE`, `ELITE_PCT` | the elite front words (`isElite`: also mobile for perimeter D), elite-only names |
 
-`ctx.strong` = the skills of the list at or above their `strongBar`; `nStrong` = how many. His **best family** (`bestFam`) is the
-first that isn't offensive IQ; his **top families** (`topFams`) the first `TOP_N` = 4.
+`isElite(k)` = `eliteSkillOk(k)` and, for perimeter D, mobile (`mobile`: max of the lateral sub's and speed's league percentile on
+the speed table ≥ 0.5). **`eliteOvr` no longer means an elite ovr**: it is `hasEliteSkill`, "at least one reading-28 skill (not
+offensive IQ, not a modifier) passes `eliteSkillOk`". Ovr plays no part in the skill tiers (some end words still read ovr, §9.3).
 
-**Elite** (`isElite(k)`): his ovr is elite (`eliteOvrOf`: ovr ≥ 55 and his ovr at the league's 90th percentile or more; without a
-league table, ovr ≥ 58) **and** his standing at k ≥ 0.92 (`ELITE_PCT`), and for perimeter D also mobile (lateral quickness or speed
-at the league median or better).
+**2-Way** (`cover.ts`): all four of
 
-**2-Way** (`twoWay`): his best standing in the perimeter-D and rim-protection families only (perimD, steal, rimD; not helpD, postD or
-switchD: ratings audit 2 A1) ≥ 0.80 **and** his best offensive standing (three, mid, post, finish, handle, creator, pass, foulDraw,
-cut, secure, rimRun, roll) ≥ 0.80 **and** max(perimD, rimD) ≥ 0.90 (`TWO_WAY_BAR`, `TWO_WAY_CORE`; was 0.70; the audit proposed 0.80,
-which left 2-Way on 20% of players, 0.90 puts it on 11.6%). **3-Level**: three, mid and finish all ≥ 0.78 (`THREE_LEVEL_BAR`).
+- `twoWayPos` (reading 31, `TWO_WAY_POS_PCT` 0.75): guards and wings perimD ≥ 0.75; bigs max(rimD, switchD) ≥ 0.75;
+- best of the perimeter-D and rim-protection families only (`TWO_WAY_DEF`: perimD, steal, rimD) ≥ 0.80 (`TWO_WAY_BAR`);
+- best offensive standing (three, mid, post, finish, handle, creator, pass, foulDraw, cut, secure, rimRun, roll) ≥ 0.80;
+- max(perimD, rimD) ≥ **0.90** (`TWO_WAY_CORE`, ratings audit 2 A1; was 0.70).
+
+The 2-Way word also has a base test (§9.2: a guard or wing needs the pdef rating at the league's 60th). **3-Level**: three, mid and
+finish all ≥ 0.78 (`THREE_LEVEL_BAR`).
 
 ---
 
 ## 7. Candidate names and their scores
 
-`cover.ts pickCoverOnce`. When he has at least one real skill (or one at ovr 50+, or one with a modifier at the word bar), every
-kind of name is generated and scored; the highest score wins (§7.4).
+`cover.ts pickCoverOnce`. When he has at least one real skill (and not just one at ovr < 50 without a modifier at the word bar),
+every kind of name is generated and scored; the highest score wins (§7.4).
 
 ### 7.1 The candidates
 
-1. **The user's own special names and gap names** (`nouns.ts CUSTOM_SPECIALS`, 116 names: "Relocation Sniper", "Hub Center",
-   "Floor Spacer", "Spark Plug", …). Each has positions, the nouns it names and a hand-written test on standings, sub-ratings,
-   traits, ovr and age (e.g. Relocation Sniper: elite ovr, 3PT ≥ 0.92, cutting ≥ 0.85; Rim-Reaping Post Pilot: elite ovr, rim D ≥
-   0.92, post ≥ 0.85, passing ≥ 0.70). Also as **2-Way + name** when he is 2-Way, the name names an offensive skill and no defensive
-   one, and doesn't already say defense (`SAYS_DEFENSE` regex). _Gap names_ (archaudit 2059) are looser: one of their skills among
-   his best `TOP_N + 1` families is enough.
-2. **Jack-Of-All-Trades**: 4+ broad real families (`JACK_CLEARED`), his 4th at 0.85 (`JACK_FLAT`), at most 3 elite skills (standing
-   ≥ 0.90 among the reading-28 skills), ovr 45+.
-3. **Catalog builds as special names** (`specialsAt(pos)`: every build allowed at his position whose name's every word is a noun,
-   1-3 nouns, `specialNounsOf`; a build name with an elite word needs his elite ovr and his head noun and best skill elite).
-4. **Noun names** (`pushFront`): front words from his best skill alone, his best with each other of his top 4, 3PT + finishing +
-   one more when 3-Level, his best with a modifier at the word bar (one real skill), and with 2-Way any one or two of his offensive
-   top-4 skills. Each front is ended by:
-   - his **position word** (Guard, Wing, Forward, Big: `POS_WORD`),
-   - **Bruiser** (a guard or wing whose name says post, rebounding or contact finishing, with strength at the word bar) or
-     **Enigma** (consistency trait ≤ 30, ovr 45+, a scoring or creating skill named),
-   - a **skill noun** (`SKILL_NOUNS`: the noun of one of the front skills, the others as its front words: "Glass-Cleaning Contact
-     Finisher", "Spot-Up Shooter"; the variant follows his sub-ratings, e.g. Spot-Up vs Pull-Up Shooter by the catch-and-shoot vs
-     off-the-dribble three subs leading by 10),
-   - an **end word** (`END_WORDS`, 31: Walking-Bucket, Engine, Deadeye, Floor General, Architect, Wizard, Maestro, Technician,
-     Artist, …, Four, Five). An end word that `covers` a noun replaces that noun's front word and needs its own test (e.g. Deadeye:
-     ovr ≥ 55, ovr at the league's 85th percentile, 3PT ≥ 0.95); one that covers nothing must fit the front words (`END_FITS`: a
-     Gunner names a jumper, a Connector passing, IQ or handle, …). An end word may add a third skill only from his top 4 and only in
-     the front words' own domain (offense or defense).
+1. **The user's own names, gap names and the catalog's skill names** (`nouns.ts CUSTOM_SPECIALS`, **131** names, 15 of them gap
+   names). Each has positions, the nouns it names and a test on standings, sub-ratings, traits, `eliteOvr` and age. The 16
+   reading-31 names (`AUDIT_L1_SPECIALS`) read the skill tiers directly:
 
-A noun name says at most `MAX_PARTS` = 3 skills (each family once, 2-Way counts one, 3-Level counts as one), and two words never name
-one family.
+   | Name                     | Positions      | Test                                                            |
+   | ------------------------ | -------------- | --------------------------------------------------------------- |
+   | Limitless Sniper         | all            | Elite three; range, C&S 3 and OTD 3 subs all ≥ 88               |
+   | Pull-Up Sniper           | all            | Elite three; OTD 3 − C&S 3 ≥ 8                                  |
+   | Movement Sniper          | all            | Elite three; C&S 3 ≥ OTD 3; off-ball trait ≥ 60 or speed ≥ 0.70 |
+   | Catch-and-Shoot Sniper   | all            | Elite three; C&S 3 ≥ OTD 3                                      |
+   | Complete Shooter         | all            | tp ≥ 85, fg ≥ 85, three ≥ 0.85                                  |
+   | 3-and-D Sniper           | guards, wings  | Elite three, Great perimeter D                                  |
+   | Shot-Making Guard / Wing | guards / wings | Great three, Great shot creation                                |
+   | Stretch Anchor           | bigs           | Great three, Great rim protection                               |
+   | Shooting Connector       | guards, wings  | Great three; pass ≥ 0.70 and pss ≥ 56                           |
+   | Three-Level Scorer       | guards, wings  | Great three; dnk ≥ 60, finish ≥ 0.85; Great creation or fg ≥ 75 |
+   | Iso Engine               | guards, wings  | Elite shot creation and handle                                  |
+   | Face-Up Driver           | bigs           | dnk ≥ 60 and finish ≥ 0.70; handle ≥ 0.80 and drb ≥ 56          |
+   | Board Eater              | all            | Elite rebounding                                                |
+   | Two-Way Post Anchor      | bigs           | Great post, Great rim protection                                |
+   | Table Setter             | all            | Great passing; accuracy and ball-security subs ≥ 80             |
+
+   A non-gap name's skills must pass `listOk` (§7.2); a one-noun name needs ovr ≥ 50 or two real skills. With 2-Way, a name that
+   names an offensive skill, no defensive one and doesn't already say defense (`SAYS_DEFENSE`) is also offered as **2-Way + name**.
+   _Gap names_ are looser: one of their skills (by family) among his best `TOP_N + 1`, and they cover his other families a little
+   (`GENERIC_COVER`); _many-skills names_ (`anyBest`) need 3+ broad real families and at most 3 elite skills (standing ≥ 0.90,
+   `ELITE_SKILL`, `FLAT_ELITE`; an elite-only one 9+, `MANY_ELITE`).
+
+2. **Jack-Of-All-Trades**: 4+ broad real families (`JACK_CLEARED`), his 4th at 0.85 (`JACK_FLAT`), at most 3 elite skills, ovr 45+.
+3. **Catalog builds as special names** (`specialsAt(pos)`: builds allowed at his position whose every word is a noun, 1-3 nouns); a
+   build with an elite word (`honest.ts ELITE_RE`) needs `eliteOvr`, his head noun elite and his best skill elite.
+4. **Noun names** (`pushFront`): front words from his best skill alone, his best with each other of his top 4, 3PT + finishing + one
+   more when 3-Level, his best with a modifier at the word bar (one real skill), and with 2-Way any one or two of his offensive top-4
+   skills. Each front is ended by his **position word** (Guard, Wing, Forward, Big), **Bruiser** (a guard or wing whose name says
+   post, rebounding or contact finishing, strength at the word bar) or **Enigma** (consistency ≤ 30, ovr 45+, a scoring or creating
+   skill), a **skill noun** (`SKILL_NOUNS`: one front skill as the noun, the others as its front words; the noun follows his
+   sub-ratings, §10.1), or an **end word** (`END_WORDS`, 31). An end word that covers a noun replaces that noun's front word and
+   needs its own test; one that covers nothing must fit the front words (`END_FITS`). An end word adds a third skill only from his
+   top 4 and only in the front words' domain (offense or defense).
+
+A noun name says at most `MAX_PARTS` = 3 skills (each family once, 2-Way one, 3-Level one), and two words never name one family.
 
 ### 7.2 Which skills a name may name (`listOk`)
 
 When he has a real skill: every named skill clears its bar and is among his best `TOP_N` = 4 families (with 2-Way his defensive
-families count as one); a shooting word must be the family's own word (3PT unless mid-range leads by 0.06); his best family must be
-covered (named, or by 2-Way); a modifier needs the word bar 0.85. With no real skill, only modifiers at the lead bar 0.70 may name him.
+families count as one); a lone shooting word must be the family's own word (3PT unless mid-range leads by 0.06); his best family must
+be covered (named, or by 2-Way); a modifier needs the word bar 0.92 (by his true standing, never with slack). With no real skill, only
+modifiers at the lead bar 0.70 may name him (no 2-Way).
 
 ### 7.3 The coverage score (`coverOf`)
 
-For a name with main skills M (their families F(M); 2-Way adds the perimD and rimD families):
+For a name with main skills M (families F(M); 2-Way adds the perimD and rimD families):
 
 ```
-cover = Σ over his top-4 families f:  (w(p_f) + p_f / 100) × c_f × (0.5 if f = crafty else 1)
-        − Σ over his top-2 families f (crafty apart) with c_f = 0:   2 × w(p_f)                     (MISS_TOP2)
-        − 0.3 × min(1, max(0, named − 1))                                                          (SECOND_COST)
-        − 0.6 × max(0, named − 2)                                                                  (EXTRA_COST)
+cover = Σ over his top-4 families f:  (w(p_f) + p_f / 100) × c_f × (0.5 if f = crafty else 1)        (CRAFTY_COVER)
+        − Σ over his top-2 families f (crafty apart) with c_f = 0:   2 × w(p_f)                        (MISS_TOP2)
+        − 0.3 × min(1, max(0, named − 1))                                                             (SECOND_COST)
+        − 0.6 × max(0, named − 2)                                                                     (EXTRA_COST)
         + Σ over modifiers in M: 0.1 × w(p)
-c_f   = 1 if the name covers f (else, for a many-skills name, GENERIC_COVER 0.52 or ELITE_COVER 0.90)
-named = number of families named (offensive IQ counts 0, CRAFTY_NAMED) + 1 for 2-Way; a many-skills name counts as 2
-score = cover + bonus − 3 × (share of the league holding this label)                               (SPREAD_PEN)
-bonus = 0.15 special names and the user's names (SPECIAL_EDGE; +0.05 more for an elite-only one), 0.35 gap names (GAP_EDGE),
+c_f   = 1 if the name covers f; else, for a gap or many-skills name, GENERIC_COVER 0.52 (ELITE_COVER 0.90 for an elite-only one)
+named = families named (offensive IQ counts 0, CRAFTY_NAMED) + 1 for 2-Way; a gap or many-skills name counts as 2
+score = cover + bonus − 3 × (share of the league holding this label)                                  (SPREAD_PEN)
+bonus = 0.15 special names and the user's names (SPECIAL_EDGE; +0.05 for an elite-only one), 0.35 gap names (GAP_EDGE),
         0.05 an end word (FLAVOR) and 0.05 more for a 3-Level name, 0.01 a one-skill skill noun (SINGLE_NOUN_EDGE), 0 position words
 ```
 
-`p_f` is the family's standing (0-1), so `p_f / 100` is a tie-breaker of at most 0.01.
-
 ### 7.4 The pick
 
-`bestOf`: the highest score; a tie (within 1e-9) to the **less common** label, then to the earlier candidate. Then stickiness
-(§11) may keep last season's label instead.
+`bestOf`: the highest score; a tie (within 1e-9) to the **less common** label, then to the earlier candidate. Then stickiness (§11)
+may keep last season's label.
 
 ---
 
 ## 8. Players with no real skill: the skill pick
 
 When `nStrong = 0`, or `nStrong = 1` at ovr < 50 (`ONE_NOUN_OVR`) with no modifier at the word bar, he gets a **skill name**
-(`skillPick`; reading 29 removed the honest/development/depth names):
+(`cover.ts skillPick`). Gap names that fit him compete with it on score.
 
-1. His families best first by standing (members chosen as in §6, steals and shot creation whenever higher; families his position
-   rules out are skipped: rim protection on guards, post on PG/G, handle on FC/C below the 40th percentile).
-2. If even his best family stands below **0.50** (`SKILL_NAME_MIN`): his **position word alone** ("Guard", "Wing", "Forward", "Big";
-   description "A guard without a standout skill yet.").
-3. Else the name tries, in order: the pair (his best as the noun, the second as its front word, then the other way round) when the
-   second may be named (`coverBar`) and adds more than it costs (`w(p1) + w(p2) − 0.3 > w(p1) − 2 w(p2)`) or stands ≥ 0.65
-   (`PAIR_PCT`); his best with a modifier at the word bar; his best alone; the first whose non-skill words keep their promises wins.
-   Fallback: his best skill's plain noun.
-4. Gap names that fit him compete with the skill name on score.
+1. **His families**, best first by standing − lead edge. Families his position rules out are skipped (`nounFitsPos`: rim protection
+   on PG/G/SG, post on PG/G, handle on FC/C below the 40th percentile), and since reading 31 so is a family whose word fails its base
+   test (`baseFamOk`: finishing probed as "Finisher", rim protection as "Rim Protector"). A family's naming member is chosen as in §6
+   (steals and shot creation whenever higher); its standing `p` is the best of all its members, including reading-29 members under
+   their own bar.
+2. **Honest low end** (reading 31): if his best family stands at **0.35 ≤ p < 0.70** (`LEAN_MIN`, `STRONG_BAR`): his lean and his
+   position, `<family word> <position word>` ("Mid-Range Guard", "Glass-Cleaning Big"), if every non-skill word keeps its promise and
+   passes its base test (`coverPromises(…, wordsOnly)`).
+3. If his best family stands below **0.50** (`SKILL_NAME_MIN`): his **position word alone** ("Guard", "Wing", "Forward", "Big").
+4. Else the name tries, in order, the pair (his best as the noun, the second as its front word, then the other way round) when the
+   second may be named and adds more than it costs (`w(p1) + w(p2) − 0.3 > w(p1) − 2 w(p2)`) or stands ≥ 0.65 (`PAIR_PCT`); his best
+   with a modifier at the word bar; his best alone. Each with the noun his skill takes, then its plain noun; the first whose words keep
+   their promises wins.
+5. **Fallback**: his best family's plain noun, **unchecked** (pid 63 in §15.2).
 
-A skill pick is kept by the same stickiness as any name (`STICK_COVER`, ratings audit 2 A3; it used to never be kept), while every word of last season's name keeps its promise.
-
----
-
-## 9. Promises, gates and vetoes
-
-A candidate survives only if (`okName`):
-
-- **Promises** (`coverPromises`): each named skill clears its bar and is among his best 4 families; each modifier at its bar (0.70
-  with no real skill, else 0.85), and never a modifier alone next to a real skill; then every word that is no skill keeps its
-  promise (`WORD_REQ`, listed in `docs/archetypes-list.md`): Gunner/Shotmaker a jumper among the name's skills, 3-Level all three at
-  the 78th percentile, Artist finishing or mid-range among his top 3, Step-Back/Shot-Creator the shot-creation sub at the 70th
-  percentile, Slash a handle at the 50th and speed at the 70th, trait words their trait (Motor/Relentless motor ≥ 50, Hustle/Pest
-  hustle ≥ 55, Clutch/Closer clutch ≥ 55, Savvy/Veteran savvy, …), elite words an elite ovr, Jack 4 skills in the top 30%.
-- **Name checks** (`nameProblem`): no repeated word (tokens over 2 letters), no "Scoring … Scorer", at most 4 concepts, no idea
-  twice, no opposites (rim-protection words with Mid-Range/Sniper words; Lockdown/Defensive with Offensive-Minded; Earthbound with
-  High-Flying/Speedy). Skill-noun names also may not repeat a 5-letter stem (`stemRepeat`: no "Rebounding Rebounder").
-- **Position gates** (`wordsFit`, `nounFitsPos`): rim-protection words (Rim-Protect, Shot-Eras, Shot-Blocking, Paint Protector,
-  Backline, …) never on PG/G/SG; post words never on PG/G; primary-handler words (Ball-Handling, Handler, Floor General, Point,
-  Playmak, Dimer, Distributor) on FC/C only with handle at the 40th percentile or better; Stretch only on PF/FC/C; Four only on F/PF;
-  Five only on FC/C; trait words in special names need the trait (Screen/Rolling screen ≥ 50, Hustle ≥ 55, Off-Ball ≥ 55, Motor ≥ 55,
-  Clutch ≥ 55, Ruthless competitiveness ≥ 55, Savvy ≥ 55, Iron durability ≥ 55, Versatile/Switchable defensive versatility ≥ 55).
-- **The user's vetoes**: a name he marked "Doesn't fit" for this player (own) or for a player within 0.08 mean league-standing
-  distance over the reading-28 skills (`REJECT_NEAR`) is never proposed.
+A skill pick counts as covering his top two (`skillCand`), so it can be kept by stickiness like any name (ratings audit 2 A3).
 
 ---
 
-## 10. Composing the name and the description
+## 9. Promises, word tests, gates and vetoes
+
+A candidate survives only if `okName`: not vetoed, no `nameProblem`, and `coverPromises(name, main, ctx)` empty. `coverPromises` runs
+three checks, for every candidate, for the honest and skill names (words only) and for a kept label (§11).
+
+### 9.1 The name's skills
+
+Each named skill clears its bar and is among his best 4 families (`skillRank`); each modifier at its bar (0.70 with no real skill,
+else 0.92), and never a modifier alone next to a real skill.
+
+### 9.2 Base-rating word tests (reading 31, `nouns.ts baseWordProblems`)
+
+| Words                                                                                                                                                       | Test                                                                                                                |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| finishing (`FINISH_WORDS_RE`: Finish, Finesse, Acrobatic, Dunk, Slash, Rim Runner, Lob, Roll, Backdoor, Cutter, Highlight, And-One, Downhill, Bulldozer, …) | `dnk` ≥ 60 (`FINISH_BASE_MIN`) **and** dnk at the league's 65th (`FINISH_BASE_PCT`, on the `dnk` table)             |
+| scorer / creation (`CREATE_WORDS_RE`: Walking-Bucket, Bucket Getter, Iso, Triple-Threat, Shot Creator, Shot-Creating, Shot Hunter, Off-Bounce)              | handle **and** shot creation standings ≥ 0.70 (`CREATE_PCT`)                                                        |
+| handle (`HANDLE_WORDS_RE`: Ball-Handling, Ball Handler, Handler, Shifty, Step-Back, Slash, Engine, Dribble)                                                 | max(handle, creator) ≥ 0.70                                                                                         |
+| rim (`RIM_WORDS_RE`: Rim-Protect, Rim Protector, Paint Protector, Shot-Eras, Shot-Blocking, Shot Blocker, Backline)                                         | max(idef (diq), blocks sub) at the league's 70th on the idef (diq) table (`RIM_BASE_PCT`)                           |
+| 2-Way / Two-Way, and on a guard or wing any rim word or Help-Side / Post-Defend / Post Defender / Post Stopper / Interior                                   | bigs: max(rimD, switchD) ≥ 0.75; guards and wings: perimD ≥ 0.75 **and** the pdef rating (diq) at the league's 60th |
+| athletic (Blur, Speedy, Twitchy, Jet, Burner · High-Flying, High Flyer, Highlight, Aerial, Above-the-Rim · Bruising, Bruiser)                               | the rating (spd; max(jmp, max-vertical sub); stre) ≥ 80 (`ATH_FLOOR`) **and** the standing ≥ 0.92                   |
+| any word                                                                                                                                                    | `wordsFit` (§9.4)                                                                                                   |
+
+### 9.3 Every other word's promise (`WORD_REQ`, listed per word in `docs/archetypes-list.md`)
+
+Skill words need their noun (e.g. Gunner/Shot Hunter/Shotmaker a jumper among the name's skills; Artist finishing or mid-range among
+his top 3; Step-Back/Shot-Creator the shot-creation sub at the 70th; Slash a handle at the 50th and speed at the 70th; High-Flying
+finishing at the 60th or leaping at the 95th; Lockdown mobility; 3-Level all three at the 78th; Jack 4 skills cleared). **Trait words**:
+Motor/Relentless/Workhorse/Rim-Running motor ≥ **75**, Hustle/Pest/Junkyard hustle ≥ **75**, Clutch/Closer/Ice-Cold clutch ≥ **75**
+(`TRAIT_WORD_MIN` and the reading-31 raises), Energy hustle or motor ≥ 55, Switch versatility ≥ 55, Off-Ball/Cutter/Mover off-ball
+≥ 55, Roll Man/Rolling/Screen screen ≥ 50, Savvy/Veteran savvy ≥ 55 (age 28+ without traits), Ruthless competitiveness ≥ 55, Iron
+durability ≥ 55; without traits the skill read from ratings. **Elite words** (`ELITE_RE`, except the Great tier's plain
+"Sharpshooter"): `eliteOvr`, i.e. **any** elite skill (§6). End words carry their own tests in `END_WORDS` (e.g. Deadeye: ovr ≥ 55,
+ovr at the league's 85th, three ≥ 0.95; Workhorse: endu ≥ 75 and durability or motor ≥ 70; Technician: offensive IQ ≥ 0.85, athletic
+< 0.5 and a post-moves or pull-up lean).
+
+### 9.4 Name checks and position gates
+
+- `nameProblem`: no repeated word (tokens over 2 letters), no "Scoring … Scorer", at most 4 concepts, no idea twice, no opposites (rim
+  words with Mid-Range/Sniper words; Lockdown/Defensive with Offensive-Minded; Earthbound with High-Flying/Speedy). Skill-noun names
+  may not repeat a 5-letter stem (`stemRepeat`).
+- `wordsFit`: rim words never on PG/G/SG; post words never on PG/G; primary-handler words (`HANDLER_WORDS_RE`) on FC/C only with
+  handle at the 40th (`BIG_HANDLE_PCT`); Stretch only on PF/FC/C; Four only on F/PF; Five only on FC/C; trait words in a name need the
+  trait (`TRAIT_WORDS`: Hustle/Energy/Junkyard/Gritty/Spark Plug hustle ≥ **75**, Motor/Demon/Relentless motor ≥ **75**,
+  Clutch/Ice-Cold/Closer clutch ≥ **75**, Screen/Rolling/Roll Man/Pop screen ≥ 50, Off-Ball/Cutting off-ball ≥ 55, Ruthless,
+  Savvy/Veteran, Iron/Durable, Versatile/Switchable ≥ 55).
+- **The user's vetoes**: a name he marked "Doesn't fit" for this player, or for a player within 0.08 mean league-standing distance over
+  the reading-28 skills (`REJECT_NEAR`), is never proposed.
+
+---
+
+## 10. Composing the name, the description and the evidence
 
 ### 10.1 Ids and words (`v2/grammar.ts`)
 
-A composed label's id is `v2:<role>+<desc>+…:<group>[:<word>=<variant index>,…]`; a build's id is its own (`merges.data.ts` maps merged
-builds). Roles are the head (position words, end words, skill nouns, the user's names); descriptors are front words with a slot
-(0: 2-Way and trait words; 1: style; 2: skills), written in slot order then the fixed `DESCRIPTORS` order (`orderDescs`). The noun
-words come from `NOUN_DESC` (front form, elite form, by-group form: 3PT is "Stretch" for bigs; the elite form, e.g. Sharpshooting,
-Shot-Erasing, Lockdown, Shot-Creating, while `isElite`), or a sub-rating word when one sub leads another by 10 (`SUB_WORD`: Spot-Up /
-Pull-Up threes for guards and wings, Power-Finishing / Finesse, Close-Range / Floater for small posts, Shifty / Steady handles,
-Shot-Blocking rim protection, Twitchy speed). A front noun with one word gets a second (`frontWords`): his strongest trait keyword
-(`TRAIT_KEYWORDS`: Clutch-Time at clutch ≥ 75 and ovr 50+, Savvy ≥ 75 at 30+, Iron at durability ≥ 75 with endu ≥ 70, Versatile,
-Rolling, Pop, Demon, Off-Ball, Hustle at 70+), else Long when his wingspan is long for his height (`isLong`). Finishing + leaping
-both at 0.85 become one word, Highlight-Reel.
+A composed label's id is `v2:<role>+<desc>+…:<group>[:<word>=<variant index>,…]`; a build's id is its own. Roles are the head
+(position words, end words, skill nouns, the user's names); descriptors are front words with a slot (0: 2-Way and trait words; 1:
+style; 2: skills), written in slot order then the `DESCRIPTORS` order. Noun words come from `NOUN_DESC` (front, elite and by-group
+forms: 3PT is "Stretch" for bigs; Sharpshooting, Shot-Erasing, Lockdown, Shot-Creating while `isElite`), or a sub-rating word when
+one sub leads another by 10 (`SUB_WORD`, `SUB_LEAN`): Spot-Up / Pull-Up threes (C&S 3 vs OTD 3, guards and wings), Power-Finishing /
+Finesse, Close-Range / Floater (small posts), Shifty / Steady handles, Shot-Blocking, Twitchy speed.
 
-`composeName` = the user's combo name if one exists (`COMBO_NAMES`, e.g. rimProtector + physical = "Rugged Rim Protector"), else the
-descriptor words then the role word (the role's short form after a style or skill word: "Creator", "Bully").
+**The kind of shooter** (reading 31) is chosen by the sub-ratings: the 3PT skill noun is `kSharpshooter` at the Great tier (three ≥
+0.85 and tp ≥ 72), else Spot-Up Shooter or Pull-Up Shooter when C&S 3 or OTD 3 leads by 10, else Shooter; the elite shooters have
+the reading-31 Sniper names (§7.1), split by range, C&S 3 and OTD 3. Other nouns follow the same pattern (`SKILL_NOUNS`: Bulldozer /
+Contact / Acrobatic / Touch Finisher by the contact, finesse and floater subs; Pull-Up Artist; Lob Threat vs Rim Runner; And-One vs
+FT Merchant; Shot Blocker vs Rim Protector; …).
 
-### 10.2 What is shown: dedupe and compaction (`v2/naming.ts`, applied at render time from the id)
+A one-word front noun gets a second word (`frontWords`): his strongest trait keyword (`TRAIT_KEYWORDS`: Clutch-Time at clutch ≥ 75
+and ovr 50+, Savvy ≥ 75 at 30+, Iron at durability ≥ 75 with endu ≥ 70, Versatile, Rolling, Off-Ball, Hustle at **75** (`TRAIT_WORD_MIN`),
+Pop at screen 60, Demon at motor or hustle 80), else Long when wingspan − height ≥ **10** (`LONG_MIN`). Finishing + leaping both at
+0.85 become one word, Highlight-Reel.
 
-1. **Idea dedupe** (`dedupeDescs`): every word claims an idea (`IDEA`: defensive/lockdown → perD, rimProtecting/shotErasing/
-   helpSide/postDefending → rimD, glass/boardHunting → reb, …; roles too: kPasser → pass, ePoint → handle+pass, …). A descriptor whose
-   idea the role or an earlier descriptor already says is dropped (perD, rimD and switchD count as the same claim, except that one
-   perimeter plus one rim word are a real pair and are kept, `defPair`). The same check (`ideaClash`) inside `compatible()` stops the
-   reading from proposing such pairs.
-2. **Pair names** (`compactName`): a name of 4+ words (`wordCount`, "3 & D" one unit), or a position role carrying two skill words,
+`composeName` = the user's combo name if one exists (`COMBO_NAMES`), else the descriptor words then the role word.
+
+### 10.2 What is shown: dedupe and compaction (`v2/naming.ts`, at render time from the id)
+
+1. **Idea dedupe** (`dedupeDescs`): every word claims an idea (`IDEA`); a descriptor whose idea the role or an earlier descriptor
+   already says is dropped. perD, rimD and switchD count as one claim (`SAME_CLAIM`), except that one perimeter plus one rim word are
+   a real pair and are kept (`defPair`). The same check (`ideaClash`) inside `compatible()` stops the reading proposing such pairs.
+2. **Pair names** (`compactName`): a name of 4+ words (`wordCount`, "3 & D" one unit), or a position-like role (`POSITION_ROLES`:
+   the position words, Five, Four, Swingman, Bruiser, Workhorse, Gunner, Scorer, Technician, Ace, Connector) carrying two skill words,
    or a defensive pair, is replaced by the hand-written name of its two skill ideas (`PAIR_NAMES`, by group where it differs:
-   finish+reb → Paint Enforcer (big) / Glass-Crashing Finisher; perD+three → 3 & D Guard/Wing/Big; handle+pass → Lead Guard / Point
-   Forward / Point Center; perD+rimD → Switch Big / Switchable Defender; finish+foul → And-One Artist; …). The pair is looked up
-   between the two skill words first when the role is a position word, then each skill word with the role's idea. 2-Way (or a trait
-   word) stays in front while the name stays at 3 words.
-3. **Trims**: with no pair name, a name past 3 words drops its style word, then its second skill word, then the 2-Way/trait word,
-   until 3 words.
+   finish+reb → Paint Enforcer (big); perD+three → 3 & D Guard/Wing/Big; handle+pass → Lead Guard / Point Forward / Point Center;
+   finish+foul → And-One Artist; …). 2-Way (or a trait word) stays in front while the name stays at 3 words.
+3. **Trims**: with no pair name, a name past 3 words drops its style word, then its second skill word, then the 2-Way/trait word.
 
-The id never changes; the stored label re-renders with these rules.
+The id never changes; a stored label re-renders with these rules.
 
 ### 10.3 Descriptions
 
-- A build or user's name: its own description (`defs.data.ts`, `customDefs.data.ts`; the name at his position via
-  `posNames.ts nameAt`, e.g. "Five" only on a center).
-- A composed name (`describeDynamic`): the role's head and own clause (`ROLE_PARTS`, `ROLE_HEAD`: "A center", "A power forward", "A
-  guard", …; else split from the role's description at "who" or ":") plus one clause per descriptor (`DESC_PHRASE`, else the concept
-  phrase); modifiers ride on the clause they qualify ("… sets up teammates without turning the ball over"), several "scores …"
-  clauses merge ("scores from mid-range and in the post"), 2-Way adds "defends his position" last:
-  `"<Head> who <clause>, <clause> and <clause>."` Every word of the full id is described, including words compaction dropped from
-  the shown name.
+- A build or user's name: its own description (`defs.data.ts`, `customDefs.data.ts`, `posNames.ts nameAt`).
+- A composed name (`naming.ts describeDynamic`): the role's head and own clause (`ROLE_PARTS`, `ROLE_HEAD`) plus one clause per
+  descriptor (`DESC_PHRASE`, else the concept phrase); modifiers ride on the clause they qualify, several "scores …" clauses merge,
+  2-Way adds "defends his position" last: `"<Head> who <clause>, <clause> and <clause>."` **When the shown name dropped the role
+  word** (a pair name, `roleDropped`, ratings audit 2 A3), the role's own clause is left out and the head is "A <group>", so the
+  description no longer explains a word the name doesn't show (§15.3). Every descriptor of the full id is still described.
 
-### 10.4 Families of a label
+### 10.4 Evidence (reading 31, `v2/evidence.ts labelEvidence`, `archetype.ts evidenceFor`)
 
-A build's family is its name's head concept with the size of its positions (`families.ts familyRule`: pass → playmaker, rimD →
-rimProtector, catch-and-shoot words → shooter (stretchBig for bigs-only), post/finish words → postBig for bigs-only, …, 10 families);
-a composed name's from its role (`role.family`) or the head word of its full name (`grammar.ts familyOfName`).
+For each word of the shown label (by pattern; one line per idea, first match wins), the 2-3 ratings it reads, with the league
+percentile where `nq` has a table for that rating: Pull-Up (OTD 3, Pull-Up, 3PT), Catch-and-Shoot / Spot-Up / Movement / Relocation
+(C&S 3, Spot-Up, 3PT), Limitless/Deep/Logo (Range, 3PT), shooting words (3PT, Range, Mid), mid-range (Mid, Pull-Up), finishing words
+(Dunk, Contact, Finesse), Post (Inside, Post Moves), creation words incl. Shot Hunter / Shotmaker (Dribble, Shot Creation, Handle),
+passing words (Passing, Vision, Accuracy), rebounding (Rebounding, Off./Def. Reb), rim words (Int. D, Blocks, Height), steals words
+(Steals, Per. D), 2-Way / defense words (Per. D, Perimeter D, Lateral), speed, leaping, strength, length; trait words cite the trait
+when it is visible. Read from the ratings **as the user sees them** (scouting fuzz for everyone) and visible traits only; none under
+the No Visible Ratings challenge. Shown in the label popover and the ratings popover (hover over the label,
+`ui/components/RatingsStatsPopover`), and saved with a "Doesn't fit" pick.
+
+### 10.5 Families of a label
+
+A build's family is its name's head concept with the size of its positions (`families.ts familyRule`, 10 families); a composed
+name's from its role or the head word of its full name (`grammar.ts familyOfName`).
 
 ---
 
 ## 11. Stickiness, storage and staleness
 
 - **Stored** at the start of every preseason (`updateArchetypesForPreseason`, after development), for every player on a roster or in
-  free agency, as `{ season, id, v: 29, tier, conf, also, why }` (`helpers.ts toStored`). A new league gets first entries at
-  creation; a drafted prospect keeps his **scouted** label (`scouted: true`) until his first preseason; prospects and players with no
-  valid entry are read live (`archetypeFor`), and page views never store anything.
-- **Last season's label** is passed as `previousId` unless it is stale (`v` < 29) or scouted. In the noun reading (`pickCoverTies`,
-  end of `pickCoverOnce`):
-  1. near ties (within 0.02) in his skill order go to the families last season's label named (`favored`, +0.02);
-  2. if the fresh pick is not last season's id, the reading is re-run with every standing **+0.02** and then **−0.02**
-     (`STICK_BOOST` slack: a bar he must reach, or one he must stay under); if that yields last season's id and it still covers his
-     top two families, it is kept ("kept from last season");
-  3. else last season's main name is rebuilt (its special, user's name, Jack or composed words) and kept if it still passes every
-     rule, covers his top two families and scores at least the fresh pick − 0.1 (`STICK_COVER`);
-  4. a **skill pick** (§8) is never kept by stickiness, and a label from an older reading is re-read from scratch.
-- **Staleness**: after a reading-version bump every stored entry is stale; `restoreStaleArchetypes` re-reads them in the background
-  on league load (no stickiness for stale entries), and pages read stale players live until then.
-- **Validity** (`viewOf`): an entry whose build no longer exists, whose positions exclude his current position, or that needs a
-  setting now off (a trait label with traits off, an expanded label with Expanded Ratings off) is not shown; he is read live.
-- **The user's pick** (Archetypes → "This fits better"/"Doesn't fit") overrides the label while his position allows it; the picks
-  also feed the neighbour voters and the vetoes.
+  free agency, as `{ season, id, v: 31, tier, conf, also, why }` (`helpers.ts toStored`). A new league gets first entries at creation; a
+  drafted prospect keeps his **scouted** label (`scouted: true`) until his first preseason; prospects and players with no valid entry
+  are read live (`archetypeFor`), and page views never store anything.
+- **Last season's label** is passed as `previousId` unless it is stale (`v` < 31) or scouted. In the noun reading (`pickCoverTies`):
+  1. near ties (within 0.02, `STICK_TIE`) in his skill order go to the families last season's label named;
+  2. if that tie-favoured pick is not last season's id but the plain pick (no favour) **is**, the plain pick is taken (reading 31);
+  3. if the tie-favoured pick is last season's id, it is kept only while every word of it still keeps its promise
+     (`keepsPromises` = `coverPromises` on the name as shown, with no slack); else the plain pick;
+  4. else the reading is re-run with every standing **+0.02**, then **−0.02** (`STICK_BOOST`); last season's id from that is kept if it
+     still covers his top two families, is **not a lower tier** than the fresh pick (`tierOfId`: a name with an elite word is tier 1),
+     and keeps every promise without the slack (`keepsPromises`);
+  5. else the plain re-run: kept if it is last season's id, covers his top two and is not a lower tier;
+  6. inside `pickCoverOnce`, last season's main name is rebuilt (its special, user's name, Jack or composed words) and kept if it passes
+     every rule, covers his top two (or the fresh pick is a skill pick), scores at least the fresh pick − **0.05** (`STICK_COVER`,
+     reading 31; was 0.1), and keeps every promise this season.
+- **Staleness**: after a reading-version bump every stored entry is stale; `restoreStaleArchetypes` re-reads them in the background on
+  league load (no stickiness for stale entries), and pages read stale players live until then.
+- **Validity** (`viewOf`): an entry whose build no longer exists, whose positions exclude his current position, or that needs a setting
+  now off is not shown; he is read live.
+- **The user's pick** ("This fits better" / "Doesn't fit") overrides the label while his position allows it; the picks also feed the
+  neighbour voters and the vetoes.
 
 ---
 
-## 12. Confidence, tier and prospects
+## 12. Confidence, tier, prospects and where the label is shown
 
-- **Confidence** (stored ×100): the noun reading's `confFor(main)`: with `low` the lowest standing among the named skills and `next`
-  the standing of the best skill family not named (0.6 if none): `0.40 + 0.35 × min(1, (low − 0.70)/0.20) + 0.25 × clamp01((low −
-  next)/0.10)`, rounded to 0.01 (the middle term is not floored, so a name under the 70th percentile scores below 0.40 + gap; 0.5
-  for a name with no skill; Jack 0.6).
-- **Tier** shown with the label (`archetype.ts shownTier`): his ovr as the user's scouts see it, as a percentile of the league's ovr
-  table (`norms.ovr`): Franchise ≥ 99.3%, Star ≥ 96%, Starter ≥ 80%, Rotation ≥ 50%, Bench ≥ 20%, else Fringe
+- **Confidence** (stored ×100): `confFor(main)`: `low` = the lowest standing among the named skills, `next` = the standing of the best
+  family not named (0.6 if none): `0.40 + 0.35 × min(1, (low − 0.70)/0.20) + 0.25 × clamp01((low − next)/0.10)`, rounded to 0.01. The
+  middle term is not floored, so a name read at a low standing can go below 0 (−0.17 in §15.2). 0.5 for a name with no skill; Jack 0.6.
+- **Tentative** (reading 31): a label with stored confidence under **35** (`archetype.ts LOW_CONF`) is shown greyed and marked
+  tentative (`lowConf` in the player info). In the §15 league, 163 of 540 labels (30%) are tentative.
+- **Tier** shown with the label (`archetype.ts shownTier`): his ovr as the user's scouts see it, as a percentile of `norms.ovr`
+  (every rostered and free-agent player): Franchise ≥ 99.3%, Star ≥ 96%, Starter ≥ 80%, Rotation ≥ 50%, Bench ≥ 20%, else Fringe
   (`classify.ts tierFromPercentile`); none under the No Visible Ratings challenge.
-- **Elite words** need an elite ovr (§6), so a weak league has no elite labels at all; real-player leagues use their own ovr table.
-- **Prospects**: read from the scouted ratings, ovr and pot (one fuzz offset on every rating but height and wingspan), against the
-  **league's** tables (the noun reading has no prospect table; the classic reading reads `norms.prospect`). Because fuzz moves every
-  standing the same way, a prospect's label can change with the scouting draw: in the worked examples below, ±4 points of fuzz
-  changed 3 of 6 labels. The label is stored as scouted when he is drafted and replaced by his true reading at his first preseason.
+- **Prospects**: read from the scouted ratings, ovr and pot against the league's tables. Fuzz moves every standing the same way, so a
+  prospect's label can change with the scouting draw (§15.6). Stored as scouted when drafted, replaced at his first preseason.
+- **Where it is shown**: the player page and roster panels, League → Archetypes, Draft Scouting, the **player popup** (the ratings
+  popover, desktop and mobile, with evidence on hover), and the **game data download** (`util/gameExport/index.ts`:
+  `archetypeLabel` per player per game, via `archetypeLabelAt`, as the Archetype Label Source setting shows it).
+- **Contradiction lint** (reading 31, `v2/lint.ts labelContradictions`, independent of the engine's own tests): a finishing word on dnk
+  below the league's 55th (`LINT_FINISH_PCT`); 2-Way on a guard or wing with pdef below his group's median; a rim word on a guard; Four
+  on someone not F/PF; a trait word on a trait the user can't see. Run on every stored label each preseason (logged with
+  `console.warn`, never thrown) and by `player/archetypeLint.script.test.ts` over several seasons. The §15 league: 0 contradictions.
 
 ---
 
 ## 13. The classic reading and the v2 voters
 
-Still computed by `classifyV2` for the "why" rows, runners-up and explanations; it no longer picks the label (§1).
+Unchanged by reading 31. Still computed by `classifyV2` for the "why" rows, runners-up and explanations; it does not pick the label.
 
-**Dimensions** (`composites.ts compositeValues`, 29): the BBGM composites (expanded weights where they exist) usg, drb, pss, rim,
-post, three, ft, reb, dint, dper, blk, ath, end, stl, draw; `mid` = the mid-range make (fg 1, stre .2: since the first ratings audit,
-not the stock composite with oiq −0.5); raw ratings spd, jmp, stre, oiq, diq, hgt, pdef, idef (diq without expanded ratings);
-styles len = (50 + wng − hgt)/100, cs = (50 + csh − dsh)/100, orl = (50 + oreb − dreb)/100, sec = (50 + bsc − ballSecurityBase)/100;
-fin = (0.6 dnk + 0.4 ins)/100.
+**Dimensions** (`composites.ts compositeValues`, 29): the BBGM composites (expanded weights where they exist) usg, drb, pss, rim, post,
+three, ft, reb, dint, dper, blk, ath, end, stl, draw; `mid` = the mid-range make (fg 1, stre .2); raw spd, jmp, stre, oiq, diq, hgt,
+pdef, idef; styles len = (50 + wng − hgt)/100, cs = (50 + csh − dsh)/100, orl = (50 + oreb − dreb)/100, sec = (50 + bsc −
+ballSecurityBase)/100; fin = (0.6 dnk + 0.4 ins)/100.
 
-**Z-scores** (`norms.ts zVector`): each dimension's percentile in the league's 101-point quantiles → probit, clamped ±2.65 (`rawZ`).
-"For his size": `(z − β z_hgt) / max(√(1 − β²), 0.55)`, β the dimension's correlation with height. His **level** (the mean of 16
-core dimensions, read at an ordinary wingspan) is subtracted from every dimension, so the reading is the **shape** of his game.
-`pz`: z against his position bucket's 21-point table (absolute, not level-adjusted).
+**Z-scores** (`norms.ts zVector`): percentile in the league's 101-point quantiles → probit, clamped ±2.65. "For his size":
+`(z − β z_hgt) / max(√(1 − β²), 0.55)`. His **level** (mean of 16 core dimensions) is subtracted from every dimension. `pz`: z against
+his position bucket's 21-point table.
 
-**Prepared reading** (`score.ts prepare`): spd, jmp, endu given back up to +2.5 a year after 30 (max +12, capped at 65:
-`ageAdjusted`); size-driven skills partly absolute (`ABS_MIX`: blk, dint .4, reb .3, rim, post .25); blended reading
-`b = 0.75 z + 0.25 pz` (`BLEND_W`); match reading `z + 0.2 (pz − pzLevel − z)` (`MATCH_ABS_W`); sub-rating leans and play types in
-`style`.
+**Prepared reading** (`score.ts prepare`): spd, jmp, endu given back up to +2.5 a year after 30 (max +12, capped at 65); size-driven
+skills partly absolute (`ABS_MIX`); blended `b = 0.75 z + 0.25 pz`; match reading `z + 0.2 (pz − pzLevel − z)`.
 
-**Skill classes** (`classValues`): shoot = three; mid; finish = max(fin, rim, draw); post; handle = drb; pass = pss; reb; rimD =
-max(blk, dint) capped at idef + 1 (bigs: at least idef); perD = max(dper, stl) capped at pdef + 1 (expanded: at least pdef); ath =
-max(ath, spd, jmp); plus sub-rating leans ×0.15 (rimD .7 blk + .3 idf, perD .6 pdf + .4 stl, post pst, shoot ½ rng, handle ½ (hnd +
-crt)); stre; def = max(perD, rimD, diq); score = max(shoot, mid, post, finish − 0.3).
+**Build match** (`rawMatch`): importance `0.3 + |w|`, target `0.55 w`; `match = 1/(1 + Σ imp × (overshoot ? 0.3 : 1) × (z − target)² /
+Σ imp) × gate(hgt)`, `gate = exp(−(d/5)²)` outside the height range, ×0.6 per missing required skill label, ×1.04 per bonus label; read as
+a z against the build's peers (`match.ts buildNorms`).
 
-**Build match** (`rawMatch`): for every build profile (`defs.data.ts`, `customDefs.data.ts`): importance `0.3 + |w|` per dimension,
-target `0.55 w`; `match = 1/(1 + Σ imp × (overshoot ? 0.3 : 1) × (z − target)² / Σ imp) × gate(hgt)` with
-`gate = exp(−(d/5)²)` outside the build's height range, ×0.6 per missing required skill label, ×1.04 per bonus label. Read against
-the build's league table of matches among its peers (`match.ts buildNorms`: players at allowed positions inside the height gate,
-61-point table on a normal grid; fewer than 40 peers → the reference table) as a z (`matchZ`).
+**Build score** (`classify.ts scoreTerms`, `weighTerms`): the fitted model (`fittedExpanded.data.ts`) weighs ~30 terms per build plus the
+family classifier's log-probability.
 
-**Build score** (`classify.ts scoreTerms`, `weighTerms`): the fitted model (`fittedExpanded.data.ts`) weighs ~30 terms per build:
-match z, rarity, calibration bias, star weight, standout bonus (classes above 0.9 that the profile features), two-way and passing-big
-bonuses, signature, need and promise shortfalls (`PROMISE_K` 2.5, floor 0 z, Sniper 0.8 z), absolute floors, no-shot and touch
-penalties, sub-rating and play-type terms, class features, plus the family classifier's log-probability (`familyTerms`). `classify`
-takes the best with its own hysteresis.
-
-**v2 voters** (`engine.ts`): the classic label's family, the family classifier, and the 15 nearest labeled players (`knn.ts`: the
-user's 2K list, the judged answer key, the user's picks) vote a family; roles and descriptors are tested within it (`tests.ts`), with
-composed names, presets and hysteresis 1.2. With the noun reading on (the shipped setting) all of this is overridden by the noun pick.
+**v2 voters** (`engine.ts`): the classic label's family, the family classifier and the 15 nearest labeled players (`knn.ts`) vote a
+family; roles and descriptors are tested within it (`tests.ts`). All of it is overridden by the noun pick.
 
 ---
 
 ## 14. The 2K label source option
 
-League Extras → Archetypes → **Archetype Label Source** (`archetypeLabelSource`, default "game"):
-
-- **Game archetypes**: the label above for everyone.
-- **2K labels when known**: a real player in the user's NBA 2K list (`archetypes/user2k.data.ts`) shows 2K's archetype; the game's
-  label is kept as `gameLabel` in the player info.
-- **Show both**: the game's label with 2K's as a small second line.
-
-Matching (`twoK/user2kLookup.ts user2kLabel`): by real-player id (`srID`, the list's slug) and season: an all-time entry only in the
-season it was matched to; a current (2K26) entry in its season and the one before (`CURRENT_SEASONS_BEFORE` 1); the stored last name
-must still match (suffixes ignored), so a renamed player keeps the game's label. Random and fictional players never match. 2K labels
-never feed back into the reading (except as neighbour votes for the classic voters, §13).
+League Extras → Archetypes → **Archetype Label Source** (`archetypeLabelSource`, default "game"): **Game archetypes** (everyone);
+**2K labels when known** (a real player in the user's NBA 2K list, `archetypes/user2k.data.ts`, shows 2K's archetype; the game's label
+is kept as `gameLabel`); **Show both** (2K's as a small second line). Matching (`twoK/user2kLookup.ts user2kLabel`): by `srID` and season
+(an all-time entry only in its matched season; a 2K26 entry in its season and the one before), the stored last name must still match.
+2K labels never feed back into the reading (except as neighbour votes for the classic voters). The popup and the game data download
+show the label as this setting shows it.
 
 ---
 
 ## 15. Worked examples
 
-A generated 30-team league (expanded ratings and sub-ratings on, player traits on with seeds from league seed 12345, the same
-league as the second ratings audit's first), read as the game reads it: league norms from its 540 players, `classifyPlayer`. Standings are 0-1 (`lg` league, `gp` his
-group, `pct` the lower). Scores are `coverOf` + bonuses (§7.3). Reproduce on a league built as in
-`src/test/ovrFit/audit2.script.test.ts`, with `v2/cover.ts setCoverDebug` to print the candidates and their scores and
-`archetype.ts fuzzedArchetypeLabel` for §15.5.
+Produced by running the engine (not by hand): a generated 30-team league built as `src/test/ovrFit/audit2.script.test.ts` builds its
+first league (seed `withSeededRandom(9002)`, every new-league setting on, expanded ratings and sub-ratings, player traits with seeds
+from league seed 12345, 2K badges assigned), norms from its 540 players (rotation rows for `nq`/`ng`), `classifyPlayer` with no previous
+label, `v2/cover.ts setCoverDebug` for the candidates, `fuzzedArchetypeLabel` for §15.6. The script was temporary; to reproduce, build
+that league and call the same functions. (The league generator has changed since the previous version of this document, so the pids
+are different players from the old examples.) Standings are 0-1: `lg` league, `gp` his group, `pct` the lower.
 
-### 15.1 A low-ovr big: "Passer" (pid 63, FC, ovr 40, age 20)
+### 15.1 Honest low end: "Mid-Range Guard" (pid 35, G, ovr 38, pot 66, age 20)
 
-Ratings: hgt 64, wng 62, stre 42, spd 27, jmp 45, ins 32, dnk 33, fg 35, tp 45, oiq 29, diq 40, drb 47, pss 51, reb 46, idef 48.
+Ratings: hgt 29, stre 37, spd 48, jmp 48, endu 28, ins 41, dnk 30, ft 68, fg 58, tp 54, oiq 47, drb 55, pss 43, reb 40, wng 35, pdef 47,
+idef 35; subs pul 71, spu 45, tcs 55, tod 44.
 
-| Skill  | value | league | group (bigs) | standing |
-| ------ | ----- | ------ | ------------ | -------- |
-| pass   | 51    | .675   | .825         | **.675** |
-| rimD   | 51.5  | .763   | .600         | .600     |
-| three  | 45    | .475   | .750         | .475     |
-| handle | 47    | .450   | .750         | .450     |
-| reb    | 46    | .475   | .275         | .275     |
+| Skill (value) | lg   | gp   | pct             |
+| ------------- | ---- | ---- | --------------- |
+| length (54.5) | .615 | .783 | .615 (modifier) |
+| mid (58)      | .668 | .536 | **.536**        |
+| post (41)     | .457 | .538 | .457            |
+| three (54)    | .575 | .404 | .404            |
+| handle (55)   | .525 | .404 | .404            |
 
-Only passing clears its bar (.675 ≥ .65), and it is not a real skill (< .70): `nStrong` = 0 → **skill pick** (§8). Best family
-passing (.675 ≥ .50); the second, rim protection (.60), neither clears its bar nor reaches 0.65 → no pair; no modifier at 0.85. The
-passing noun: vision and accuracy within 10 of each other → plain **Passer** (`kPasser`). Score `w(.675) + .00675 = 0.375 +
-0.007 = 0.38`. Name "Passer"; description: the role's "Moves the ball and finds teammates." at his group → "A big who moves the ball
-and finds teammates." Confidence `0.40 + 0.35 × (.675 − .70)/.20 + 0.25 × (.675 − .60)/.10 = 0.40 − 0.044 + 0.188 = 0.54` (no other skill clears a bar, so
-`next` = 0.6). Tier: Bench (his ovr at the league's 20-50th percentile).
+No skill reaches its bar (mid .536 < .65): `nStrong` = 0 → skill pick (§8). Post is ruled out on a G. His best family is shooting,
+named by mid-range (.536 ≥ .404 + 0.06), p = .536 — between `LEAN_MIN` 0.35 and 0.70 → the honest lean name **"Mid-Range Guard"**
+(`v2:posGuard+midRange:guard`), score 0.000 (no top families to cover). Description: "A guard who scores from mid-range." Confidence
+`0.40 + 0.35 × (.536 − .70)/.20 + 0 = 0.11` → **tentative** (11 < 35). Tier Fringe. Evidence (fuzzed ratings as the user sees them):
+"Mid-Range: Mid 56 (65th pct), Pull-Up 67".
 
-### 15.2 A power forward: "Paint Enforcer" (pid 327, PF, ovr 41, age 21)
+### 15.2 The unchecked fallback: "Ball Handler" (pid 63, G, ovr 42, age 21)
 
-Ratings: hgt 58, stre 53, jmp 51, dnk 60, ins 46, reb 66 (oreb 57, dreb 75), wng 62, idef 44, pdef 26.
+Ratings: hgt 30, spd 64, jmp 72, ins 61, dnk 26, fg 35, tp 42, oiq 50, drb 54, pss 53, pdef 41; subs sec 64, flt 78, crt 48, hnd 52.
 
-| Skill               | league | group | standing                 |
-| ------------------- | ------ | ----- | ------------------------ |
-| finish              | .900   | .850  | **.850**                 |
-| reb                 | .913   | .825  | **.825**                 |
-| roll (new)          | .873   | .697  | .697 (under its .80 bar) |
-| rimRun (new)        | .761   | .798  | .761 (under .80)         |
-| strength (modifier) | .725   | .650  | .650                     |
+Standings: **post .898**, jump .825 (modifier), transition .783 (modifier), secure .620, speed .525, pass .475, handle .375, creator .299.
 
-Skills: finishing (.85), rebounding (.825), both real (≥ .70), `nStrong` = 2. Top families [finish, reb]. Candidates:
+Post (.898) is a real skill, so `nStrong` = 1, but at ovr 42 with no modifier at 0.92 → skill pick. Post is ruled out on a G, so the
+best family left is creation: named by handle (secure, a reading-29 member, is under its own 0.80 bar), but standing p = .620 from
+secure. The lean name "Ball-Handling Guard" fails its handle test (max(handle .375, creator .299) < 0.70); so do the skill noun and
+plain noun "Ball Handler". The final fallback (§8 step 5) is not checked: **"Ball Handler"** (`v2:kBallHandler:guard`), score
+−2.000 (his top family, post, is not covered: −2 × w(.898)). Confidence `0.40 + 0.35 × (.375 − .70)/.20 = −0.17` → tentative. Evidence:
+"Handler: Dribble 54 (50th pct), Shot Creation 47, Handle 52". Ball Handler is the league's most common label (28 of 540, §16).
 
-| Candidate                                                             | cover                                    | bonus          | score                            |
-| --------------------------------------------------------------------- | ---------------------------------------- | -------------- | -------------------------------- |
-| Four + Glass-Cleaning + Paint-Finishing (`eFour`)                     | (1 + .0085) + (1 + .00825) − 0.3 = 1.717 | +0.05 end word | **1.767**                        |
-| Forward + the same words (`posForward`)                               | 1.717                                    | 0              | 1.717                            |
-| Finisher + Glass-Cleaning / Rebounder + Paint-Finishing (skill nouns) | 1.717                                    | 0              | 1.717                            |
-| Glue Big (user's gap name)                                            |                                          |                | 1.099                            |
-| Four + Paint-Finishing alone                                          | 1.009 − 2 × w(.825) = −0.99              | +0.05          | −0.94 (leaves out a top-2 skill) |
+### 15.3 A pair name: "Paint Enforcer" (pid 346, FC, ovr 46, age 38)
 
-Winner: `v2:eFour+glass+rimFinishing:big`. Full name "Glass-Cleaning Paint-Finishing Four" is 4 words → compaction: Four is a
-position role with two skill ideas (reb, finish) → pair name **"Paint Enforcer"** (big). Description: "A power forward who cleans
-the glass and finishes in the paint." Runner-up (stored with the reason): "Glass-Cleaning Paint-Finishing Forward" at 1.72.
+Ratings: hgt 64, wng 56, stre 63, spd 17, jmp 0, ins 50, dnk 64, fg 39, tp 29, oiq 60, drb 61, pss 44, reb 68 (oreb 74, dreb 62),
+idef 62, pdef 36; subs fns 75, con 53, crt 66, idf 73.
 
-### 15.3 A starting center: "2-Way Paint Enforcer" (pid 126, C, ovr 68, age 24)
+| Skill         | lg   | gp   | pct  | family (rep, standing − edge)    |
+| ------------- | ---- | ---- | ---- | -------------------------------- |
+| foulDraw      | .908 | .915 | .908 | own family, .908 − .08 = .828    |
+| finish (65.6) | .975 | .885 | .885 | finish .885                      |
+| crafty        | .866 | .912 | .866 | .866 − .03 = .836                |
+| oreb          | .950 | .850 | .850 | reb family .850 (word: reb .733) |
+| creator       | .833 | .977 | .833 | handle family .833               |
+| postD         | .954 | .813 | .813 | rimD family .813                 |
 
-Ratings: hgt 70, wng 86, stre 80, spd 59, jmp 35, dnk 71, reb 69 (oreb 71, dreb 67), idef 70, pdef 60, diq 65.
+Top 4 families: finish, reb, crafty, handle. Candidates (scores as run):
 
-Traits as scouted (visible): motor 75, defensive versatility 66, screen 37, handle 51.
+| Candidate (main skills)                                                                          | score         |
+| ------------------------------------------------------------------------------------------------ | ------------- |
+| Glass-Cleaning Finesse **Technician** (finish, reb, crafty)                                      | **2.272**     |
+| the same two words on Five (end word, +0.05) / Big (position word), both shown as Paint Enforcer | 1.767 / 1.717 |
+| Glass-Cleaning Acrobatic Finisher (reb, finish)                                                  | 1.717         |
+| Face-Up Driver (finish, creator, crafty)                                                         | 0.272         |
 
-Standings (top): length 1.00 (modifier), postD .993, strength .982 (modifier), roll .972, rimRun .94, **finish .94**, helpD .93,
-**perimD .925**, transition .92 (modifier), cut .914, steal .909, **oreb .90**, foulDraw .891, **reb .883**, rimD .871.
+Technician (end word, covers offensive IQ: crafty ≥ 0.85, athletic < 0.5, post-moves lead) scores (1 + .00885) + (1 + .0085) + 0.5 ×
+(1 + .00866) = 2.522, named = 2 (crafty counts 0) → − 0.3 = 2.222, + 0.05 end word = **2.272**. Finesse: fns 75 leads con 53 by 10+;
+dnk 64 passes the finishing test. Full name "Glass-Cleaning Finesse Technician"; Technician is a position-like role with two skill
+ideas (reb, finish) → pair name **"Paint Enforcer"**. Description: "A big who cleans the glass and finishes with finesse around the
+rim." — the Technician clause is dropped with the role word (§10.3). Confidence 0.46 (low = reb .733). Tier Rotation. **No evidence
+line**: no evidence pattern matches "Paint Enforcer" (§16). Runner-up in the reason: "Glass-Cleaning Acrobatic Finisher", 1.72.
 
-Families (best member): rimD .993 (post D), finish .972 (roll), perimD .925, reb .90 (oreb), foulDraw .891 (sorted at .811 by its
-0.08 edge). Top 4: rimD, finish, perimD, reb. **2-Way**: best defensive .993, best offensive .972, max(perimD, rimD) .925 → yes.
+### 15.4 A star guard: "2-Way Relocation Sniper" (pid 1, G, ovr 74, age 26)
 
-Best candidate: end word **Workhorse** (`eWorkhorse`: endurance ≥ 75 and motor or durability ≥ 70; his are 80 and 75) + 2-Way + Glass-Cleaning + Paint-Finishing: it
-covers finish and reb, and 2-Way covers perimD and rimD → `Σ (1 + p/100)` over all four = 4.038; named = 2 families + 2-Way = 3 →
-−0.3 − 0.6 → 3.138; +0.05 end word → **3.188**. Big / skill-noun variants 3.138; without rebounding 2.779. Full name "2-Way
-Glass-Cleaning Paint-Finishing Workhorse" (5 words) → Workhorse is a position-like role, so its two skill ideas take their pair name
-(finish+reb at big), 2-Way kept in front → shown **"2-Way Paint Enforcer"**. Description, from every word of the id: "A workhorse who
-logs heavy minutes, cleans the glass, finishes in the paint and defends his position." (the shown name has lost the Workhorse word
-the description still explains). Tier: Star.
+Ratings: hgt 38, stre 67, spd 100, jmp 74, dnk 61, fg 73, tp 81, oiq 55, diq 66, drb 76, pss 65, pdef 75, idef 57; subs stl 71, pdf 78,
+lat 100, rng 86, tcs 69, tod 90, spu 64, crt 84.
 
-### 15.4 A star shooting guard: "2-Way Relocation Sniper" (pid 123, SG, ovr 81, age 33)
+Standings (top): perimD 1.000, steal 1.000 (value 85.5), speed 1.000, switchD .988, rimRun .975, transition .970, three .969 (value 81),
+foulDraw .969, cut .960, handle .950, rimD .949, creator .940, mid .894. Top 4 families: perimD 1.0, finish .975 (rimRun), three
+.969, handle .950.
 
-Ratings: tp 96 (csh 97, dsh 83), fg 84, ft 95, stre 87, endu 91, oiq 78, dnk 63, ins 67, drb 66, pss 71, hgt 49, spd 62, pdef 51,
-idef 63, bsc 79. Traits as scouted: off-ball 65, motor 79, clutch 79.
+**2-Way**: perimD 1.0 ≥ .75 (guard), pdef 75 above the league's 60th, best D 1.0, best O .975, max(perimD, rimD) 1.0 ≥ .90 → yes.
+**Elite**: three is not elite (81 < 85) but steals are (85.5 at 1.00), so `eliteOvr` holds.
 
-Standings: three 1.00, strength .989, crafty .989, cut .989, foulDraw .985, transition .978, postD .975, switchD .961, mid .958, roll
-.955, post .95, secure .948, finish .933, helpD .883. Elite ovr (top 10% of the league, ≥ 55); 3PT ≥ .92 → elite.
+| Candidate                                                                                        | score     |
+| ------------------------------------------------------------------------------------------------ | --------- |
+| **2-Way Relocation Sniper** (user's name: `eliteOvr`, three ≥ .95, cut ≥ .85; covers cut, three) | **2.279** |
+| 2-Way Lob-Catching Deadeye, 2-Way Pull-Up Gunner, 2-Way Lob-Catching Driver, 2-Way Shifty Ace    | 2.179     |
+| 2-Way Pull-Up Guard, Pull-Up Rim Runner, 2-Way Lob-Catching Sharpshooter                         | 2.129     |
 
-Top families: three (1.00), finish (.989 via cutting), rimD (.975 via post D), perimD (.961 via switchability). 2-Way: best D .975,
-best O .989, max(perimD, rimD) ≥ .70 → yes.
+Relocation Sniper: (1 + .010) perimD (2-Way) + (1 + .00975) finish (cut) + (1 + .00969) three = 3.029; handle uncovered but 4th (no
+penalty); named = 2 + 2-Way = 3 → − 0.3 − 0.6 = 2.129; + 0.15 special = **2.279**. Description: "An elite shooter who relocates without
+the ball for open threes and defends his position." Confidence 0.75. Tier Star. Evidence: "Relocation: C&S 3 69, Spot-Up 64, 3PT 81
+(98th pct)", "Sniper: 3PT 81 (98th pct), Range 86, Mid 73 (94th pct)", "2-Way: Per. D 75 (98th pct), Perimeter D 78, Lateral 100".
 
-| Candidate                                                                                                                                    | score                          |
-| -------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------ |
-| **2-Way + Relocation Sniper** (user's name `s4RelocationSniper`: elite ovr, 3PT ≥ .92, cutting ≥ .85; covers cut + three, 2-Way the defense) | 4.039 − 0.9 + 0.15 = **3.289** |
-| 2-Way 3-Level Scorer (`eScorer`: three, mid, finish)                                                                                         | 3.139 + 0.05 + 0.05 = 3.239    |
-| 2-Way Crafty 3-Level Scorer (the same with offensive IQ, a free flavor word)                                                                 | 3.239                          |
-| 2-Way Sharpshooting Artist, 2-Way 3-Level Guard, 2-Way … Walking-Bucket, 2-Way … Deadeye                                                     | 3.189                          |
+### 15.5 A gap name for a big: "2-Way Hub Center" (pid 123, C, ovr 75, age 35)
 
-Label: **"2-Way Relocation Sniper"** — "An elite shooter who relocates without the ball for open threes and defends his position."
-Tier: Franchise. Note what the reading reads here: his "cutting" is mean(spot-up sub 75, dnk 63, spd 62) plus the off-ball nudge,
-and his 2-Way comes from **post defense** (strength 87, his interior-D sub) although his perimeter defense rating is 51 (§16).
+Ratings: hgt 68, wng 82, stre 69, spd 27, jmp 32, ins 70, dnk 65, fg 66, tp 58, oiq 77, diq 82, drb 75, pss 76, reb 99, pdef 67, idef
+97; subs blk 92, idf 100, lat 29, vis 72, acc 80.
 
-### 15.5 Prospect fuzz
+Standings (top): helpD, reb, oreb, postD 1.000; crafty .988, creator .985, pass .972, roll .971, handle .964, finish .956, rimD .950,
+post .950. Top 4 families: rimD, reb, handle (creator), pass. **2-Way** (big): max(rimD .95, switchD .829) ≥ .75, best D .95, best O
+.985, max(perimD, rimD) .95 ≥ .90 → yes.
+
+| Candidate                                                                                          | score     |
+| -------------------------------------------------------------------------------------------------- | --------- |
+| **2-Way Hub Center** (gap name; main skills none)                                                  | **2.635** |
+| 2-Way Face-Up Big (gap name)                                                                       | 2.635     |
+| 2-Way Grab-and-Go Creator, 2-Way Glass-Cleaning Engine, 2-Way Glass Visionary (two skills + 2-Way) | 2.180     |
+| Hub Center, Face-Up Big (no 2-Way)                                                                 | 2.151     |
+
+Hub Center (C/FC, pass ≥ .70, max(post, reb) ≥ .50) is a gap name: none of its skills passes `listOk` alone (passing is not his best),
+so it names none and covers the rest at 0.52: 2-Way covers rimD (1.01); reb, handle, pass 0.52 × 1.01 each (1.575); named counts 2 →
+− 0.3 → 2.285; + 0.35 gap edge = **2.635**, tied with Face-Up Big; the tie goes to the less common label, then the earlier candidate.
+Description: "A center the offense runs through at the elbow and the block who defends his position." Confidence 0.50 (no named
+skill). Tier Star. Evidence: "Hub: Passing 75 (91st pct), Vision 71, Accuracy 80" and "2-Way: Per. D 66 (94th pct), Perimeter D 64,
+Lateral 28" — the 2-Way line cites perimeter defense, though a big's 2-Way reads rim protection (§16).
+
+### 15.6 Prospect fuzz
 
 The same players read as prospects with a scouting fuzz of −8 / −4 / +4 / +8 (`fuzzedArchetypeLabel`):
 
-| Player   | −8                         | −4                          | true                    | +4                             | +8                          |
-| -------- | -------------------------- | --------------------------- | ----------------------- | ------------------------------ | --------------------------- |
-| 63 (FC)  | Big                        | Passer                      | Passer                  | Playmaking Rim-Protecting Five | 2-Way Hub Center            |
-| 327 (PF) | Contact Finisher           | Paint Enforcer              | Paint Enforcer          | Paint Enforcer                 | Rim-Wrecking Glass Guardian |
-| 126 (C)  | 2-Way Paint-Finishing Five | 2-Way Glass-Cleaning Artist | 2-Way Paint Enforcer    | 2-Way Paint Enforcer           | 2-Way Paint Enforcer        |
-| 123 (SG) | Crafty 3-Level Scorer      | 2-Way 3-Level Scorer        | 2-Way Relocation Sniper | 2-Way 3-Level Shot Creator     | Unicorn Two-Way Swingman    |
+| Player   | −8                      | −4                      | true                    | +4                                  | +8                         |
+| -------- | ----------------------- | ----------------------- | ----------------------- | ----------------------------------- | -------------------------- |
+| 35 (G)   | Guard                   | Mid-Range Guard         | Mid-Range Guard         | Mid-Range Guard                     | Pull-Up Shot Hunter        |
+| 63 (G)   | Ball Handler            | Guard                   | Ball Handler            | Ball Handler                        | Crafty Touch Scorer        |
+| 346 (FC) | Foul Magnet             | Foul-Drawing Artist     | Paint Enforcer          | Glass-Cleaning Short-Roll Playmaker | Face-Up Driver             |
+| 1 (G)    | Point-of-Attack Stopper | Point-of-Attack Stopper | 2-Way Relocation Sniper | 2-Way Inside-Out Creator            | 2-Way 3-Level Shot Creator |
+| 123 (C)  | 2-Way Face-Up Big       | 2-Way Face-Up Big       | 2-Way Hub Center        | 2-Way Hub Center                    | 2-Way Hub Center           |
 
-Fuzz sd is 1-3 points by scouting level (cutoff 1-8), so ±4 is a large but possible draw; every standing moves together, which is
-what moves a prospect across the bars.
+Fuzz sd is 1-3 points by scouting level (cutoff 1-8), so ±4 is a large but possible draw; every standing moves together. A fuzz of −4
+already takes away pid 1's 2-Way (and with it the elite steals that made "Sniper" possible).
 
 ---
 
 ## 16. Observations
 
-Read from the formulas and measured on generated leagues (`docs/ratings-audit-2.md` has the numbers and proposals):
+Measured on the §15 league (540 players, one league) unless noted; `docs/ratings-audit-2.md` has the multi-league audit numbers.
 
-- **2-Way is common**: about a quarter of all players (24% of guards, 30% of wings, 24% of bigs) carry it, because the defensive side
-  is the best of six defensive skills (post D and help D read strength, size and defensive IQ) at the 80th percentile; one guard or
-  wing in twelve with 2-Way has a perimeter-defense rating below his group's median.
-- **Rim-protection words on wings** (allowed: only guards are gated) go to wings who block no more than an average wing in games.
-- **Face-value ratings**: finishing words read `dnk`, post words `ins`, mid-range words `fg`, while the sim values those ratings
-  least (finishing is 58% height in the at-rim make). Labels still predict play well for shooting, rebounding and passing words
-  (holders +0.9, +1.0, +0.7 sd above their group in 3PA, rebounds, assists per 36) and less for finishing (+0.4 sd at-rim attempts).
-- **Many names**: about 600 distinct labels among 1,560 players of four leagues; a quarter of players hold a label no one else does.
-- **Skill picks are never sticky** (§11), so low-ovr players' labels can change every season with small rating moves.
-- **The runner-up in the reason line** is written with `composeName` (the full id words), so it can differ from how that name would be
-  shown (e.g. "2-Way Glass-Cleaning Paint-Finishing Big" would display as "2-Way Paint Enforcer").
+- **2-Way is now rare**: 18 of 540 players (3.3%: 9 of 249 guards, 6 of 155 wings, 3 of 136 bigs), against about a quarter before
+  ratings audit 2 and 11.6% after its core bar alone; the position test and the perimD rework (no diq) did the rest.
+- **Many names, many tentative**: 217 distinct labels among 540 players; 138 players hold a label no one else does. 163 labels (30%)
+  are tentative (confidence < 35), mostly honest lean names and low-ovr skill picks.
+- **The fallback skips the word tests**: the skill pick's last resort (§8 step 5) names the best family's plain noun unchecked, so a
+  "Ball Handler" can have handle and shot creation far below the 70th that the handle word otherwise requires (§15.2); it is the most
+  common label (28 players), ahead of Point-of-Attack Stopper (27) and Floor Spacer (25). The lint (§12) has no handle check, so it
+  does not flag them.
+- **An elite word reads any elite skill**: `eliteOvr` is "has an elite skill", so a name with an elite word (Sniper) passes on an elite
+  skill the name does not name: pid 1 is a "Sniper" with tp 81 (< 85) because his steals are elite (§15.4). Only the catalog builds
+  (`specialOk`) and the elite front words (`isElite`) check the named skill itself.
+- **Ovr still in some end words**: Deadeye, Ace and Spark read ovr or its league percentile (§9.3), although the skill tiers no longer do.
+- **Evidence gaps**: pair names with no pattern word (Paint Enforcer, Lead Guard) get no evidence line; the 2-Way line always cites perimeter defense (pdef, Perimeter D, Lateral), even for a big whose 2-Way came from rim
+  protection (§15.5).
+- **Prospect labels move a lot with fuzz** (§15.6): 4 of 5 example players change label at ±8, 3 at ±4.
+- **The runner-up in the reason line** is written as shown (`pickName` uses `displayName`), so it never reads the same as the label after
+  compaction (ratings audit 2 A3).

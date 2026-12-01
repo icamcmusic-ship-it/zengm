@@ -1,19 +1,24 @@
 # Ratings guide (basketball)
 
+**Current as of 2026-12-01, code `0200540`** (branch `claude/affectionate-brown-brd8cd`).
+
 What every player rating does in this fork's game, which blends of ratings make which kinds of players, how ovr, pot and
 development work, how ratings feed archetypes, 2K badges and skill labels, and how the player traits work on and off the court.
 Everything here was read from the code (file paths in the [appendix](#appendix-where-to-verify-in-the-code)); where the code
 does something surprising it is called out, and where a number is an estimate it says so.
 
-**Version.** Current as of **2026-11-29**, code at `ec6295b` (branch `claude/affectionate-brown-brd8cd`): after the ratings audit's
-recommendations (nine applied, the tenth in part) and the calibration re-tune (`docs/ratings-audit.md`), 2K badge sim effects for all 68 badges (commit
-`6015370`), Sim-Calibrated Ovr weights re-fit on the whole sim (`ratingsModelVersion` 1), archetype reading 29, and the isolation
-classifier change in Advanced Tracking (`078b769`). Measured numbers (sim values, rotation means and spreads, label shares) were
-re-measured on this code for the second audit (`docs/ratings-audit-2.md`). One correction against the first audit's write-up: its
-recommendation 4 (at-rim composite hgt 1.65 → 1.1, dnk 0.3 → 0.8) was **not** actually applied in the code: only the rim make's
-intercept moved (0.54 → 0.531). It was applied by ratings audit 2 (R1, 2026-11-30), with the rest of that audit's recommendations and
-the sim audit's (`docs/sim-audit.md`); ovr was re-fit on that sim (`ratingsModelVersion` 2) and the archetype reading is 30. This guide
-gives the formula the code runs (§2).
+**Version.** Everything below was re-read from this
+code: both ratings audits applied (`docs/ratings-audit.md`, `docs/ratings-audit-2.md`: at-rim weights hgt 1.1 / dnk 0.8 with the
+0.526 intercept, the mid-range select/make change, the catch-and-shoot lean centered on each player's own mix, screen synergy 0.015,
+the badge and trait caps, skills developing to 28 and speed declining from 28, ovr re-fit with `ratingsModelVersion` 2), the sim
+audit and the offense and defense/tracking audits (`docs/sim-audit.md`, `docs/audit-sim-offense.md`, `docs/audit-defense-tracking.md`:
+the three-point dampener, self-creation by creation rank, zone tendencies against the position's FG%, matchup defense share 1.5,
+shots credited to the matchup defender, the block soft cap, steals and blocks credited partly to the man guarding the play, charges
+drawn recorded), the coaching audit (`docs/audit-coaching.md`: coach impact factors, rotations, back-to-backs, foul trouble), the
+progression audit (`docs/audit-progression.md`: stochastic rounding, realized aging targets with the ovr peak at 26-27, pot from 30
+seeded sims, new leagues' top tail calibrated), 2K badge sim effects for all 68 badges, the isolation classifier in Advanced Tracking,
+the awards audits (briefly, §8) and archetype reading 31 (`docs/archetype-formulas.md`). The sim values (§1, §10) come from a new run
+of the marginal study on this code (§1).
 
 **Which model this describes.** The fork's "core" features are on in every league (`common/nativeFeatures.ts`, `core: true`;
 `worker/core/league/forceCoreFeatures.ts` turns them on when an older league is loaded): Expanded Ratings, Sub-Ratings (and
@@ -45,52 +50,58 @@ Contents
 Ratings are 0-100. "Rotation mean / sd" is measured over the top 300 players by ovr in four freshly generated 30-team leagues
 (1,200 players, new-league defaults; `src/test/ovrFit/audit2.script.test.ts`, second audit). A rating's p10-p90 among rotation
 players is roughly mean ± 1.3 sd. "Sim value" is the measured effect on the final score margin of one 36-minute player having
-that rating 10 points higher, from the perturbation study (`src/test/ovrFit/marginal.script.test.ts`, `RA_MODE=on`) of 32,000 games
-with every new-league sim setting on, re-run on this version for the second audit (standard error ±0.03 points; the first audit's
-after-run, which the ovr fit reads from `marginal-on.json`, agrees within about 2 SE everywhere: `docs/ratings-audit-2.md` M1). It is
-the best single answer to "how much does this rating help win". Player traits and 2K badges are off in that study; with them on
-(`RA_FULL=1`) the values are in the second audit.
+that rating 10 points higher, from the perturbation study `src/test/ovrFit/marginal.script.test.ts` **re-run on this code for this
+guide**: `RA_MODE=on RA_FULL=1 RA_ROSTERS=32 RA_GAMES=1000`, i.e. **32,000 games** (32 generated rosters × 1,000 games), every
+new-league sim setting on, player traits on (fixed seeds) and 2K badges assigned with their sim effects (the whole game, as the ovr fit
+reads it), and fg/tp perturbed with csh/dsh moving with them plus a separate catch-and-shoot lean (`RA_TIED`, default). Standard error
+±0.025 points per rating (R² of margin on the exposures 0.108). For fg and tp the first number is the rating as a league moves it
+(csh and dsh move with it), "alone" the rating with csh/dsh held; csh/dsh are derived from the lean (csh + dsh = fg + tp). It is the best
+single answer to "how much does this rating help win". Against the second audit's run (traits and badges off, 32,000 games) most
+values are 10-25% lower (hgt 0.90 → 0.77, spd 0.73 → 0.62, drb 0.43 → 0.33, idef 0.42 → 0.32): the traits and badges, the sim audits'
+damping (score effects, the smaller team-strength term, matchup defense) and the ratings audit 2 changes share the margin with them.
+corr(ovr, on-court +/- per 48) in this run: 0.432 over 8,903 player records.
 
 ### Base ratings (15)
 
 | Key    | Name           | What it is                                                                                                    | What it drives in games (main composites)                                                                                                                                                                                      | Rotation mean / sd | Sim value (pts / game per +10) |
 | ------ | -------------- | ------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------ | ------------------------------ |
-| `hgt`  | Height         | Height; 0 = 5'6", 100 = 7'9" (`hgtToInches = 66 + 0.27 hgt`). Never fuzzed by scouting, almost fixed after 21 | At-rim finishing (largest weight), rebounding, blocking, interior and team defense, jump balls, post-ups, usage, drawing fouls, fouling (more), who plays "big" in position-aware team composites, post-up and size mismatches | 47.7 / 14.4        | +0.90                          |
-| `stre` | Strength       | Strength                                                                                                      | Team defense, interior defense, post-ups, at-rim make (small), mid-range make (small), offensive fouls committed (more), charges drawn, athleticism; injury rate (strong, durable players get hurt less)                       | 51.9 / 10.9        | +0.30                          |
-| `spd`  | Speed          | Quickness (straight-line and lateral, split in the sub-ratings)                                               | Dribbling, perimeter and team defense, steals, pace, drive selection, drawing fouls, fewer fouls committed, speed mismatches on drives, athleticism                                                                            | 53.6 / 16.0        | +0.73                          |
-| `jmp`  | Jumping        | Leaping (standing reach and max vertical in the sub-ratings)                                                  | Blocking (heavy), rebounding (small), defense, pace, athleticism, jump balls                                                                                                                                                   | 52.0 / 16.3        | +0.27                          |
-| `endu` | Endurance      | Stamina                                                                                                       | How fast energy drains on the court; energy multiplies every rating's effect                                                                                                                                                   | 49.6 / 13.8        | +0.20                          |
+| `hgt`  | Height         | Height; 0 = 5'6", 100 = 7'9" (`hgtToInches = 66 + 0.27 hgt`). Never fuzzed by scouting, almost fixed after 21 | At-rim finishing (largest weight), rebounding, blocking, interior and team defense, jump balls, post-ups, usage, drawing fouls, fouling (more), who plays "big" in position-aware team composites, post-up and size mismatches | 47.7 / 14.4        | +0.77                          |
+| `stre` | Strength       | Strength                                                                                                      | Team defense, interior defense, post-ups, at-rim make (small), mid-range make (small), offensive fouls committed (more), charges drawn, athleticism; injury rate (strong, durable players get hurt less)                       | 51.9 / 10.9        | +0.27                          |
+| `spd`  | Speed          | Quickness (straight-line and lateral, split in the sub-ratings)                                               | Dribbling, perimeter and team defense, steals, pace, drive selection, drawing fouls, fewer fouls committed, speed mismatches on drives, athleticism                                                                            | 53.6 / 16.0        | +0.62                          |
+| `jmp`  | Jumping        | Leaping (standing reach and max vertical in the sub-ratings)                                                  | Blocking (heavy), rebounding (small), defense, pace, athleticism, jump balls                                                                                                                                                   | 52.0 / 16.3        | +0.29                          |
+| `endu` | Endurance      | Stamina                                                                                                       | How fast energy drains on the court; energy multiplies every rating's effect                                                                                                                                                   | 49.6 / 13.8        | +0.24                          |
 | `ins`  | Inside scoring | Post moves, close shots, floaters (sub-ratings)                                                               | Post-up make (heavy), post-up selection, usage, turnover blame (more), putbacks via sub-ratings                                                                                                                                | 44.3 / 14.0        | +0.08                          |
-| `dnk`  | Dunks/layups   | Finishing at the rim (contact and finesse in the sub-ratings)                                                 | Drawing fouls, usage, drive selection, pace, at-rim make (small)                                                                                                                                                               | 46.5 / 11.7        | +0.17                          |
-| `ft`   | Free throws    | FT shooting                                                                                                   | Free throw % (`0.45 + 0.6 × ft/100`, max 95%)                                                                                                                                                                                  | 50.6 / 14.8        | +0.13                          |
-| `fg`   | Mid-range      | Two-point jump shooting (a range rating; see `csh`/`dsh`)                                                     | Mid-range make and how often he takes mid-range shots, usage                                                                                                                                                                   | 49.7 / 15.0        | 0.00                           |
-| `tp`   | Three-point    | Three-point shooting (a range rating; see `csh`/`dsh`)                                                        | Three-point make and how often he shoots threes, floor spacing, usage, pace                                                                                                                                                    | 50.8 / 15.9        | +0.82                          |
-| `oiq`  | Offensive IQ   | Basketball IQ on offense                                                                                      | Passing, at-rim/post make (small), three (small), steering away from mid-range, fewer turnovers, fewer charges, usage                                                                                                          | 50.1 / 9.7         | +0.47                          |
-| `diq`  | Defensive IQ   | Kept as the average of `pdef` and `idef` (it can't be edited on its own)                                      | Help defense rotations and charges drawn read it directly; ovr, traits, AI value                                                                                                                                               | 49.3 / 10.1        | +0.19                          |
-| `drb`  | Dribbling      | Ball handling (handle, ball security, shot creation in the sub-ratings)                                       | Team dribbling (turnovers and steals against), creation (who sets up shots), usage, pace, drive selection, drawing fouls                                                                                                       | 53.8 / 12.5        | +0.43                          |
-| `pss`  | Passing        | Passing (vision and accuracy in the sub-ratings)                                                              | Team passing (assists, turnovers, steals against), creation, the assisted-shot bonus, pace; also turnover blame (more)                                                                                                         | 51.5 / 13.5        | +0.22                          |
-| `reb`  | Rebounding     | Kept as the average of `oreb` and `dreb`                                                                      | The R skill (stock `rebounding` composite, reb 2 of 5.3) and so rebounding synergy; traits (hustle)                                                                                                                            | 51.5 / 13.0        | +0.06                          |
+| `dnk`  | Dunks/layups   | Finishing at the rim (contact and finesse in the sub-ratings)                                                 | Drawing fouls, usage, drive selection, pace, at-rim make (small)                                                                                                                                                               | 46.5 / 11.7        | +0.16                          |
+| `ft`   | Free throws    | FT shooting                                                                                                   | Free throw % (`0.45 + 0.6 × ft/100`, max 95%)                                                                                                                                                                                  | 50.6 / 14.8        | +0.09                          |
+| `fg`   | Mid-range      | Two-point jump shooting (a range rating; see `csh`/`dsh`)                                                     | Mid-range make and how often he takes mid-range shots, usage                                                                                                                                                                   | 49.7 / 15.0        | +0.15 (alone +0.03)            |
+| `tp`   | Three-point    | Three-point shooting (a range rating; see `csh`/`dsh`)                                                        | Three-point make and how often he shoots threes, floor spacing, usage, pace                                                                                                                                                    | 50.8 / 15.9        | +0.81 (alone +0.69)            |
+| `oiq`  | Offensive IQ   | Basketball IQ on offense                                                                                      | Passing, at-rim/post make (small), three (small), steering away from mid-range, fewer turnovers, fewer charges, usage                                                                                                          | 50.1 / 9.7         | +0.41                          |
+| `diq`  | Defensive IQ   | Kept as the average of `pdef` and `idef` (it can't be edited on its own)                                      | Help defense rotations and charges drawn read it directly; ovr, traits, AI value                                                                                                                                               | 49.3 / 10.1        | +0.13                          |
+| `drb`  | Dribbling      | Ball handling (handle, ball security, shot creation in the sub-ratings)                                       | Team dribbling (turnovers and steals against), creation (who sets up shots), usage, pace, drive selection, drawing fouls                                                                                                       | 53.8 / 12.5        | +0.33                          |
+| `pss`  | Passing        | Passing (vision and accuracy in the sub-ratings)                                                              | Team passing (assists, turnovers, steals against), creation, the assisted-shot bonus, pace; also turnover blame (more)                                                                                                         | 51.5 / 13.5        | +0.17                          |
+| `reb`  | Rebounding     | Kept as the average of `oreb` and `dreb`                                                                      | The R skill (stock `rebounding` composite, reb 2 of 5.3) and so rebounding synergy; traits (hustle)                                                                                                                            | 51.5 / 13.0        | +0.03                          |
 
 ### Expanded ratings (8)
 
-| Key    | Name              | What it is                                                                                          | What it drives                                                                                                                                                  | Rotation mean / sd | Sim value |
-| ------ | ----------------- | --------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------ | --------- |
-| `wng`  | Wingspan          | Length on the height scale (wng = hgt is an average ape index). Fixed except small growth before 21 | Blocking (1.25 of 5), rebounding, interior/perimeter/team defense, steals, at-rim make, **how hard he is to block at the rim** (`length` composite), jump balls | 48.4 / 18.2        | +0.38     |
-| `pdef` | Perimeter defense | Guarding ball handlers and shooters                                                                 | Perimeter defense composite (jumpers' contest, steal chance, who gets steals, pressure), team defense, fewer fouls                                              | 48.7 / 10.6        | +0.26     |
-| `idef` | Interior defense  | Post and rim defense                                                                                | Interior defense composite (rim/post contests), blocking, rebounding, team defense, fewer fouls                                                                 | 50.0 / 12.5        | +0.42     |
-| `oreb` | Off. rebounding   | Crashing the glass                                                                                  | Offensive rebounding composite                                                                                                                                  | 50.7 / 13.5        | +0.14     |
-| `dreb` | Def. rebounding   | Boxing out                                                                                          | Defensive rebounding composite                                                                                                                                  | 52.4 / 13.9        | +0.14     |
-| `csh`  | Catch-and-shoot   | Jumpers off a pass                                                                                  | Assisted jumpers make `+0.32 × gap/2` (gap = csh − dsh, as 0-1), half of his spacing threat                                                                     | 49.3 / 14.3        | +0.51     |
-| `dsh`  | Off-the-dribble   | Self-created jumpers                                                                                | Unassisted jumpers `−0.32 × gap/2`                                                                                                                              | 51.3 / 16.6        | −0.10     |
-| `bsc`  | Ball security     | Turnover risk apart from handle                                                                     | Team ball security (60% of the turnover denominator), creation, who commits turnovers (less)                                                                    | 55.3 / 11.2        | +0.16     |
+| Key    | Name              | What it is                                                                                          | What it drives                                                                                                                                                  | Rotation mean / sd | Sim value              |
+| ------ | ----------------- | --------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------ | ---------------------- |
+| `wng`  | Wingspan          | Length on the height scale (wng = hgt is an average ape index). Fixed except small growth before 21 | Blocking (1.25 of 5), rebounding, interior/perimeter/team defense, steals, at-rim make, **how hard he is to block at the rim** (`length` composite), jump balls | 48.4 / 18.2        | +0.29                  |
+| `pdef` | Perimeter defense | Guarding ball handlers and shooters                                                                 | Perimeter defense composite (jumpers' contest, steal chance, who gets steals, pressure), team defense, fewer fouls                                              | 48.7 / 10.6        | +0.22                  |
+| `idef` | Interior defense  | Post and rim defense                                                                                | Interior defense composite (rim/post contests), blocking, rebounding, team defense, fewer fouls                                                                 | 50.0 / 12.5        | +0.32                  |
+| `oreb` | Off. rebounding   | Crashing the glass                                                                                  | Offensive rebounding composite                                                                                                                                  | 50.7 / 13.5        | +0.06                  |
+| `dreb` | Def. rebounding   | Boxing out                                                                                          | Defensive rebounding composite                                                                                                                                  | 52.4 / 13.9        | +0.15                  |
+| `csh`  | Catch-and-shoot   | Jumpers off a pass                                                                                  | Jumpers off a pass `+0.32 × gap × (1 − a)` (gap = csh − dsh as 0-1, a his share of jumpers off a pass), half of his spacing threat                              | 49.3 / 14.3        | +0.24 (lean +0.12)     |
+| `dsh`  | Off-the-dribble   | Self-created jumpers                                                                                | Self-created jumpers `−0.32 × gap × a` (centered: his expected make over his own mix is unchanged by the lean)                                                  | 51.3 / 16.6        | 0.00 (by construction) |
+| `bsc`  | Ball security     | Turnover risk apart from handle                                                                     | Team ball security (60% of the turnover denominator), creation, who commits turnovers (less)                                                                    | 55.3 / 11.2        | +0.08                  |
 
 Invariants (`common/expandedRatings.ts`): `diq = round((pdef + idef)/2)`, `reb = round((oreb + dreb)/2)`, and
 `csh + dsh = fg + tp` always (editing one moves the others). So `fg` and `tp` are the _range_ ratings (how good his jumper is from
 mid-range and from three) and `csh − dsh` only says _how_ he gets his jumpers. With the invariant, raising csh by 10 while
-keeping fg + tp means dsh drops by 10: that player's assisted jumpers get +3.2 points of make probability and his pull-ups −3.2.
-The sim values in §1 move one rating at a time (partial values). In a real league a +10 in fg or tp also moves csh and dsh +5 each,
-worth about ½ × 0.51 − ½ × 0.10 ≈ +0.2 more, so fg's total value is about +0.2 (none of it from the mid-range shot itself) and tp's
-about +1.0; and shifting a player's split 10 points from off-the-dribble to catch-and-shoot (same fg + tp) is worth about +0.6.
+keeping fg + tp means dsh drops by 10: the gap grows by 0.2, so with a = 0.75 his jumpers off a pass get +1.6 points of make probability
+and his pull-ups −4.8 (ratings audit 2 R2: the lean pays only when it matches how he gets his jumpers). In this study a +10 in fg or tp
+moves csh and dsh +5 each (the "tied" value, as development and editing move them): fg +0.15 (+0.03 with csh/dsh held), tp +0.81
+(+0.69 held); a 10-point lean from off-the-dribble to catch-and-shoot (csh +5, dsh −5) is worth +0.12, almost all of it spacing (the
+spacing threat reads csh).
 
 ### Sub-ratings (25, under 10 base ratings)
 
@@ -196,7 +207,8 @@ Note: `pss` raises the team's protection but also a player's own turnover blame.
 
 **Steal.** A turnover is a steal with `0.45 × defensePerimeter_def / ½(dribbling + passing)_off` (× 1.034 × 1.155, × 0.99 with sub-ratings). 2K badges: the defense's best Glove (+6%) and
 Interceptor (+5%), the offense's Needle Threaders (−5% at full tier, mean of the floor). Who: stealing composite⁴ × perimeter
-composite / stealing^1.5, soft-capped at 1.6× the five's mean.
+composite / stealing^1.5, soft-capped at 1.4× the five's mean (1.6 without Game Sim Fixes); with Matchup Defense 40% of that credit
+weight goes to the ball handler's own defender (`DEFENSE_AUDIT.stealOnBall`; same random number, only who is credited changes).
 
 **Shooter.** Shot Share Model: weight = (usage composite × fatigue)^1.6 (the usage composite was already raised to 1.9), times
 his role (1st option 1.72, 2nd 1.10, 3rd 1.00, 4th 0.92, 5th 0.88), trait shot discipline, ego, hot hand (+25% for 4 draws after 3
@@ -218,7 +230,10 @@ self-created shot, a late-clock shot with 6 seconds or less, or a late-game isol
 three composite)` within ±0.4: a pull-up shooter takes the mid-range jumper when he has to create)
 (spacing boosts drives by `1 + 2.5 × spacing`; a speed gap over his defender of more than 14 boosts drives up to +40%; a height gap
 over 12 boosts post-ups up to +60%; help defense deters drives). The three-point draw, after all its factors, keeps 12% of what is
-above 0.4 and is × 1.21 (`SIM_FIX_SHOT_CHOICE.threeScale`).
+above 0.4 (30% on a catch-and-shoot three, `threeExcessCS`, offense audit S1) and is × 1.18 (`SIM_FIX_SHOT_CHOICE.threeScale`). The
+mid-range weight reads `0.5 × (midSelect / 0.5)²` (`midRef`, `midPow`, offense audit S3), so the best mid-range shooters take clearly
+more of them. Each player's zone tendencies (`player/zoneTendencies.ts`, learned each preseason from his last season) multiply the
+four weights, judged against his **position group's** FG% in each zone (offense audit S5), not the league's.
 
 **Play types (recording only).** With Realistic Play Types, Advanced Tracking classifies every possession (pick-and-roll handler,
 isolation, spot-up, post, roll man, cut, off-screen, handoff, putback, transition) from the shot and the shooter's role
@@ -233,9 +248,9 @@ types and the play-by-play wording, never a result; the archetype reading no lon
 | ---------- | --------------------------------------------------------------------------------------- | -------------------------------- |
 | Three      | `0.352 + 0.30 × c3` (+ jumper style gap ±)                                              | above 0.85 keeps 25%             |
 | Mid-range  | `0.272 + 0.60 × midMake` (+ style gap ±)                                                | above 0.65 keeps 25%             |
-| At rim     | `0.531 + 0.41 × atRim` (with sub-ratings the dnk term reads finesse and ½ max vertical) | above 0.63 keeps 25%             |
+| At rim     | `0.526 + 0.41 × atRim` (with sub-ratings the dnk term reads finesse and ½ max vertical) | above 0.63 keeps 25%             |
 | Post-up    | `0.193 + 0.60 × postMake`                                                               | above 0.62 keeps 25%             |
-| Putback    | `0.531 + 0.41 × putback composite` (the dnk term reads close shots)                     |                                  |
+| Putback    | `0.526 + 0.41 × putback composite` (the dnk term reads close shots)                     |                                  |
 | Free throw | `0.45 + 0.60 × ft/100`, max 0.95                                                        |                                  |
 
 **Defense on the shot.** Then `− 0.25 × (shot defense + matchup)`, where shot defense = ½ team defense + ½ team interior
@@ -244,17 +259,20 @@ the five's mean) (0.55 before the defense audit; centered per shot type), plus a
 protector's interior composite − 0.553), the protector being the drive's own defender or the best interior defender helping. Plus `0.1 × (offensive synergy − defensive synergy)`, then **× the shooter's fatigue**. Then come the contest
 level (open / contested / heavily contested from his defender, help, spacing, shot clock, catch-and-shoot or pull-up), spacing
 (`+0.30 × spacing` at the rim, `+0.12 ×` in the post), the passer's bonus (`0.025 × passing / 0.525`), help on a high-volume
-star (−0.8 × his share above 32%, 0.3× on jumpers), the team-strength-gap term (`− 0.0023 ×` the predicted margin gap), traits and 2K badges: a shot's badges together are capped at
+star (−0.8 × his share above 32%, 0.3× on jumpers), the team-strength-gap term (`− 0.0015 ×` the predicted margin gap, `SIM_FIX_STRENGTH_GAP`), score effects (a team leading by more
+than 3 in the second half makes −0.035 × min(1, (lead − 3)/10), the trailer + the same, `SIM_FIX_SCORE`), the coaches (below), traits and 2K badges: a shot's badges together are capped at
 ±0.045, and its traits plus badges together at ±0.08 (`BADGE_SIM.cap`, `traitBadgeCap`).
 
 **Blocks.** `0.2 × blocking_team²` × 1.17 × (at the rim/post: `1 − 1.5 × (shooter length − 0.5)`, bounded 0.7-1.3; jumpers × 0.9)
-× contest level (0.4 open, 1.6 heavily contested) × Rim Protector badge. Who blocks: blocking composite¹⁰ (concentrated on the
-best shot blocker).
+× contest level (0.4 open, 1.6 heavily contested) × Rim Protector badge. Who blocks: blocking composite¹⁰, soft-capped (a weight above
+3× the five's mean keeps 40% of the excess, `DEFENSE_AUDIT.blockCap/blockExcess`), and 25% of the credit weight goes to the shot's
+rim protector at the rim, else the shooter's defender (`blockOnBall`).
 
 **Shooting fouls.** `0.65 × (drawingFouls / 0.5)²` times the miss-and-foul base (rim 0.37, post 0.33, mid 0.07, three 0.02), the
 defense's foul proneness (traits) and the contest. Who fouls: fouling composite (tall, slow, poor defenders foul most), × 0.8 / 0.5
 / 0.25 near the foul limit. Charges: `0.025 × (1 + 1.5 (offFoulRisk − 0.5)) × (1 + 1.5 (drawingCharges − 0.5))` on drives and
-post-ups.
+post-ups; a charge is now recorded for the defender who drew it (`chg`, Hustle tab). Shooting fouls go to the shooter's own defender
+60% of the time (`SIM_FIX_FOULS.defender`), and a player with 4 (5) fouls plays at × 0.3 (× 0.2) on any foul he could be charged with.
 
 **Rebounds.** `P(def rebound) = 0.748 × (1 + defReb_def) / (1 + 1.004 × offReb_off)` (team composites; stock `0.75 (2 + …) / (2 + …)`,
 whose "2 +" made them weak levers; ratings audit R2), less after a missed FT and a blocked ball. Who: defRebounding³ or offRebounding⁵.
@@ -263,12 +281,26 @@ whose "2 +" made them weak levers; ratings audit R2), less after a missed FT and
 Workhorse badges) and recovers 0.094 per bench minute (× recovery trait); 0.04 at quarter breaks, 0.12 at halftime. A player's
 `fatigue = min(1, energy + 0.016)`; his defense feels 1.4× of it, his offense 0.7×, recentred on the league mean (Game Sim Fixes).
 Late in close games fatigue counts much less.
+The second night of a back-to-back starts everyone at 0.92 energy (`SIM_FIX_FATIGUE.b2bEnergy` 0.08, coaching audit L4).
+
+**Coaches** (`common/coachSystems.ts`, coaching audit C1). The head coach and coordinators move every make probability: offense
+`+0.007 × offStrength + 0.003 × motivation` for his team's shots, defense `−0.007 × defStrength − 0.003 × motivation` on the opponent's
+(strengths and motivation are `(rating − 50)/15`, bounded ±2; `STRENGTH_MAKE_FACTOR`, `MOTIVATION_MAKE_FACTOR`), plus system fit
+(0.004 per unit) and a 0.005 penalty while a new system installs. Late in close games (final period, last 5 minutes, within 8) his game
+management adds `0.008 × z(mgmt) + 0.003 × z(mot)` to the make (`clutchMake`); game management is generated with 1.4× the spread
+around 50 it had (`MGMT_SPREAD`). Measured: an elite head coach (league top 5%) is worth 7.3 wins a season (SE 0.75) more than a poor
+one (bottom 5%) with the same roster.
+
+**Defensive tracking** (Advanced Tracking, recording only). Every field goal attempt is credited to the shooter's matchup defender
+(the blocker only when there is none), with its expected FG% (xFG), so a defender's DFG% allowed is compared with what his
+assignments would shoot (`dfgVsX`, `rimVsX`, matchup difficulty `dDiff`); at the rim the help rim protector is credited
+(`rimHelpFga/Fgm`). These feed the Tracking Defense pages, the DPOY/All-Defensive tracking term (§8) and nothing in the sim.
 
 **Team synergy** (`updateSynergy`, `synergyFactor` 0.1). Each player counts as a fraction of a skill:
 `sigmoid(composite, 15, cutoff)` with the skill-label cutoffs (§8). Offense: `5 σ(#3, 3, 2) + 3 σ(#B, 15, .75) + σ(#B, 5, 1.75)
 
 - 3 σ(#Ps, 15, .75) + σ(#Ps, 5, 1.75) + σ(#Ps, 5, 2.75) + σ(#Po, 15, .75) + σ(#A, 15, 1.75) + σ(#A, 5, 2.75)`, ÷ 17, times
-  `0.5 + 0.5 × (½ perimeter factor + ½ lineup spacing)`, plus traits (off-ball movement, screens ±0.03 each). Defense:
+  `0.5 + 0.5 × (½ perimeter factor + ½ lineup spacing)`, plus traits (off-ball movement ±0.03, screens ±0.015 per player). Defense:
   `σ(#Dp) + 2 σ(#Di) + σ(#A, 5, 2) + σ(#A, 5, 3.25)`, ÷ 6. Rebounding: `σ(#R, 15, .75) + σ(#R, 5, 1.75)`, ÷ 4. Offensive minus
   defensive synergy (× 0.1) is added to **every make probability** and to the drive and post-up selection, and synergy is added to
   the team dribbling/passing/rebounding/defense composites. The first two shooters on the floor (the `3` term is centred on 2) and
@@ -289,8 +321,8 @@ points of make probability).
 
 - **Make**: atRim = (1.1 hgt + .4 wng + .3 stre + .8 dnk + .2 oiq) / 280 (ratings audit 2 R1; it was 1.65 hgt / .3 dnk until then).
   +10 hgt = +1.6 pp per drive, +10 dnk +1.2 pp, +10 wng +0.6 pp, +10 stre +0.4 pp (with sub-ratings the dnk term reads finesse plus
-  half the max-vertical lean, bounded ±15). Measured value per +10 after the change (whole-game study): hgt 0.71 (was 0.90), dnk 0.16
-  (was 0.17: the expected rise to ~0.3 did not show up; dnk also drives the dunk share and foul drawing, which partly offset it).
+  half the max-vertical lean, bounded ±15). Measured value per +10 (this guide's run, §1): hgt +0.77, dnk +0.16
+  (0.90 and 0.17 before the change: the expected rise of dnk to ~0.3 did not show up; dnk also drives the dunk share and foul drawing).
 - **Volume**: drive selection = (.8 hgt + .4 spd + .4 drb + .3 dnk + .2 oiq) on a 2.6 denominator; spacing around him matters more
   (2.5× per unit) than any rating, and a speed gap over his defender of 15-39 points adds up to +40%.
 - **Fouls drawn**: drawingFouls = mean of hgt, spd, drb, dnk, oiq, **squared**: +10 in one of them is +0.02 composite → about
@@ -305,9 +337,9 @@ points of make probability).
 - Volume: post-ups are rare (0.34 base weight × 0.4 play types), driven by hgt and stre, and by a height gap over his defender
   (12+ points: up to +60% post-ups; switches leave smalls on him).
 - With sub-ratings: post moves (bigs) or the floater (small players) and close shots replace ins in the make.
-- Measured sim value of ins: +0.08 ± 0.03 per +10 in the second audit's re-run (+0.14 in the first audit's after-run, +0.02 before
-  its steeper post-up make; the two after-runs agree within 1.5 SE): post-ups are still a small share of shots, and for guards ins is
-  worth nothing (−0.03 ± 0.08).
+- Measured sim value of ins: +0.08 ± 0.025 per +10 (this guide's run; +0.08 in the second audit, +0.14 in the first audit's after-run,
+  +0.02 before its steeper post-up make): post-ups are still a small share of shots, and for guards ins was worth nothing in the
+  second audit's by-group run (−0.03 ± 0.08).
 
 ### Three-point sniper / 3&D wing (tp, csh, oiq, pdef, spd, wng)
 
@@ -317,13 +349,13 @@ points of make probability).
 - Catch-and-shoot: centered on his own shot mix (ratings audit 2 R2): a jumper off a pass + 0.32 × gap × (1 − a), a self-created one
   − 0.32 × gap × a, with a his share of jumpers off a pass this game (from a 0.75 prior worth 6 jumpers). His expected make over his
   own mix is unchanged by the lean; it pays only when it matches how he gets his jumpers. Measured: +10 lean (csh +5, dsh −5) is worth
-  +0.16 a game (spacing reads csh), where it was about +0.6.
+  +0.12 a game (this guide's run; +0.16 in the second audit; spacing reads csh), where it was about +0.6.
 - Spacing: his threat (½ three + ½ catch-and-shoot) raises every teammate's drive selection and rim/post make; below 0.40 he is a
   non-shooter who cramps the floor. Two shooters on the floor is the centre of the `3` synergy sigmoid.
 - Defense: perimeter composite (1.75 spd, 1.5 pdef, .5 wng, .5 jmp, .25 hgt, .25 stre) contests jumpers, forces steals and puts
   him on the opponent's best perimeter player (matchups).
-- Measured (second audit, 32,000 games): tp +0.82, csh +0.51 per +10 — the largest skill (non-physical) values in the game. dsh
-  alone is worth −0.10: it only counts through the catch-and-shoot gap, and most jumpers are assisted.
+- Measured (this guide's run, 32,000 games): tp +0.81 per +10 with csh/dsh moving with it (+0.69 alone), the largest single value in
+  the game after height; derived csh +0.24, dsh 0 (it only counts through the gap, and the gap is centered).
 
 ### Stretch big (hgt, wng, idef + tp, csh)
 
@@ -355,8 +387,9 @@ points of make probability).
 
 - Defensive and offensive rebounding composites are 1 hgt + .6 wng + 2.5 oreb/dreb + .5 oiq + .4-.6 idef (+ a little stre/jmp).
 - The team's chance is `0.748 (1 + DRB) / (1 + ORB)`; **who** gets the board is steep (power 3 defensive, 5 offensive). Measured sim
-  value per +10 (second audit, 32,000 games): oreb +0.14, dreb +0.14, reb +0.06 (first audit after-run +0.12, +0.08, +0.07; before it
-  +0.05, +0.02, +0.02 with the "2 +" and height 1.5): a rebounder now wins his team some boards, though height and length still matter.
+  value per +10 (this guide's run): oreb +0.06, dreb +0.15, reb +0.03 (second audit +0.14, +0.14, +0.06; first audit after-run +0.12, +0.08,
+  +0.07; before it +0.05, +0.02, +0.02 with the "2 +" and height 1.5): defensive rebounding pays, offensive rebounding barely (Putback
+  Boss / Hustle Rebounder badges and the hustle trait now share that job), and height and length still win most boards.
 - R (≥ 0.62) feeds rebounding synergy (+0.1 × synergy to the team rebounding composites).
 
 ### Volume scorer / usage (dnk, tp, ins, fg, spd, hgt, drb, oiq)
@@ -388,8 +421,9 @@ points of make probability).
 
 ## 5. Worked examples
 
-Composites computed with the formulas above; ovr with the sim-calibrated expanded weights and fudge of §6 (re-computed for this
-version: the 3&D wing gained 3 ovr and the rim-running center lost 5 in the re-fit that values shooting more). "Base make" is before defense, fatigue, synergy and the rest.
+Composites computed with the code's own weights (`compositeRating` with the expanded, sim-fixed set, run for this version); ovr with
+the `ratingsModelVersion` 2 weights and fudge of §6 (the 3&D wing is 69, one lower than with the version-1 weights, the center 60,
+one higher). "Base make" is before defense, fatigue, synergy and the rest.
 
 | Rating                               | Avg rotation player              | 3&D wing                         | Rim-running center               | Floor general PG                 |
 | ------------------------------------ | -------------------------------- | -------------------------------- | -------------------------------- | -------------------------------- |
@@ -399,16 +433,16 @@ version: the 3&D wing gained 3 ovr and the rim-running center lost 5 in the re-f
 | oiq / pdef / idef                    | 50 / 49 / 51                     | 55 / 68 / 52                     | 50 / 45 / 79                     | 72 / 56 / 40                     |
 | drb / pss / bsc                      | 55 / 53 / 56                     | 52 / 48 / 58                     | 35 / 40 / 45                     | 82 / 80 / 76                     |
 | oreb / dreb / csh / dsh              | 51 / 52 / 48 / 49                | 40 / 50 / 80 / 52                | 78 / 66 / 32 / 28                | 30 / 46 / 62 / 73                |
-| **ovr**                              | 55                               | 70                               | 59                               | 66                               |
+| **ovr**                              | 55                               | 69                               | 60                               | 66                               |
 | usage (sim) / ^1.9                   | .497 / .265                      | .577 / .352                      | .503 / .271                      | .605 / .385                      |
 | three / FT composite                 | .491 / .48                       | .705 / .75                       | .273 / .55                       | .702 / .82                       |
-| atRim / postMake / midMake           | .489 / .470 / .487               | .542 / .474 / .592               | .719 / .594 / .408               | .366 / .426 / .612               |
+| atRim / postMake / midMake           | .493 / .470 / .487               | .548 / .474 / .592               | .734 / .594 / .408               | .403 / .426 / .612               |
 | dribbling / passing / creation       | .55 / .53 / .54                  | .60 / .51 / .52                  | .40 / .42 / .41                  | .82 / .78 / .78                  |
 | rebounding / blocking / length       | .50 / .50 / .49                  | .51 / .58 / .60                  | .71 / .73 / .77                  | .39 / .41 / .32                  |
 | defense / interior / perimeter       | .51 / .50 / .52                  | .60 / .55 / .65                  | .64 / .74 / .54                  | .50 / .40 / .61                  |
 | drawingFouls / fouling               | .516 / .465                      | .564 / .370                      | .564 / .575                      | .632 / .250                      |
 | Skill labels                         | —                                | 3, Dp                            | A, Di, Po, R                     | 3, B, Dp, Ps                     |
-| Base make 3P / rim / post / mid / FT | .499 / .732 / .475 / .570 / .738 | .563 / .753 / .477 / .623 / .900 | .434 / .798 / .549 / .531 / .780 | .563 / .681 / .449 / .633 / .942 |
+| Base make 3P / rim / post / mid / FT | .499 / .728 / .475 / .564 / .738 | .564 / .751 / .477 / .627 / .900 | .434 / .795 / .549 / .517 / .780 | .563 / .691 / .449 / .639 / .942 |
 | Shooting foul factor                 | 0.69                             | 0.83                             | 0.83                             | 0.96                             |
 | Energy drain per minute              | .0283                            | .0247                            | .0275                            | .0242                            |
 
@@ -419,7 +453,7 @@ What they do in games:
   41-43% from three, more on assisted ones (catch-and-shoot gap .80 − .52 = .28 → +4.5 pp assisted, −4.5 pp on pull-ups). His
   spacing threat ½(.705 + .80) = .75 is far above the 0.447 reference, so his teammates drive more and finish better. On defense his
   0.652 perimeter composite earns the Dp label (synergy) and the opponent's best perimeter scorer.
-- **Rim-running center.** Rim make base .798 (atRim .719, past the 0.63 knee: only .63 + .25 × .089 counts) → roughly 65-67% at the
+- **Rim-running center.** Rim make base .795 (atRim .734, past the 0.63 knee: only .63 + .25 × .104 counts) → roughly 65-67% at the
   rim after defense. Rebounding .71 and blocking .73 make him the team's rebounder and nearly its only shot blocker (blocking¹⁰ in
   "who blocks"). A three-point composite of .27 means essentially no threes (squashed to 0.08) and a threat of ~0.30: a
   non-shooter, so a second non-shooter next to him costs the lineup 0.04 spacing. He fouls a lot (fouling .575).
@@ -434,25 +468,25 @@ What they do in games:
 
 ### Ovr (Sim-Calibrated Ovr, expanded — every league)
 
-`player/ovr.basketball.ts`, weights in `player/ovrWeights.basketball.ts` (generated by `src/test/ovrFit/fit.script.test.ts` from a
-32,000-game perturbation study with every new-league sim setting on; re-fit by the ratings audit, recommendation 1):
+`player/ovr.basketball.ts`, weights in `player/ovrWeights.basketball.ts` (generated by `src/test/ovrFit/fit.script.test.ts` from the
+whole-game perturbation study, traits and badges on, fg/tp moved with csh/dsh; `ratingsModelVersion` 2, ratings audit 2):
 
 ```
-raw = −6.6038 + .1464 hgt + .0578 stre + .1248 spd + .0535 jmp + .0359 endu + .0237 ins + .0257 dnk + .0153 ft
-      + .0091 fg + .1395 tp + .0714 oiq + .0666 drb + .0413 pss + .0676 wng + .0526 pdef + .0759 idef
-      + .0197 oreb + .0136 dreb + .0870 csh + .0172 bsc            (diq, reb, dsh: 0; diq's direct sim value is in pdef/idef)
+raw = −5.6855 + .1409 hgt + .0665 stre + .1182 spd + .0511 jmp + .0361 endu + .0081 ins + .0328 dnk + .0249 ft
+      + .0045 fg + .1399 tp + .0767 oiq + .0570 drb + .0446 pss + .0615 wng + .0586 pdef + .0790 idef
+      + .0107 oreb + .0224 dreb + .0644 csh + .0248 bsc            (diq, reb, dsh: 0; diq's direct sim value is in pdef/idef)
 ovr = round(raw + fudge(raw)), clamped 0-100
 fudge: +8 at raw ≥ 68; 4 + (raw − 50) × 4/18 for 50-68; −5 + (raw − 42) × 9/8 for 42-50; −5 − (42 − raw) × 5/11 for 31-42; −10 below
 ```
 
-Height (.146), three-point shooting (.140) and speed (.125) are the biggest weights, then catch-and-shoot (.087), idef, oiq, wng, drb.
-Before the re-fit (a study with six sim settings) height was .209, tp .079 and csh .006: the current sim (spacing, shot creation,
-matchups) values shooting about twice as much. corr(ovr, on-court +/- per 48) over 9,067 player records: 0.375 with the old weights,
-0.431 with these (second audit re-run, 9,093 records: 0.433; a score weighted by the measured sim values themselves reaches only
-0.436, so ovr is now about as close to the sim as a linear rating formula can be). One point of raw is worth 1.22 ovr between 50 and 68. The stock BBGM formula (`0.159 hgt + 0.0777 stre + 0.123 spd +
-... + 0.159 diq ...`) is kept in the code for leagues with the setting off but no league uses it now. Player value (`player.value`)
-mixes in 10% PER-based value (20% in stock). An older league's ovr, pot, skills and value are recomputed once on load after a re-fit
-(game attribute `ratingsModelVersion`, `player/ratingsModelVersion.ts`).
+Height (.141), three-point shooting (.140) and speed (.118) are the biggest weights, then idef (.079), oiq (.077), catch-and-shoot
+(.064), wng (.062), pdef (.059), drb (.057). Against version 1 (the ratings audit's fit): csh .087 → .064, stre .058 → .067, ins .024 →
+.008, fg .009 → .005 (the jumper-style centering took most of the lean's value), dnk .026 → .033. corr(ovr, on-court +/- per 48) over
+player records with 500+ minutes: 0.441 with these weights (0.433 with version 1; a score weighted by the measured sim values
+themselves reaches about the same, so ovr is about as close to the sim as a linear formula gets). One point of raw is worth 1.22 ovr
+between 50 and 68. The stock BBGM formula is kept in the code for leagues with the setting off but no league uses it now. Player value
+(`player.value`) mixes in 10% PER-based value (20% in stock). An older league's ovr, pot, skills and value are recomputed once on load
+after a re-fit (game attribute `ratingsModelVersion`, `player/ratingsModelVersion.ts`, now 2).
 
 Rotation players: mean ovr 54.0, sd 6.9, p90 63, p99 73 (top 300 by ovr in a new league, second audit; a league settles about 2 lower).
 
@@ -461,8 +495,14 @@ Rotation players: mean ovr 54.0, sd 6.9, p90 63, p99 73 (top 300 by ovr in a new
 `player/develop.ts monteCarloPot`: under 29, his current ratings are developed season by season to 29 (`developSeason`, average
 coaching, his scoutable development rates) many times; pot is the **75th percentile** of his peak ovr over those runs (never below
 his ovr). At 29+ pot = ovr. The secret aging curve, work ethic and hidden growth profiles are never used (so pot can't leak them).
-30 runs on a seeded stream of their own (same ratings → same pot; the game's random numbers untouched). Players ≤22 also store and show
-the 25th-75th percentile range. Calibration (progression audit): a young player's best ovr to 29 reaches his pot ~27-31% of the time.
+30 runs (`NUM_SIMULATIONS`) on a seeded stream of their own (seed from his ratings, age and development rates: same ratings → same
+pot; the game's random numbers untouched). Players ≤22 also store and show the 25th-75th percentile range. Calibration (progression
+audit): a young player's best ovr to 29 reaches his pot ~27-31% of the time.
+
+**New random leagues** (`league/create/calibrateTopTail.ts`, progression audit item 1): after generation the top 30 players by ovr
+are moved to a long-running league's steady state by rank (84, 80, 77, 75, 74, … 63; `STEADY_STATE_TOP_OVRS`), lowered all the way
+or raised by at most 4 (`MAX_RAISE`), by moving every developed rating except height and wingspan a point at a time, so a new
+league's stars neither fade nor rise over its first 10-15 seasons.
 
 ### Positions (Improved Positions)
 
@@ -505,7 +545,8 @@ flooring, which used to cost ~0.5 a year). Current targets, 23 / 24 / 25 / 26 / 
 | jmp*         | (+0.6) | (+0.6) | (+0.3) | −0.5 | −1    | −1.6 | −2.45 | −3.65       | −4.6  |
 
 \* their +2 change limit clips young gains, so the 23-25 entries realize about 0. Full tables (stre, dnk, ft, reb, 34-40) in
-`realisticAging.basketball.ts`. Measured aging curve: ovr peaks at 27 (plateau 26-27). The older table below is kept for reference
+`realisticAging.basketball.ts`. Measured aging curve: ovr peaks at 26-27 (skills grow +0.4 a year to 28, speed and
+jumping fade from 26 and fall faster from 28: ratings audit 2 rec 8). The older table below is kept for reference
 (targets before the floor):
 
 | Rating group           | Up to 25                        | 26-28                              | 29-31        | 32-33        | 34-35 | 36-40 |
@@ -521,10 +562,11 @@ flooring, which used to cost ~0.5 a year). Current targets, 23 / 24 / 25 / 26 / 
 | drb, pss               | +0.5                            | 0                                  | −0.6         | −1.5 (to 34) | −2.4  | −2.4  |
 | reb                    | +0.6                            | 0 (to 29)                          | −0.5         | −1.2 (to 34) | −1.9  | −1.9  |
 
-Speed and jumping lose another 0.7 a year after 30 for a center's height (scaled from a wing's). From 35 to 38 every rating
+Speed and jumping lose another 0.65 a year after 30 for a center's height (`bigExtra`, scaled from 0 at a wing's). From 35 to 38 every rating
 declines 0.8/1/1/0.6 less (useful veterans). Peak ages measured: IQ and FT ~29, perimeter defense ~27, interior defense and
 defensive rebounding ~31. Ovr vs peak at 31/33/35 (second audit, 2,000 generated 19-year-olds aged to 42, `aging.script.test.ts`): guards
-−5.0 / −9.9 / −15.4, wings −5.3 / −10.8 / −16.2, bigs −6.2 / −11.7 / −17.0; ovr peaks at 25 on average. Up to 22 the stock BBGM formulas apply (IQ +4/+3 a year,
+−5.0 / −9.9 / −15.4, wings −5.3 / −10.8 / −16.2, bigs −6.2 / −11.7 / −17.0; that run, before the progression audit's realized targets, peaked at 25 on average; with them the
+curve peaks at 26-27 (`realisticAging.basketball.ts`). Up to 22 the stock BBGM formulas apply (IQ +4/+3 a year,
 big change limits for the young).
 
 **Athletic vs skill ratings.** Athletic: spd, jmp, endu, dnk, stre (and the "fade" sub-ratings: blocks, steals, perimeter D, contact
@@ -641,39 +683,48 @@ make stacks; the turnover, steal and energy stacks are multiplicative and uncapp
 
 ### Archetypes (labels)
 
-`common/archetypes/` (engine v2, reading 29); every formula is in `docs/archetype-formulas.md`, the full list of names in
+`common/archetypes/` (engine v2, reading 31); every formula is in `docs/archetype-formulas.md`, the full list of names in
 `docs/archetypes-list.md` (generated from the code) and the judging rulebook in `docs/archetype-rulebook.md`. In short:
 
-- **What decides the label is the noun reading** (`v2/nouns.ts`, `v2/cover.ts`). Each of 27 skills ("nouns": 3PT, mid-range, post,
-  finishing, rim protection, perimeter D, steals, handle, shot creation, passing, rebounding, offensive IQ, the twelve reading-29
-  skills such as foul drawing, cutting, help D, post D, offensive boards, ball security, switchability, rim running, screen and roll,
-  plus the modifiers speed, leaping, strength, length, transition and motor) has a value read straight from **base ratings,
-  sub-ratings and visible traits**, not from the sim's composites: 3PT is `tp`, mid-range `fg`, post `ins`, finishing `dnk`,
-  passing `pss`, rebounding `reb`, perimeter D the mean of `pdef`, the perimeter-D sub and `diq`, rim protection `idef` (or a blend
-  with the blocks sub, height and leaping), and so on.
-- Each value is read as a percentile against the league **and** against his position group (guards PG/G/SG, wings GF/SF/F, bigs
-  PF/FC/C); the lower of the two is his standing. A skill may be named from the 65th percentile (offensive IQ 75th, the reading-29
-  skills 80th), counts as a real skill from the 70th (85th for the new ones), and its weight in a name ramps from 0 at the 60th to
-  full at the 80th percentile. Skills that say the same thing count once as a family (shooting = 3PT + mid-range; creation = handle
-  - shot creation + ball security; perimeter D = perimeter D + steals + switchability; rim protection = rim D + post D + help D;
-    finishing = finishing + rim running + cutting + roll; rebounding = rebounding + offensive boards).
-- Every candidate name (the catalog's builds, the user's own names, Jack-Of-All-Trades, noun names: front words + a position word,
-  end word or skill noun) is scored by how much of his best four families it covers, minus 2 × the weight of either of his top two
-  it leaves out, minus 0.3 for a second skill named and 0.6 for each beyond two; special names get +0.15, end words +0.05; the best
-  covering name wins. 2-Way is a prefix when his best defensive and best offensive skill are both at the 80th percentile (and
-  perimeter or interior D at the 70th); 3-Level when 3PT, mid-range and finishing are all at the 78th.
-- Position gates: no rim-protection words on guards, no post words on PG/G, no primary-handler words on FC/C below the 40th
-  percentile of handle; "Stretch" only on PF/FC/C, "Four" on F/PF, "Five" on FC/C.
-- A label is stored each preseason and kept while it still qualifies (every standing re-checked with ±0.02 slack), still covers his
-  top two skills, and this season's best name doesn't cover more by 0.1.
-- The older "classic" reading (composites → z-scores against league and position tables → build profile matches, `classify.ts`,
-  `score.ts`) still runs for the label's "why" rows and runners-up, but no longer chooses the label. It reads the same composites
-  as §2 (the archetype `mid` dimension reads the mid-range make, fg 1 and stre .2, since the first audit).
+- **What decides the label is the noun reading** (`v2/nouns.ts`, `v2/cover.ts`). Each of 27 skills (3PT, mid-range, post, finishing,
+  rim protection, perimeter D, steals, handle, shot creation, passing, rebounding, offensive IQ, twelve reading-29 skills such as
+  foul drawing, cutting, help D, post D, offensive boards, ball security, switchability, rim running, screen and roll, and the
+  modifiers speed, leaping, strength, length, transition, motor) has a value from **base ratings, sub-ratings and visible traits**:
+  3PT is `tp`, mid-range `fg`, post `ins`, rebounding `reb`; **finishing is the sim's at-rim make composite** (1.1 hgt, .4 wng, .3
+  stre, .8 dnk, .2 oiq); passing mean(pss, pss, drb, oiq); shot creation mean(creation sub, drb, oiq); steals mean(steals sub, spd);
+  perimeter D mean(pdef, perimeter-D sub, lateral sub) with no diq; rim protection mean(blocks sub, hgt, jmp) (idef without the sub).
+- Each value is read as a percentile against the league's **rotation players** (the 10 best by ovr per team) **and** against his
+  position group (guards, wings, bigs); the lower of the two is his standing. A skill may be named from the 65th percentile (offensive
+  IQ 75th, reading-29 skills 80th), is a real skill from the 70th (85th), and weighs from 0 at the 60th to full at the 80th. Rim
+  protection is held at 0.55 unless he is in the league's top 30% of the sim's blocking composite. Tiers: Good (56+ at the 70th), Great
+  (72+ at the 85th), **Elite (85+ at the 95th)**; elite words need an elite skill, not an elite ovr.
+- Every candidate name is scored by how much of his best four skill families it covers (−2 × the weight of a top-two family it leaves
+  out, −0.3 for a second skill named, −0.6 for each beyond two; +0.15 special names, +0.35 gap names, +0.05 end words). Every word
+  also passes a test on the rating it names: finishing words dnk ≥ 60 at the 65th percentile, scorer/creation words handle and
+  creation at the 70th, rim words interior D or blocks at the 70th, athletic words the rating ≥ 80 at the 92nd, trait words the
+  trait ≥ 75 (some 50-55). **2-Way** needs his best perimeter-D/rim-D standing and best offensive standing at the 80th, perimeter or rim
+  D itself at the 90th, and by position on-ball D (guards, wings; pdef above the league's 60th) or rim D / switchability (bigs) at the
+  75th: about 3% of players. A player with no real skill gets his lean and position ("3PT Wing", from the 35th percentile), else his
+  position word.
+- Position gates: no rim-protection words on guards, no post words on PG/G, no primary-handler words on FC/C below the 40th percentile
+  of handle; "Stretch" only on PF/FC/C, "Four" on F/PF, "Five" on FC/C.
+- A label is stored each preseason and kept only between near-equals: last season's name stays if it still qualifies (±0.02 slack),
+  covers his top two families, is not a lower tier than the fresh pick, keeps every word's promise, and scores within 0.05 of it.
+  Labels under confidence 35 show greyed as tentative; hovering a label shows the 2-3 ratings behind each word (from the ratings the
+  user sees). The label also appears in the player popup and in the game data download.
+- The older "classic" reading (composites → z-scores → build profile matches) still runs for the "why" rows and runners-up only.
 
-So, roughly: a **3&D** name wants tp in the top 25-35% for his position group plus perimeter D top 20-30%; a **Rim Protector**
-wants interior D (and blocks) top 30% among bigs; a **Playmaker** wants passing top 30% at his position; a **Rebounder / Glass**
-word wants the `reb` rating top 30%. Note that the labels read the ratings' face values (dnk for finishing, ins for post scoring,
-fg for mid-range), which the sim values far less than height, speed and three-point shooting (§1, `docs/ratings-audit-2.md`).
+So, roughly: a **3&D** name wants tp in the top 15-30% for his position group plus on-ball perimeter D in the top 15-25%; a **Rim
+Protector** wants blocks, height and leaping in the top 30% and the sim's blocking composite in the league's top 30%; a **Playmaker**
+wants passing (with handle and IQ) top 30% at his position; a finishing word wants the at-rim make composite top 30% **and** dnk 60+.
+
+### Ratings in awards (briefly)
+
+The default award formulas (`docs/audit-awards.md`) read ratings only through the box score and tracking: **DPOY / All-Defensive**
+are a capped z-score composite of DBPM, DWS/48 and stocks/36, plus (with Advanced Tracking) a capped tracking-defense term (FG% and rim
+FG% allowed against xFG, matchup difficulty), scaled by minutes, minus a usage penalty above 28%; **MVP / All-League** read EWA, VORP, WS,
+BPM and 0.4 × team win%; a 79% games-played minimum applies. So the defensive ratings (pdef, idef, spd, hgt, wng) count for DPOY through
+the steals, blocks and DFG they produce in games.
 
 ---
 
@@ -816,19 +867,19 @@ Star & Clutch calibration raises the usage and creation powers, so a high-usage 
 
 From the perturbation studies (§1; `docs/ratings-audit-2.md`), the formulas and the measured distributions:
 
-1. **Height, speed and three-point shooting are the big three.** Per +10: hgt +0.90, tp +0.82, spd +0.73 points of margin a game for a
-   36-minute player (second audit, 32,000 games). By position group: height is worth most to bigs (+1.08) and least to guards
-   (+0.67); three-point shooting most to guards (+0.94) and least to bigs (+0.74); speed about the same everywhere (+0.68-0.76).
+1. **Height, speed and three-point shooting are the big three.** Per +10: tp +0.81, hgt +0.77, spd +0.62 points of margin a game for a
+   36-minute player (this guide's run, §1: 32,000 games, traits and badges on). By position group (second audit, not re-run): height
+   is worth most to bigs and least to guards; three-point shooting most to guards and least to bigs; speed about the same everywhere.
    Height drives rim finishing, defense, blocks and rebounding at once; speed drives perimeter defense, steals, dribbling, pace
    and drives; tp drives makes, volume and spacing.
 2. **Catch-and-shoot spaces the floor.** Since ratings audit 2 the jumper style term is centered on each player's own mix, so a lean
-   is worth +0.16 per +10 (spacing reads csh), not the ~0.6 it was; fg with csh/dsh moving with it is +0.18 per +10, tp +0.86.
-3. **Offensive IQ, dribbling, wingspan, interior and perimeter defense are solid** (+0.26-0.47 each; pdef/idef also count through
-   diq in help defense, about +0.1 more each).
-4. **Overrated (by box score, by labels or by ovr):** mid-range (fg 0.00 on its own, about +0.2 with the catch-and-shoot rating
-   that rises with it: a better mid-range shooter takes more mid-range shots at about break-even), inside scoring (ins +0.08: post-ups are rare), rebounding ratings (oreb/dreb +0.14, reb +0.06: height and
-   length still win most boards), free throws (+0.13), ball security (+0.16), dunks/layups (+0.17: the at-rim make is 58% height),
-   endurance (+0.20). A big who gets 12 rebounds a game, or a "Post Scorer", may be adding less than his line or his label suggests.
+   is worth +0.12 per +10 (spacing reads csh), not the ~0.6 it was; fg with csh/dsh moving with it is +0.15 per +10, tp +0.81.
+3. **Offensive IQ, dribbling, interior defense, wingspan, jumping, strength and perimeter defense are solid** (+0.22-0.41 each: oiq
+   .41, drb .33, idef .32, wng .29, jmp .29, stre .27, pdef .22; pdef/idef also count through diq in help defense, +0.13).
+4. **Overrated (by box score, by labels or by ovr):** mid-range (fg +0.03 on its own, +0.15 with the catch-and-shoot rating that
+   rises with it), inside scoring (ins +0.08: post-ups are rare), rebounding ratings (oreb +0.06, dreb +0.15, reb +0.03: height and
+   length still win most boards), free throws (+0.09), ball security (+0.08), dunks/layups (+0.16: the at-rim make is 39% height and
+   29% dnk by weight, and height already decides who drives), passing (+0.17), endurance (+0.24). A big who gets 12 rebounds a game, or a "Post Scorer", may be adding less than his line or his label suggests.
 5. **Don't stack non-shooters.** A three-point threat below 0.40 cramps the floor; two non-shooters with a third already on the court
    cost 0.04 spacing each (fewer and worse drives for everyone). Keep two shooters on the floor (the centre of the `3` synergy).
 6. **One elite ball handler and one elite passer** capture most of their synergy (sigmoids centred at 0.75 of a skill); a third adds
@@ -836,8 +887,8 @@ From the perturbation studies (§1; `docs/ratings-audit-2.md`), the formulas and
 7. **Diminishing returns at the top**: at-rim make above composite 0.63, post 0.62, mid 0.65, three 0.85 and foul drawing above 0.60
    keep only 25% of the excess; shot share is kneed and capped. A 99 is not twice as good as an 80 in one skill — spread value across
    height, speed and shooting.
-8. **Traits are small in games, big off the court**: per +10 score the largest in-game trait is screen setting (+0.20, as much as
-   +10 passing), then recovery, shot discipline, motor, handle and off-ball movement (+0.06-0.09); clutch is ±4 pp at most in the
+8. **Traits are small in games, big off the court**: per +10 score (trait study, `RA_TRAITS=1`, first ratings audit; screen setting
+   since halved to 0.015 synergy) the largest in-game trait was screen setting (+0.20, about +10 passing), then recovery, shot discipline, motor, handle and off-ball movement (+0.06-0.09); clutch is ±4 pp at most in the
    clutch, durability ±30% of injuries. Their big effects are off the court: durability (AI weighs it most), work ethic and the aging
    curve (development), and ego / loyalty / role acceptance (mood).
 9. **Age athletes carefully.** Speed and jumping start falling at 26-28 and drop 3-6 a year in the 30s (faster for bigs, high flyers
@@ -870,5 +921,6 @@ From the perturbation studies (§1; `docs/ratings-audit-2.md`), the formulas and
 
 Uncertain points (said plainly): the contest-level tables and the Star & Clutch attention terms were not traced number by number here
 (see `gameFlow.ts`, `starClutch.ts`); "base make" percentages in §5 are before the dozen situational adjustments, so real box-score
-percentages differ by a few points; the sim values in §1 come from one 32,000-game study (SE ±0.03) with player traits off and no 2K
-badges; the second audit's run with both on (24,000 games, `RA_FULL=1`) moves no rating by more than 0.09 (`docs/ratings-audit-2.md`).
+percentages differ by a few points; the sim values in §1 come from one 32,000-game study (SE ±0.025) with player traits and 2K badges on
+(`RA_FULL=1`, the default), run for this guide; the by-position-group values quoted in §4 and §10 are the second audit's (not re-run).
+The ±0.025 SE is per rating; differences of less than about 0.07 between two ratings are not significant.
