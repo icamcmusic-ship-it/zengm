@@ -97,9 +97,7 @@ export type C7Env = {
 	res: { text?: string; note?: string; shot?: ShotKind };
 	pl: (pid: number) => FPlayer;
 	floor: (t: 0 | 1) => FPlayer[];
-	stat: (
-		pid: number,
-	) =>
+	stat: (pid: number) =>
 		| {
 				pts: number;
 				trb: number;
@@ -252,7 +250,7 @@ export class Content7Notes {
 			idx - this.lastIdx >= gap &&
 			this.count < 8 &&
 			(this.kindCount.get(kind) ?? 0) < max &&
-			(note ?? "").split(/[.!?](?:\s|$)/).length <= 2
+			(note ?? "").split(/[!.?](?:\s|$)/).length <= 2
 		);
 	}
 
@@ -397,7 +395,7 @@ export class Content7Notes {
 		// (the news first: a rest night, the standings, then the crowd; two when the tip has room for them)
 		const order: C7Kind[] = ["rest", "standing", "crowd"];
 		lines.sort((a, b) => order.indexOf(a[0]) - order.indexOf(b[0]));
-		const n = (env.res.note ?? "").split(/[.!?](?:\s|$)/).length <= 2 ? 2 : 1;
+		const n = (env.res.note ?? "").split(/[!.?](?:\s|$)/).length <= 2 ? 2 : 1;
 		for (const [kind, line] of lines.slice(0, n)) {
 			this.add(env, kind, undefined, line);
 		}

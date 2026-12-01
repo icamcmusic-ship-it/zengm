@@ -13,7 +13,7 @@ import {
 	simulateGame,
 } from "../../worker/core/GameSim.basketball/simLiveGameForTests.ts";
 
-const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const esc = (s) => s.replace(/[$()*+.?[\\\]^{|}]/g, String.raw`\$&`);
 
 test.runIf(process.env.PBP_INV)(
 	"variant inventory",
@@ -65,7 +65,7 @@ test.runIf(process.env.PBP_INV)(
 					for (const [i, line] of lines.entries()) {
 						const kind =
 							i === lines.length - 1 && i > 0 ? `${type}:note` : type;
-						for (const s of line.split(/(?<=[.!?])\s+(?=[A-Z])/)) {
+						for (const s of line.split(/(?<=[!.?])\s+(?=[A-Z])/)) {
 							out.push(`${seed}\t${kind}\t${s}`);
 						}
 					}

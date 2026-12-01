@@ -31,9 +31,10 @@ test.runIf(process.env.PBP_C7)(
 				for (const c of session.c7Calls()) {
 					counts[which][c.kind] = (counts[which][c.kind] ?? 0) + 1;
 					const o = out.find((x) => x.idx === c.idx);
-					(samples[c.kind] ??= []).length < 4 &&
-						o?.r.note &&
-						samples[c.kind].push(o.r.note);
+					const list = (samples[c.kind] ??= []);
+					if (list.length < 4 && o?.r.note) {
+						list.push(o.r.note);
+					}
 				}
 			};
 			run("plain", init);
