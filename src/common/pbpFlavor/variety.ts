@@ -128,18 +128,25 @@ export const varyUse = (t: string) => {
 	}
 };
 
-// One of a list of phrases, remembering which one was used
+// Not picked yet this game (names and numbers aside)
+export const unused = (t: string) => !active.counts.has(active.key(t));
+
+// One of a list of phrases, remembering which one was used. Round 7: a phrase not used yet this game comes first while the list has one
+// (the lists are plain variants of one sentence, all equally likely, so this only spreads them out); after that, as before
 export const pickV = (rng: Rng, arr: readonly string[]): string => {
 	if (arr.length === 0) {
 		return "";
 	}
+	const fresh = arr.filter(unused);
 	const x =
-		weightedVaried(
-			rng,
-			arr,
-			() => 1,
-			(y) => y,
-		) ?? arr[0]!;
+		(fresh.length > 0 && fresh.length < arr.length
+			? fresh[Math.floor(rng.random() * fresh.length)]
+			: weightedVaried(
+					rng,
+					arr,
+					() => 1,
+					(y) => y,
+				)) ?? arr[0]!;
 	varyUse(x);
 	return x;
 };
@@ -153,13 +160,21 @@ export const pickW = <R extends [number, string, ...any[]]>(
 	if (o.length === 0) {
 		return null;
 	}
-	const x =
+	let x =
 		weightedVaried(
 			rng,
 			o,
 			(y) => y[0],
 			(y) => y[1],
 		) ?? o[0]!;
+	// Round 7: a phrase already used this game gives way to one of the same weight not used yet, so the rows are as likely as before (a
+	// flashy row, with its own weight from the ratings, is never swapped in for a plain one) and the plain ones spread out
+	if (!unused(x[1])) {
+		const same = o.filter((y) => y[0] === x[0] && unused(y[1]));
+		if (same.length > 0) {
+			x = same[Math.floor(rng.random() * same.length)]!;
+		}
+	}
 	varyUse(x[1]);
 	return x;
 };

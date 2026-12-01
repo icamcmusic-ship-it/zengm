@@ -84,6 +84,11 @@ export const applyInjuryDepth = (
 			if (rest) {
 				p2.injured = true;
 				p2.rested = true;
+				// (for the play-by-play's tip-off: "X is getting the night off"; wording only)
+				const pr = (p2 as { pbpRatings?: Record<string, number> }).pbpRatings;
+				if (pr) {
+					pr.rst = 1;
+				}
 				numHealthy -= 1;
 				continue;
 			}

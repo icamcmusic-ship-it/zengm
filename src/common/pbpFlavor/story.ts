@@ -14,7 +14,7 @@
 import { parseCareer, type PbpCareer } from "./career.ts";
 import type { FlavorResult } from "./session.ts";
 import { Rng } from "./rng.ts";
-import { cap, poss, type FPlayer } from "./types.ts";
+import { aNum, cap, poss, type FPlayer } from "./types.ts";
 
 // The expanded ratings and traits the sim sends with a player's ratings (loadTeams), for the wording only
 export const PBP_EXPANDED_KEYS = [
@@ -50,6 +50,8 @@ export const EXTRA_KEYS = [
 	...Object.values(PBP_BADGE_KEYS),
 	// the Consistency trait (low: streaky), for "a streaky shooter, and tonight he's hot"
 	"consistency",
+	// 1: a healthy player the coach rests tonight (Coach Decisions' rest nights, Injury Depth's load management; content7.ts)
+	"rst",
 ] as const;
 type ExtraKey = (typeof EXTRA_KEYS)[number];
 
@@ -216,33 +218,109 @@ const OFFENSE_PHRASES: Record<(typeof OFFENSE_KEYS)[number], string[]> = {
 	motion: [
 		"move the ball in their motion offense",
 		"run a read-and-react motion offense",
+		"keep the ball and the bodies moving",
+		"share it in a motion offense",
+		"play a passing game with constant cutting",
+		"move it until they find the open man",
 	],
 	paceSpace: [
 		"play five-out, pace and space",
 		"spread the floor and fire away from three",
+		"spread it out and let it fly",
+		"play fast and shoot a lot of threes",
+		"put five shooters around the arc",
+		"live by the three",
 	],
 	heliocentric: [
 		"run everything through the pick-and-roll",
 		"put the ball in their star's hands and spread the floor around him",
+		"lean on their lead ball handler",
+		"run their offense through one creator",
+		"set screen after screen for their star",
+		"let their best player run the show",
 	],
-	post: ["play inside-out through their bigs", "pound it into the post"],
-	iso: ["clear out and go one-on-one", "lean on isolation scoring"],
+	post: [
+		"play inside-out through their bigs",
+		"pound it into the post",
+		"feed the low block",
+		"throw it inside and play off the post",
+		"work through their big men",
+		"go inside first",
+	],
+	iso: [
+		"clear out and go one-on-one",
+		"lean on isolation scoring",
+		"let their scorers go one-on-one",
+		"run plenty of isolations",
+		"give their best players room to isolate",
+		"clear a side and attack one-on-one",
+	],
 	princeton: [
 		"run the Princeton offense, all cuts and passing",
 		"look for backdoor cuts",
+		"run the Princeton sets",
+		"cut and pass, cut and pass",
+		"move without the ball",
+		"punish overplays with backdoor cuts",
 	],
 	sevenSeconds: [
 		"want a shot in seven seconds or less",
 		"push the pace at every chance",
+		"run at every opportunity",
+		"get up the floor in a hurry",
+		"look for early offense",
+		"play as fast as anyone",
 	],
 };
 const DEFENSE_PHRASES: Record<(typeof DEFENSE_KEYS)[number], string[]> = {
-	switch: ["switch everything", "switch every screen"],
-	drop: ["drop their big back to protect the rim", "play drop coverage"],
-	blitz: ["blitz the pick-and-roll", "trap the ball handler"],
-	packPaint: ["pack the paint", "wall off the lane"],
-	zone: ["sit in a zone", "play zone"],
-	press: ["press full court", "pick up full court"],
+	switch: [
+		"switch everything",
+		"switch every screen",
+		"switch one through five",
+		"trade assignments on every screen",
+		"switch on the ball and off it",
+		"try to switch their way out of trouble",
+	],
+	drop: [
+		"drop their big back to protect the rim",
+		"play drop coverage",
+		"keep their big near the basket",
+		"sag back and protect the paint on screens",
+		"drop and give up the pull-up",
+		"play the pick-and-roll conservatively",
+	],
+	blitz: [
+		"blitz the pick-and-roll",
+		"trap the ball handler",
+		"send two at the ball on screens",
+		"get the ball out of the handler's hands",
+		"jump out at the ball handler",
+		"trap hard on every screen",
+	],
+	packPaint: [
+		"pack the paint",
+		"wall off the lane",
+		"build a wall in the paint",
+		"sag into the lane",
+		"take away the rim and dare them to shoot",
+		"crowd the paint",
+	],
+	zone: [
+		"sit in a zone",
+		"play zone",
+		"stay in their zone",
+		"play a zone most of the night",
+		"guard an area, not a man",
+		"mix in a lot of zone",
+	],
+	press: [
+		"press full court",
+		"pick up full court",
+		"press from the inbound",
+		"pressure the ball the length of the floor",
+		"trap in the backcourt",
+		"press after makes",
+	],
 };
 
 const STREAM = 9_000_000;
@@ -502,6 +580,9 @@ export class StoryNotes {
 					`${debut.name} makes ${this.his()} professional debut, and ${this.he()} starts.`,
 					`A first career game for ${debut.name}, in the starting lineup no less.`,
 					`${debut.name} gets the start in ${this.his()} first professional game.`,
+					`${debut.name} is in the starting five for ${this.his()} debut.`,
+					`Debut night for ${debut.name}, and ${this.he()} is starting.`,
+					`${debut.name} starts ${this.his()} first career game.`,
 				])!,
 			);
 			this.calls.push({ idx: env.idx, pid: debut.pid, kind: "debut" });
@@ -530,11 +611,18 @@ export class StoryNotes {
 						? [
 								`${former.name} is back in the building where ${this.he()} used to play, this time in the visitors' uniform.`,
 								`A return for ${former.name}: ${this.he()} used to call this arena home.`,
+								`${former.name} is back where ${this.he()} used to play, wearing the other jersey.`,
+								`Familiar building for ${former.name}, who used to play here.`,
+								`${former.name} returns to ${this.his()} old arena tonight.`,
+								`The fans here know ${former.name}: ${this.he()} used to play for them.`,
 							]
 						: [
 								`${former.name} faces ${env.the(o)}, ${this.his()} former team.`,
 								`Some history here: ${former.name} used to play for ${env.the(o)}.`,
 								`${former.name} gets a look at ${this.his()} old team tonight.`,
+								`${former.name} sees ${this.his()} former team across the floor.`,
+								`A reunion of sorts: ${former.name} used to suit up for ${env.the(o)}.`,
+								`${former.name} goes up against ${env.the(o)}, where ${this.he()} used to play.`,
 							],
 				);
 				if (line) {
@@ -555,6 +643,10 @@ export class StoryNotes {
 					this.pick(rng, [
 						`${star.name} has a reputation for rising to the occasion in games like this.`,
 						`Playoff basketball, and ${star.name} tends to like the big stage.`,
+						`${star.name} has been at ${this.his()} best in games like this.`,
+						`Big games tend to bring out the best in ${star.name}.`,
+						`${star.name} has a reputation as a big-game player.`,
+						`Watch ${star.name}: ${this.he()} has a way of showing up in the playoffs.`,
 					])!,
 				);
 				this.calls.push({ idx: env.idx, pid: star.pid, kind: "bigGame" });
@@ -569,6 +661,9 @@ export class StoryNotes {
 				rng.pick([
 					`${cap(env.the(t))} ${rng.pick(OFFENSE_PHRASES[s.off])}; ${env.the(o)} ${rng.pick(DEFENSE_PHRASES[so.def])}.`,
 					`On the other end, ${env.the(o)} ${rng.pick(OFFENSE_PHRASES[so.off])}, and ${env.the(t)} ${rng.pick(DEFENSE_PHRASES[s.def])}.`,
+					`Styles to watch: ${env.the(t)} ${rng.pick(OFFENSE_PHRASES[s.off])}, and ${env.the(o)} ${rng.pick(DEFENSE_PHRASES[so.def])}.`,
+					`${cap(env.the(o))} ${rng.pick(DEFENSE_PHRASES[so.def])}; ${env.the(t)} ${rng.pick(OFFENSE_PHRASES[s.off])}.`,
+					`The matchup of systems: ${env.the(t)} ${rng.pick(OFFENSE_PHRASES[s.off])}, ${env.the(o)} ${rng.pick(DEFENSE_PHRASES[so.def])}.`,
 				]),
 			);
 			this.calls.push({ idx: env.idx, kind: "system" });
@@ -599,10 +694,18 @@ export class StoryNotes {
 					? [
 							`The full-court press forces another one for ${env.the(t)}.`,
 							`${team}' pressure pays off again.`,
+							`${team} pick it up full court, and it works.`,
+							`The press forces a mistake.`,
+							`Pressure the length of the floor gets ${env.the(t)} the ball back.`,
+							`${team} press, and it pays off again.`,
 						]
 					: [
 							`${team} trap the ball handler and it pays off.`,
 							`The blitz on the pick-and-roll gets ${env.the(t)} a turnover.`,
+							`${team} jump the ball handler, and it pays off.`,
+							`Two on the ball, and ${env.the(t)} come away with it.`,
+							`The trap works again for ${env.the(t)}.`,
+							`${team} get it back with the trap.`,
 						];
 		} else if (
 			(type === "tp" || type === "tpAndOne") &&
@@ -611,6 +714,10 @@ export class StoryNotes {
 			lines = [
 				`That's the shot ${env.the(o)} are giving up, and ${env.the(t)} are taking it.`,
 				`${cap(env.the(o))} pack it in, so the three is there.`,
+				`${cap(env.the(o))} are daring them to shoot, and ${env.the(t)} oblige.`,
+				`The paint is packed, so ${env.the(t)} take the open three.`,
+				`${cap(env.the(o))} stay home in the lane, and the three goes in.`,
+				`That's the cost of packing the paint: an open three for ${env.the(t)}.`,
 			];
 		} else if (
 			(type === "tp" || type === "tpAndOne") &&
@@ -619,6 +726,10 @@ export class StoryNotes {
 			lines = [
 				`Spacing and shooting: that's how ${env.the(t)} want to play.`,
 				`Another three for ${env.the(t)}, right out of the system.`,
+				`Pace and space for ${env.the(t)}: the three is the shot they want.`,
+				`${team} let it fly again, just how they draw it up.`,
+				`That's ${env.the(t)} basketball: spread it out and shoot.`,
+				`${team} live by the three, and that one went in.`,
 			];
 		} else if (
 			(type === "fgLowPost" || type === "fgLowPostAndOne") &&
@@ -627,6 +738,10 @@ export class StoryNotes {
 			lines = [
 				`${cap(env.the(o))} switch, and ${env.the(t)} go right at the mismatch inside.`,
 				`Hunting the mismatch after the switch, and it works.`,
+				`${cap(env.the(o))} switch it, and ${env.the(t)} punish it on the block.`,
+				`A switch, a smaller defender, and an easy one inside for ${env.the(t)}.`,
+				`${team} find the switch and go to the post.`,
+				`Switching everything has a cost: that one inside.`,
 			];
 		} else if (
 			(type === "fgLowPost" || type === "fgLowPostAndOne") &&
@@ -635,6 +750,10 @@ export class StoryNotes {
 			lines = [
 				`${team} go inside, like they always do.`,
 				`Through the post again for ${env.the(t)}.`,
+				`${team} pound it inside again.`,
+				`Inside-out basketball from ${env.the(t)}, and it works again.`,
+				`${team} keep feeding the post, and it keeps paying off.`,
+				`Another one on the block for ${env.the(t)}.`,
 			];
 		} else if (
 			(type === "fgMidRange" || type === "fgMidRangeAndOne") &&
@@ -643,6 +762,10 @@ export class StoryNotes {
 			lines = [
 				`${cap(env.the(o))} drop back, and the pull-up is open.`,
 				`That's the mid-range jumper drop coverage concedes.`,
+				`${cap(env.the(o))} drop their big, and the jumper is there.`,
+				`The big stays back, and the pull-up goes down.`,
+				`Drop coverage gives up that shot, and ${env.the(t)} take it.`,
+				`${cap(env.the(o))} protect the rim and concede the jumper.`,
 			];
 		}
 		if (lines && this.record(env, "system", undefined, this.pick(rng, lines))) {
@@ -665,6 +788,9 @@ export class StoryNotes {
 						`${team} come in on a ${s.streak}-game winning streak.`,
 						`${team} have won ${s.streak} straight.`,
 						`${team} are winners of ${s.streak} in a row.`,
+						`${team} have rattled off ${s.streak} straight wins.`,
+						`${team} haven't lost in ${s.streak} games.`,
+						`${s.streak} wins in a row for ${team} coming in.`,
 					]),
 				);
 			} else if (s.streak <= -3) {
@@ -673,6 +799,9 @@ export class StoryNotes {
 						`${team} have dropped ${-s.streak} straight.`,
 						`${team} come in having lost ${-s.streak} in a row.`,
 						`${team} are looking to snap a ${-s.streak}-game skid.`,
+						`${team} haven't won in ${-s.streak} games.`,
+						`${-s.streak} straight losses for ${team} coming in.`,
+						`${team} need a win badly: ${-s.streak} losses in a row.`,
 					]),
 				);
 			}
@@ -685,6 +814,10 @@ export class StoryNotes {
 					rng.pick([
 						"Two of the league's top three teams by record meet tonight.",
 						"A meeting of two of the three best records in the league.",
+						"Two of the league's best teams by record go at it tonight.",
+						"A heavyweight matchup: two of the top three records.",
+						"Two teams at the top of the standings meet tonight.",
+						"Top-three records on both sides tonight.",
 					]),
 				);
 			} else {
@@ -695,6 +828,10 @@ export class StoryNotes {
 							rng.pick([
 								`${cap(env.the(t))} sit atop the league standings.`,
 								`Nobody in the league has a better record than ${env.the(t)}.`,
+								`${cap(env.the(t))} have the league's best record.`,
+								`The best record in the league belongs to ${env.the(t)}.`,
+								`${cap(env.the(t))} come in at the top of the standings.`,
+								`First place in the league: ${env.the(t)}.`,
 							]),
 						);
 						break;
@@ -704,6 +841,10 @@ export class StoryNotes {
 							rng.pick([
 								`${cap(env.the(t))} come in at the bottom of the league standings.`,
 								`Nobody in the league has a worse record than ${env.the(t)}.`,
+								`${cap(env.the(t))} have the league's worst record.`,
+								`${cap(env.the(t))} are last in the league standings.`,
+								`It has been a long season for ${env.the(t)}, at the bottom of the standings.`,
+								`The league's worst record belongs to ${env.the(t)}.`,
 							]),
 						);
 						break;
@@ -785,6 +926,8 @@ export class StoryNotes {
 					`First career minutes for ${p.name}.`,
 					`${p.name} gets into ${this.his()} first professional game.`,
 					`${p.name} makes ${this.his()} debut.`,
+					`${p.name} comes off the bench for ${this.his()} first career minutes.`,
+					`Here comes ${p.name}, making ${this.his()} debut.`,
 				]),
 			);
 			return;
@@ -812,6 +955,8 @@ export class StoryNotes {
 					`With this one decided, ${env.the(t)} send in the reserves.`,
 					`The starters can grab a towel; ${env.the(t)} are up ${margin}.`,
 					`Mop-up duty begins for ${env.the(t)}, up ${margin}.`,
+					`Up ${margin}, ${env.the(t)} go to the end of the bench.`,
+					`${cap(env.the(t))} pull their starters with ${aNum(margin)} ${margin}-point lead.`,
 				]),
 			);
 		}
@@ -881,6 +1026,8 @@ export class StoryNotes {
 							` ${this.his()} `,
 						),
 						`Good to see: ${p.name} scores in ${this.his()} first game back.`,
+						`${p.name} gets that first one back out of the way.`,
+						`The first bucket back for ${p.name}.`,
 					]),
 				)
 			) {
@@ -903,6 +1050,10 @@ export class StoryNotes {
 					this.pick(rng, [
 						`${p.name} is making ${this.his()} old team pay: ${pts} points against ${env.the(o)}.`,
 						`${pts} for ${p.name} against ${this.his()} former team.`,
+						`${p.name} has ${pts} against the team that let ${this.female ? "her" : "him"} go.`,
+						`${pts} points for ${p.name}, and ${this.his()} old team is feeling it.`,
+						`${p.name} is enjoying this one against ${env.the(o)}: ${pts} points.`,
+						`Revenge game? ${p.name} has ${pts} against ${this.his()} old team.`,
 					]),
 					`pays${pid}`,
 				)
@@ -926,6 +1077,9 @@ export class StoryNotes {
 						`Big stage, big numbers: ${p.name} has ${pts}.`,
 						`This is the time of year ${p.name} lives for. ${pts} points now.`,
 						`${p.name} has ${pts}, and ${this.he()} is known for nights like this in the playoffs.`,
+						`${pts} points for ${p.name} on the big stage.`,
+						`${p.name} rises to the moment again: ${pts} points.`,
+						`Playoff ${p.name} is here: ${pts} points.`,
 					]),
 					`big${pid}`,
 				)
@@ -951,6 +1105,9 @@ export class StoryNotes {
 						`${p.name} wants the ball at this time of night, and it shows.`,
 						`Give it to the closer: ${p.name} delivers again.`,
 						`${p.name} has always lived for moments like this.`,
+						`Late and close, and ${p.name} wants it.`,
+						`${p.name} comes through when it matters, again.`,
+						`The closer does it again: ${p.name}.`,
 					]),
 					`closer${pid}`,
 				)
@@ -974,6 +1131,9 @@ export class StoryNotes {
 						"The bench is on its feet for that one.",
 						`The reserves on the bench go wild for ${p.name}.`,
 						`Towels are waving on the bench for ${p.name}.`,
+						`${p.name} has the whole bench up.`,
+						`The end of the bench loves that one from ${p.name}.`,
+						`${poss(p.name)} teammates on the bench are out of their seats.`,
 					]),
 					"benchMob",
 				)
@@ -1009,6 +1169,9 @@ export class StoryNotes {
 						`${a.ast} assists for ${ap.name}, and not a single turnover.`,
 						`${ap.name} has ${a.ast} assists without a turnover. That's how you take care of the ball.`,
 						`${poss(ap.name)} handle: ${a.ast} assists, zero giveaways.`,
+						`${ap.name} is running the show: ${a.ast} assists, no turnovers.`,
+						`Clean as can be for ${ap.name}: ${a.ast} assists and no turnovers.`,
+						`${a.ast} assists and zero turnovers for ${ap.name}. Careful with the ball all night.`,
 					]),
 					`secure${astPid}`,
 				);
@@ -1034,6 +1197,7 @@ export class StoryNotes {
 					`Feet set before the ball arrives; ${p.name} is one of the purest spot-up shooters around.`,
 					`Find ${p.name} on the catch and it's money.`,
 					`One of the best catch-and-shoot players in the league, and ${this.he()} shows why.`,
+					`Catch, shoot, score: ${p.name} at ${this.his()} best.`,
 				]),
 			);
 			return;
@@ -1054,6 +1218,8 @@ export class StoryNotes {
 					`Shot creation: ${p.name} makes it look easy off the bounce.`,
 					`Nobody had to set that up for ${p.name}. Off the dribble, all ${this.his()} own.`,
 					`${p.name} is as dangerous off the dribble as anyone.`,
+					`${p.name} creates ${this.his()} own shot again.`,
+					`Off the bounce and in: that's ${p.name}.`,
 				]),
 			);
 			return;
@@ -1075,6 +1241,9 @@ export class StoryNotes {
 					`${p.name} is still running hard this late. That motor never stops.`,
 					`Fresh legs? No, that's just ${p.name}. Still going full speed.`,
 					`Late in the game and ${p.name} is still outworking everyone.`,
+					`${p.name} has not slowed down all night.`,
+					`That's effort: ${p.name} is still going hard.`,
+					`${p.name} keeps running, and it keeps paying off.`,
 				]),
 			);
 		}
@@ -1139,6 +1308,10 @@ export class StoryNotes {
 				this.pick(rng, [
 					`${p.name} is a Deadeye off the dribble.`,
 					`That's the Deadeye in ${p.name}: off the bounce, no hesitation.`,
+					`Deadeye shooting from ${p.name}, off the dribble.`,
+					`${p.name} lives up to the Deadeye badge.`,
+					`The Deadeye strikes off the bounce: ${p.name}.`,
+					`Contest it or not, ${p.name} is a Deadeye off the dribble.`,
 				]),
 				`btDead${p.pid}`,
 			);
@@ -1208,6 +1381,9 @@ export class StoryNotes {
 					`${b.name} switched onto the big man and held ${this.his()} ground.`,
 					`Mismatch? Not for ${b.name}, who can guard anybody.`,
 					`${b.name} gives up inches on the switch and still gets the stop.`,
+					`${b.name} holds up against the bigger man.`,
+					`${b.name} can guard anyone on the floor, and ${this.he()} just proved it.`,
+					`Smaller, but ${b.name} doesn't give an inch.`,
 				]),
 			);
 			return;
@@ -1222,6 +1398,8 @@ export class StoryNotes {
 					`Nothing comes easy at the rim with ${b.name} around.`,
 					`${b.name} owns the paint tonight.`,
 					`Think twice before going at ${b.name}.`,
+					`${b.name} is protecting the rim like it's ${this.his()} own.`,
+					`The paint is closed with ${b.name} in there.`,
 				]),
 			);
 			return;
@@ -1235,6 +1413,9 @@ export class StoryNotes {
 					`That wingspan: ${b.name} gets a piece of a shot that looked clean.`,
 					`${poss(b.name)} long arms come out of nowhere.`,
 					`Length kills. ${b.name} recovers and still gets there.`,
+					`${b.name} gets there with those long arms.`,
+					`Those arms let ${b.name} contest shots most can't.`,
+					`${poss(b.name)} reach gets a piece of that one.`,
 				]),
 			);
 			return;
@@ -1247,6 +1428,10 @@ export class StoryNotes {
 				this.pick(rng, [
 					`${b.name} is a lockdown defender, and ${this.he()} stayed glued to ${this.his()} man.`,
 					`Perimeter defense of the highest order from ${b.name}.`,
+					`${b.name} stays in front and gets a hand on it.`,
+					`On-ball defense from ${b.name}: right there on the shot.`,
+					`${b.name} smothers the jumper.`,
+					`${b.name} takes away the jumper with a perfect contest.`,
 				]),
 			);
 		}
@@ -1267,6 +1452,9 @@ export class StoryNotes {
 					`${p.name} is a lockdown defender, and ${this.he()} makes ${this.his()} man pay.`,
 					`On-ball pressure from ${p.name}; ball handlers hate seeing ${this.female ? "her" : "him"}.`,
 					`${p.name} hounds the ball handler into a mistake.`,
+					`${p.name} picks up full and takes it away.`,
+					`Lockdown defense from ${p.name} forces that one.`,
+					`${p.name} smothers the dribble and comes away with it.`,
 				]),
 			);
 			return;
@@ -1280,6 +1468,9 @@ export class StoryNotes {
 					`${poss(p.name)} long arms get into the passing lane.`,
 					`That wingspan takes away the passing lane.`,
 					`${p.name} gets a fingertip on it; those arms go on forever.`,
+					`Long arms, quick hands: ${p.name} gets it.`,
+					`${poss(p.name)} reach takes it away.`,
+					`${p.name} uses every inch of that wingspan.`,
 				]),
 			);
 			return;
@@ -1296,6 +1487,10 @@ export class StoryNotes {
 				this.pick(rng, [
 					`${p.name} is still flying around this late in the game.`,
 					`Relentless: ${p.name} hasn't taken a play off.`,
+					`${p.name} is everywhere, even this late.`,
+					`Still hustling: ${p.name} gets another one.`,
+					`The motor is still going for ${p.name}.`,
+					`Late in the game, ${p.name} is still active on defense.`,
 				]),
 			);
 		}
@@ -1325,6 +1520,8 @@ export class StoryNotes {
 				`${p.name} keeps crashing the offensive glass: ${n} offensive boards now.`,
 				`${n} offensive rebounds for ${p.name}. Somebody has to put a body on ${this.female ? "her" : "him"}.`,
 				`Another one off the offensive glass for ${p.name}, ${this.his()} ${ord}.`,
+				`${p.name} is living on the offensive glass: ${n} tonight.`,
+				`${n} offensive boards for ${p.name}, who never stops crashing.`,
 			]),
 			`orb${pid}:${n}`,
 		);
@@ -1363,6 +1560,9 @@ export class StoryNotes {
 				`${cap(who)} gathers everyone on the way to the bench.`,
 				`${cap(who)} is doing the talking in the huddle before the coach gets there.`,
 				`You can see ${who} rallying the group.`,
+				`${cap(who)} has a word for the group on the way to the bench.`,
+				`${cap(who)} claps the guys together.`,
+				`${cap(who)} is talking to everyone as they come off.`,
 			]),
 			`leader${t}`,
 		);
@@ -1392,6 +1592,10 @@ export class StoryNotes {
 					this.pick(rng, [
 						`${p.name} pulls ${this.his()} teammates together before the final period. ${cap(this.he())} has been here before.`,
 						`${p.name}, the voice of that locker room, has the group huddled up.`,
+						`${p.name} has a few words for the group before the final period.`,
+						`${p.name} gets everyone together before the last period.`,
+						`The leader, ${p.name}, is the one talking in the huddle.`,
+						`${p.name} pulls the group in close before the final period.`,
 					]),
 					`leader${t}`,
 				);

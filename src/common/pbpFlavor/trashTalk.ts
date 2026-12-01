@@ -199,6 +199,7 @@ const FEUD_LONG: Line2[] = [
 		`${p} and ${o} again. The officials are keeping a close eye on those two.`,
 	(p, o) => `Nobody is enjoying ${p} against ${o} more than the crowd.`,
 	(p, o) => `${p} and ${o} are playing their own game inside this one.`,
+	(p, o) => `${p} versus ${o} is the subplot of the night.`,
 ];
 
 // On the way to a timeout the other team called
@@ -228,6 +229,7 @@ const CALM_VETERAN: Line2[] = [
 	(c, p) => `${c} has seen this before; he walks ${p} away from it.`,
 	(c, p) => `A word from the veteran ${c}, and ${p} lets it go.`,
 	(c, p) => `${c} uses all of his experience to talk ${p} down.`,
+	(c, p) => `${c} has been around long enough to know: he steers ${p} away.`,
 ];
 
 // The home crowd on a visitor who has been talking
@@ -268,6 +270,8 @@ const TECH_LEAD_IN_HOTHEAD: ((p: string) => string)[] = [
 	(p) => `That temper of ${p}'s finally boils over...`,
 	(p) => `${p} has a short fuse, and it just ran out...`,
 	(p) => `Nobody who has watched ${p} play will be surprised...`,
+	(p) => `${p} was one word away all night...`,
+	(p) => `You could see this coming from ${p}...`,
 ];
 
 // A technical on the other side soon after one on this side (two real technical foul events, one each way)
@@ -279,12 +283,18 @@ const TECH_BOTH: ((p: string) => string)[] = [
 		`The officials are trying to get this game back under control, and ${p} is next...`,
 	(p) =>
 		`Tempers on both sides now: the second technical in a matter of minutes, this one on ${p}...`,
+	(p) =>
+		`Both benches are hot now, and ${p} is the next one to hear the whistle...`,
+	(p) => `One technical leads to another: this one is on ${p}...`,
 ];
 
 const EJECTED: ((p: string) => string)[] = [
 	(p) => `${p} is still talking on his way to the tunnel.`,
 	(p) => `${p} has one last thing to say to the officials before he goes.`,
 	(p) => `${p} waves to the crowd on his way out.`,
+	(p) => `${p} takes his time leaving the floor.`,
+	(p) => `${p} is escorted off the floor, still jawing.`,
+	(p) => `The crowd lets ${p} know about it on his way off.`,
 ];
 
 // Every line this layer can write, with "\u0001" and "\u0002" for the names: for tests

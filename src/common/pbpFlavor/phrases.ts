@@ -3,7 +3,14 @@
 // A made shot is a (shot, pass) pair that agree: a post move comes off an entry pass, a catch-and-shoot three off a kick-out or a screen, a
 // pull-up only unassisted, a transition finish only after a steal or a defensive rebound (and its outlet only from the player who grabbed
 // that rebound).
-import { pickV, pickW, varyUse, weighted, weightedVaried } from "./variety.ts";
+import {
+	pickV,
+	pickW,
+	unused,
+	varyUse,
+	weighted,
+	weightedVaried,
+} from "./variety.ts";
 import { R100, TIER, gate } from "./types.ts";
 import { archetypeOf } from "./calls.ts";
 
@@ -993,6 +1000,10 @@ export function passWord(rng: any, passer: any, cls: any, ctx: any, how: any) {
 			"from " + n,
 			"from " + n + " on the give-and-go",
 			"from " + n + ", a textbook give-and-go",
+			"on the return pass from " + n,
+			"from " + n + ", returning the favor on the give-and-go",
+			"off the give-and-go, the return pass from " + n,
+			"from " + n + ", who hits him on the cut",
 		]);
 	}
 	// content3: the stealer turns his steal into an assist on the break
@@ -1003,6 +1014,8 @@ export function passWord(rng: any, passer: any, cls: any, ctx: any, how: any) {
 			"with the steal and the assist both going to " + n,
 			"off a steal and a quick pitch ahead from " + n,
 			"as the takeaway becomes an easy assist for " + n,
+			"after " + n + " jumps the lane and leads him the other way",
+			"with " + n + " turning the steal into a quick assist",
 		]);
 	}
 	// content3: the offensive rebounder kicks it back out (or drops it off) for the second-chance basket
@@ -1019,11 +1032,16 @@ export function passWord(rng: any, passer: any, cls: any, ctx: any, how: any) {
 					"off the offensive board, kicked back out by " + n,
 					"with the offensive rebound and the kick-out coming from " + n,
 					"on a second-chance feed from " + n,
+					"after " + n + " grabs the miss and kicks it out",
+					"with " + n + " rebounding and swinging it right back out",
 				])
 			: pickV(rng, [
 					"off the offensive rebound and a quick drop-off from " + n,
 					"on a second-chance feed from " + n,
 					"with the offensive board and the dish coming from " + n,
+					"after " + n + " grabs the miss and finds him inside",
+					"with " + n + " rebounding and dumping it off",
+					"on a quick dish from " + n + " after the offensive board",
 				]);
 	}
 	if (ctx.trans) {
@@ -1031,6 +1049,12 @@ export function passWord(rng: any, passer: any, cls: any, ctx: any, how: any) {
 			return pickV(rng, [
 				"on a full-court baseball pass from " + n,
 				"on a long outlet from " + n + " that hits him in stride",
+				"on a three-quarter-court outlet from " +
+					n +
+					" that lands right in his hands",
+				"with " + n + " launching the outlet the length of the floor",
+				"off a full-court strike from " + n,
+				"on an overhead outlet from " + n + " that covers the whole floor",
 			]);
 		}
 		return ctx.defReb === passer.pid
@@ -1040,6 +1064,8 @@ export function passWord(rng: any, passer: any, cls: any, ctx: any, how: any) {
 					"on a long outlet from " + n,
 					"off a two-handed outlet from " + n,
 					"with " + n + " firing the outlet up the floor",
+					"off the outlet from " + n + " after the rebound",
+					"with " + n + " rebounding and hitting him ahead",
 				])
 			: pickV(rng, [
 					"off a hit-ahead pass from " + n,
@@ -1059,6 +1085,8 @@ export function passWord(rng: any, passer: any, cls: any, ctx: any, how: any) {
 			"with " + n + " finding him on the pop",
 			"off the pick-and-pop, " + n + " with the feed",
 			"after setting the screen for " + n + ", who finds him on the pop",
+			"popping out after the screen, with " + n + " making the pass",
+			"on the pop, " + n + " delivering it",
 		]);
 	}
 	const o = [];
@@ -1382,6 +1410,26 @@ export function madeShot(rng: any, e: any, ctx: any) {
 				n +
 					" fills the lane on the break and finishes the feed from " +
 					e.ast.name,
+				n +
+					" outruns the defense, and " +
+					e.ast.name +
+					" leads him for " +
+					(slam ? "a dunk" : "a layup"),
+				n +
+					" sprints ahead of everyone and " +
+					e.ast.name +
+					" hits him for " +
+					(slam ? "a dunk" : "an easy layup"),
+				e.ast.name +
+					" finds " +
+					n +
+					" flying down the floor for " +
+					(slam ? "a dunk" : "a layup"),
+				n +
+					" runs the floor, and " +
+					e.ast.name +
+					" rewards him: " +
+					(slam ? "a dunk" : "a layup"),
 			]);
 		}
 	}
@@ -1536,6 +1584,8 @@ export function madeShot(rng: any, e: any, ctx: any) {
 				", " + z.name + " making the extra pass to get it there",
 				", with the hockey assist to " + z.name,
 				", after " + z.name + " got the ball moving",
+				", the pass before the pass from " + z.name,
+				", " + z.name + " starting the ball movement",
 			]);
 			ctx.thirdUsed = z;
 		}
@@ -1584,6 +1634,8 @@ export function missText(rng: any, e: any, ctx: any) {
 				n + " pushes it ahead and goes up for the layup",
 				n + " goes in alone on the break",
 				n + " gets out ahead of the pack and lays it up",
+				n + " streaks to the rim on the break",
+				n + " has an open lane on the break and goes up",
 			]);
 		}
 		const post = [
@@ -2460,6 +2512,8 @@ export function tovText(rng: any, e: any, ctx: any) {
 				" is called for a three-second violation",
 				" camps in the lane too long: three seconds",
 				" lingers in the paint and gets whistled for three seconds",
+				" stays in the lane too long, and it's a three-second call",
+				" is whistled for three seconds in the lane",
 			]),
 	);
 	// bringing the ball up: an 8-second call, a backcourt violation (more against a press, more from a weak handler)
@@ -2565,10 +2619,20 @@ export function tovText(rng: any, e: any, ctx: any) {
 }
 // Plain wordings (weight 1 each) and the flashy ones, weighted by the player's ratings (TIER x gate, types.ts): a flashy line is rare, more
 // likely the more the player's ratings clear its bar, and never for a player below it
+// Round 7: the plain wordings not used yet this game come first (as pickV), and a flashy one already used this game is much less likely
+// to come back (its first use as likely as before, so the rarity of the first is unchanged)
 export const plainOrFlair = (rng: any, plain: string[], flairRows: any[]) => {
+	const fresh = plain.filter(unused);
 	const rows = [
-		...plain.map((t) => [1, t]),
-		...flairRows.map(([w, t]) => [w * plain.length * 0.15, t]),
+		...(fresh.length > 0 ? fresh : plain).map((t) => [1, t]),
+		...flairRows.map(([w, t]) => [
+			w *
+				plain.length *
+				0.15 *
+				(unused(t) ? 1 : 0.15) *
+				(fresh.length > 0 ? fresh.length / plain.length : 1),
+			t,
+		]),
 	];
 	return pickW(rng, rows)[1];
 };
@@ -2616,6 +2680,10 @@ export function rebText(
 		return pickV(rng, [
 			p.name + " recovers his own blocked shot",
 			p.name + " chases down his blocked shot and keeps it alive",
+			p.name + " gets his own blocked shot back",
+			p.name + " grabs the ball after his shot is blocked",
+			p.name + " runs down his blocked shot",
+			p.name + " picks up his own blocked shot",
 		]);
 	}
 	// a block kept in play: the blocker's team recovers it (or the shooter's team scrambles for it)
@@ -2625,6 +2693,9 @@ export function rebText(
 				p.name + " gathers in his own block",
 				p.name + " controls the loose ball after his block",
 				p.name + " blocks it to himself",
+				p.name + " swats it and grabs it",
+				p.name + " rejects it and comes down with it",
+				p.name + " keeps the block in play and collects it",
 			]);
 		}
 		if (!off) {
@@ -2643,6 +2714,8 @@ export function rebText(
 			p.name + " grabs the loose ball after the block",
 			p.name + " gets to the blocked shot first and keeps the possession alive",
 			p.name + " picks the blocked shot up off the floor",
+			p.name + " dives on the loose ball after the block",
+			p.name + " tracks down the block for his team",
 		]);
 	}
 	if (off) {

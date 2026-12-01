@@ -7,6 +7,7 @@
    separate generator seeded with the game id and the position of the event (see rng.ts), so the same game always reads the same and
    the result of a game cannot depend on its wording. */
 import { DefenseNotes } from "./content6.ts";
+import { Content7Notes, parseSeasonContext } from "./content7.ts";
 import type { PlayByPlayEventOutput } from "../../worker/core/GameSim.basketball/PlayByPlayLogger.ts";
 import {
 	alleyOop as _alleyOop,
@@ -649,6 +650,10 @@ export class FlavorSession {
 	private chargesDrawn = new Map<number, number>();
 	// content6: a defender's own night and help-side rotations (the shot's pidDef / pidHelp)
 	private defense: DefenseNotes;
+	// content7: matchup storylines, hustle, the rotation, rest nights, milestones within reach, the standings, the crowd, stat graphics
+	private c7: Content7Notes;
+	private c7Tipped = false;
+	private c7TipIdx = -1;
 
 	constructor(init: FlavorInit) {
 		this.context = init.context ?? {};
@@ -751,6 +756,16 @@ export class FlavorSession {
 				{ won: stored.teams[1].won, lost: stored.teams[1].lost },
 			];
 		}
+		this.c7 = new Content7Notes(init.gid, init.players, {
+			female: init.female,
+			playoffs: !!this.context.playoffs,
+			exhibition: !!this.context.exhibition,
+			neutral: this.neutral,
+			season: this.context.exhibition
+				? undefined
+				: parseSeasonContext(this.context.game),
+			stakes: this.stakes,
+		});
 	}
 
 	// "the rim protector": how the announcer names a player a second time
@@ -928,6 +943,9 @@ export class FlavorSession {
 				`Still level, so it goes to a three-point shootout: ${r} shots for each team's best shooter.`,
 				`The game will now be decided by a three-point shootout with ${r} rounds!`,
 				`Nobody could separate them. A shootout settles it: ${r} threes each, from one shooter per side.`,
+				`Still tied! A three-point shootout will decide it: ${r} shots each.`,
+				`It goes to a shootout: one shooter per team, ${r} threes apiece.`,
+				`Regulation couldn't settle it, so it's a three-point shootout, ${r} rounds.`,
 			]),
 		};
 	}
@@ -943,6 +961,9 @@ export class FlavorSession {
 					`${n} steps up to the line first for ${this.the(t)}.`,
 					`${n} will shoot for ${this.the(t)}; it's on him to set the target.`,
 					`${n} gets the ball for ${this.the(t)} and walks out to the arc.`,
+					`${n} goes first for ${this.the(t)}.`,
+					`${cap(this.the(t))} send ${n} out to shoot first.`,
+					`First up for ${this.the(t)}: ${n}.`,
 				]),
 			};
 		}
@@ -957,6 +978,10 @@ export class FlavorSession {
 						: pickV(rng, [
 								`${n} steps up for ${this.the(t)}. The number to beat is ${target}.`,
 								`${n} answers for ${this.the(t)}, needing ${target + 1} to win and ${target} to keep it going.`,
+								`${n} shoots for ${this.the(t)}; ${target} ties it, ${target + 1} wins it.`,
+								`Now ${n} for ${this.the(t)}, chasing ${target}.`,
+								`${n} has to answer ${target} for ${this.the(t)}.`,
+								`It's on ${n} now: ${target} to match for ${this.the(t)}.`,
 							]),
 		};
 	}
@@ -968,6 +993,10 @@ export class FlavorSession {
 			text: pickV(rng, [
 				`Tied at ${so.made[0]}! Sudden death: they alternate shots until one makes and the other misses.`,
 				"The shootout is tied! Players will alternate shots until there is a winner",
+				`All square at ${so.made[0]}! Sudden death now.`,
+				`Still tied after the rounds, ${so.made[0]} apiece. On to sudden death.`,
+				"Level after the regulation rounds: it's sudden death.",
+				`${so.made[0]} each! One shot at a time from here.`,
 			]),
 		};
 	}
@@ -992,9 +1021,19 @@ export class FlavorSession {
 					" That wins it!",
 					" Ballgame!",
 					" And that's the shootout!",
+					" That's the winner!",
+					" Game over!",
+					" That clinches the shootout!",
 				]);
 			} else if (so.made[t] + left < so.made[other]) {
-				end = pickV(rng, [" And that's the ballgame.", " That ends it."]);
+				end = pickV(rng, [
+					" And that's the ballgame.",
+					" That ends it.",
+					" The shootout is over.",
+					" There's no catching up now.",
+					" That settles it.",
+					" And that's the game.",
+				]);
 			}
 		} else if (so.sudden && t !== so.first && so.made[t] !== so.made[other]) {
 			end =
@@ -1012,6 +1051,9 @@ export class FlavorSession {
 			`Elam Ending! The clock is off: first to ${target} wins.`,
 			`The Elam Ending kicks in. No more clock, the first team to ${target} wins it.`,
 			`Elam Ending activated! First team to ${target} wins.`,
+			`The clock is turned off: the Elam Ending is on, and ${target} wins it.`,
+			`Elam Ending time. First to ${target} takes it.`,
+			`No more clock: the target is ${target}, and the first team there wins.`,
 		]);
 		if (!Number.isFinite(target)) {
 			return { text: intro };
@@ -1152,6 +1194,7 @@ export class FlavorSession {
 		const ev: any = e;
 		const pendingShooter = this.pending?.pid;
 		this.defense.observe(ev);
+		this.c7.observe(ev);
 		let res: FlavorResult | "silent" | undefined;
 
 		switch (e.type) {
@@ -1299,6 +1342,10 @@ export class FlavorSession {
 				"The shot clock malfunctions; play stops while it's reset.",
 				`${someone} loses a shoe and has to stop to put it back on.`,
 				"The scoreboard briefly shows the wrong score; it's fixed during the stoppage.",
+				"A fan's ball lands on the floor during the stoppage; it's cleared off.",
+				"The officials stop to fix a loose net.",
+				"A brief delay while the rim is checked; it's fine.",
+				"The game clock needs a quick reset during the stoppage.",
 			]);
 			res.note = [res.note, odd].filter(Boolean).join(" ");
 		}
@@ -1325,6 +1372,16 @@ export class FlavorSession {
 				female: this.female,
 			});
 		}
+		if (typeof res === "object" && this.c7.active) {
+			const env = this.c7Env(ev, res, score);
+			if (e.type === "jumpBall" && this.period === 1 && !this.c7Tipped) {
+				this.c7Tipped = true;
+				this.c7TipIdx = this.idx;
+				this.c7.tip(new Rng(this.gid, 7_699_999), env);
+			} else {
+				this.c7.check(env);
+			}
+		}
 		if (typeof res === "object" && this.career.active) {
 			this.careerNotes(ev, res);
 		}
@@ -1345,6 +1402,15 @@ export class FlavorSession {
 				run: this.run,
 			});
 		}
+		// content7's career milestones within reach: last, like the career calls (a game without career numbers reads the same up to them)
+		if (typeof res === "object" && this.c7.active) {
+			const env = this.c7Env(ev, res, score);
+			if (this.idx === this.c7TipIdx) {
+				this.c7.careerTip(env);
+			} else {
+				this.c7.careerCheck(env);
+			}
+		}
 		if (typeof res === "object") {
 			this.lastType = e.type;
 			this.lastDunk =
@@ -1364,6 +1430,23 @@ export class FlavorSession {
 			}
 		}
 		return out;
+	}
+
+	private c7Env(ev: any, res: FlavorResult, score: [number, number]) {
+		return {
+			idx: this.idx,
+			ev,
+			res,
+			pl: (pid: number) => this.pl(pid),
+			floor: (t: 0 | 1) => this.floor(t),
+			stat: (pid: number) => this.host.stat(pid),
+			the: (t: 0 | 1) => this.the(t),
+			score,
+			period: this.period,
+			numPeriods: this.numPeriods,
+			clock: Number.isFinite(ev.clock) ? (ev.clock as number) : undefined,
+			run: this.run,
+		};
 	}
 
 	// ---- whose line it is ----
@@ -1542,6 +1625,9 @@ export class FlavorSession {
 						`${top.p.name} leads all scorers with ${top.pts}.`,
 						`${top.p.name} has a game-high ${top.pts} so far.`,
 						`${top.p.name} has been the best player on the floor: ${top.pts} points.`,
+						`${top.p.name} is the top scorer so far with ${top.pts}.`,
+						`Leading the way: ${top.p.name}, ${top.pts} points.`,
+						`${top.pts} for ${top.p.name}, the most of anyone.`,
 					]),
 				);
 			}
@@ -1558,7 +1644,7 @@ export class FlavorSession {
 			const frame = rng.random() < 0.5 ? C4.overtimeFrame(rng, n) : "";
 			const out = [...this.fouledOut].map((pid) => this.pl(pid).name);
 			const fo =
-				out.length > 0 && rng.random() < 0.7 ? C4.fouledOutNote(out) : "";
+				out.length > 0 && rng.random() < 0.7 ? C4.fouledOutNote(rng, out) : "";
 			if (frame || fo) {
 				notes.length = Math.min(notes.length, 1);
 				notes.push([frame, fo].filter(Boolean).join(" "));
@@ -1568,6 +1654,9 @@ export class FlavorSession {
 						`Overtime number ${n}. Legs are heavy on both benches.`,
 						`Another ${otLen}. Hands on knees all around during the break.`,
 						"Into overtime again; the starters look gassed.",
+						`Overtime number ${n}, and the bodies are tired.`,
+						"Another overtime. The trainers are busy with the ice bags.",
+						"Yet another overtime, and both benches look worn out.",
 					]),
 				);
 			} else {
@@ -1576,6 +1665,9 @@ export class FlavorSession {
 						"Nobody could separate them in regulation.",
 						"The building braces for extra basketball.",
 						`${cap(otLen.replace(/ (minutes?)$/, " more $1"))} to settle it.`,
+						"Tied after regulation: overtime it is.",
+						"Overtime, and the fans are on their feet.",
+						"Extra time to decide it.",
 					]),
 				);
 			}
@@ -1612,6 +1704,10 @@ export class FlavorSession {
 				pickV(rng, [
 					`${top.p.name} led all scorers with ${top.pts}.`,
 					`${top.p.name} finished with a game-high ${top.pts} points.`,
+					`${top.pts} points for ${top.p.name}, the most of anyone.`,
+					`The top scorer: ${top.p.name} with ${top.pts}.`,
+					`${top.p.name} paced everyone with ${top.pts}.`,
+					`No one scored more than ${top.p.name}, with ${top.pts}.`,
 				]),
 			);
 		}
@@ -1653,6 +1749,7 @@ export class FlavorSession {
 			}
 			const x = ts[top.p.t];
 			return C4.halftimeLeaders(
+				rng,
 				top.p.name,
 				top.st!.pts,
 				top.st!.trb,
@@ -1666,7 +1763,7 @@ export class FlavorSession {
 				continue;
 			}
 			if (r < 0.75 && x.ast >= 15 && x.fg > 0 && x.ast >= 0.65 * x.fg) {
-				return C4.assistsAtHalf(x.ast, x.fg, this.the(t));
+				return C4.assistsAtHalf(rng, x.ast, x.fg, this.the(t));
 			}
 			if (r >= 0.75 && x.tpa >= 12 && x.tp / x.tpa >= 0.45) {
 				return C4.threesAtHalf(rng, x.tp, x.tpa, this.the(t));
@@ -1732,10 +1829,18 @@ export class FlavorSession {
 					? rr.pick([
 							`There's no love lost between ${this.the(0)} and ${this.the(1)}, and the building knows it.`,
 							`A bitter rivalry renewed: ${this.the(0)} and ${this.the(1)} have been at each other for years.`,
+							`Bad blood tonight: ${this.the(0)} and ${this.the(1)} renew a bitter rivalry.`,
+							`These two don't like each other, and it shows from the opening tip.`,
+							`${cap(this.the(0))} and ${this.the(1)}: one of the league's nastiest rivalries.`,
+							`Expect fireworks: ${this.the(0)} and ${this.the(1)} have plenty of history.`,
 						])
 					: rr.pick([
 							`A rivalry game, and the crowd is loud from the opening tip.`,
 							`${cap(this.the(0))} and ${this.the(1)} always seem to bring out the best in each other.`,
+							`A rivalry matchup tonight, and both teams know it.`,
+							`${cap(this.the(0))} and ${this.the(1)} have a little history.`,
+							`There's always a little extra when ${this.the(0)} and ${this.the(1)} meet.`,
+							`A heated rivalry, and the building is buzzing.`,
 						]);
 			res.note = [res.note, line].filter(Boolean).join(" ");
 		}
@@ -1952,6 +2057,8 @@ export class FlavorSession {
 							`, and ${f.name} is whistled on the play`,
 							`, and the whistle is on ${f.name}`,
 							`, with ${f.name} called for the foul`,
+							`, and ${f.name} gets the foul`,
+							`, and it's a foul on ${f.name}`,
 						]) + ` (${ctx.foulTag})`;
 				} else if (f) {
 					t0 +=
@@ -2069,6 +2176,7 @@ export class FlavorSession {
 					`${cap(this.the(t))} answer from deep.`,
 					`Anything you can do: ${this.the(t)} match that three at the other end.`,
 					"They're trading threes now.",
+					`${cap(this.the(t))} answer three with three.`,
 				]),
 			);
 		}
@@ -2234,6 +2342,9 @@ export class FlavorSession {
 							`${p.name} blocked it at one end; now he finishes at the other.`,
 							`${p.name} turns his own block into a basket.`,
 							`From his block to the other basket: ${p.name} does it all.`,
+							`${p.name} blocks it, runs, and scores.`,
+							`A block and a basket for ${p.name} on the same trip down.`,
+							`${p.name} starts it with the block and finishes it himself.`,
 						])
 					: pickV(rng, [
 							`${possessive(b.name)} block starts the break.`,
@@ -2241,6 +2352,7 @@ export class FlavorSession {
 							`${possessive(b.name)} rejection turns into points the other way.`,
 							`Defense to offense: ${b.name} blocked it, and they run.`,
 							`${b.name} swatted it at one end, and it becomes a basket at the other.`,
+							`The block by ${b.name} gets them running.`,
 						])
 			} ${cap(res.text)}`;
 		}
@@ -2321,6 +2433,9 @@ export class FlavorSession {
 			res.note = pickV(rng, [
 				`${cap(this.the(o))} are warned for delay of game after the basket.`,
 				`Delay-of-game warning on ${this.the(o)}: the ball was knocked away after it went through the net.`,
+				`The officials warn ${this.the(o)} for delay of game.`,
+				`${cap(this.the(o))} get a delay-of-game warning after the basket.`,
+				`A warning for ${this.the(o)}: they slowed the inbound after the basket.`,
 				...(d
 					? [
 							`${d.name} bats the ball away after the make, and ${this.the(o)} get a delay-of-game warning.`,
@@ -2410,6 +2525,7 @@ export class FlavorSession {
 					`${n} catches the lob off the inbound from ${an} and ${dunk ? "throws it down" : "finishes at the rim"}`,
 					`${an} throws the inbound pass toward the rim, and ${n} ${dunk ? "dunks it" : "guides it in"}`,
 					`${n} gets free on the inbound play and ${dunk ? "slams home" : "lays in"} the lob from ${an}`,
+					`${an} finds ${n} at the rim on the inbound, and he ${dunk ? "hammers it home" : "lays it in"}`,
 				]) + "."
 			);
 		}
@@ -2419,6 +2535,8 @@ export class FlavorSession {
 				`${an} lobs the inbound pass, and ${n}'s tip-in attempt rolls off`,
 				`${n} goes up for the inbound lob from ${an} and misses`,
 				`${an} throws the inbound lob to the rim, but ${n} can't finish it`,
+				`${n} can't handle the inbound lob from ${an} at the rim`,
+				`The inbound lob from ${an} is a little off, and ${n} misses`,
 			]) + "."
 		);
 	}
@@ -2432,12 +2550,14 @@ export class FlavorSession {
 					`${n} drains a deep shot from downtown`,
 					`${n} pulls up from deep and hits`,
 					`${n} buries a long two from well out`,
+					`${n} hits from deep, but his foot is on the line: two`,
 				]) + "."
 			: pickV(rng, [
 					`${n}'s deep shot is off the mark`,
 					`${n} misses a long jumper from deep`,
 					`${n}'s deep shot rims out`,
 					`${n} throws up a deep one that falls short`,
+					`${n}'s long two-pointer won't go`,
 					`${n} can't connect on a long two`,
 				]) + ".";
 	}
@@ -2493,7 +2613,7 @@ export class FlavorSession {
 		let ptype: string | undefined;
 		let move: MoveResult | null = null;
 		if (!shooter) {
-			text = `${cap(pickV(rng, [`blocked by ${blocker!.name}`, `${blocker!.name} gets a hand on it`, `${blocker!.name} swats it away`]))}.`;
+			text = `${cap(pickV(rng, [`blocked by ${blocker!.name}`, `${blocker!.name} gets a hand on it`, `${blocker!.name} swats it away`, `${blocker!.name} rejects it`, `${blocker!.name} sends it back`, `${blocker!.name} gets a piece of it`]))}.`;
 		} else if (
 			!blocked &&
 			three &&
@@ -2514,11 +2634,11 @@ export class FlavorSession {
 				false,
 			);
 			if (blocked) {
-				text = `${shooter.name} cuts to the rim for the inbound lob; ${pickV(rng, [`blocked by ${blocker!.name}`, `${blocker!.name} swats it away`])}.`;
+				text = `${shooter.name} cuts to the rim for the inbound lob; ${pickV(rng, [`blocked by ${blocker!.name}`, `${blocker!.name} swats it away`, `${blocker!.name} gets up and blocks it`, `${blocker!.name} reads it and rejects it`, `${blocker!.name} meets him at the rim`, `${blocker!.name} gets a hand on it`])}.`;
 			}
 		} else if (fake) {
 			text = blocked
-				? `${shooter.name} tries a deep shot; ${pickV(rng, [`blocked by ${blocker!.name}`, `${blocker!.name} gets a hand on it`])}.`
+				? `${shooter.name} tries a deep shot; ${pickV(rng, [`blocked by ${blocker!.name}`, `${blocker!.name} gets a hand on it`, `${blocker!.name} contests and blocks it`, `${blocker!.name} gets a piece of it`, `${blocker!.name} swats it`, `${blocker!.name} rejects it`])}.`
 				: this.deepTwo(rng, play, false);
 		} else {
 			if (meta.putback && !blocked) {
@@ -3167,6 +3287,8 @@ export class FlavorSession {
 						`${f.name} is in foul trouble with ${pf}.`,
 						`${f.name} now has ${pf} fouls.`,
 						`Foul trouble for ${f.name}: that's ${pf}.`,
+						`${pf} fouls on ${f.name} now.`,
+						`${f.name} picks up number ${pf}.`,
 					]),
 				);
 			}
@@ -3634,12 +3756,27 @@ export class FlavorSession {
 					? pickV(rng, [
 							`${cap(this.the(t))} led by ${had}. It's down to ${now}.`,
 							`${cap(aNum(had))} ${had}-point lead has become ${now}, and the coach has seen enough.`,
+							`What was ${aNum(had)} ${had}-point lead is down to ${now}. Time to regroup.`,
+							`${cap(this.the(t))} were up ${had}; now it's ${now}, and they need a breather.`,
+							`The lead was ${had}. It's ${now} now, and the coach wants to stop the bleeding.`,
+							`Up ${had} earlier, up just ${now} now: timeout.`,
 						])
 					: now === 0
-						? `${cap(this.the(t))} led by ${had}; it's tied now.`
+						? pickV(rng, [
+								`${cap(this.the(t))} led by ${had}; it's tied now.`,
+								`${cap(aNum(had))} ${had}-point lead, gone: it's all even.`,
+								`${cap(this.the(t))} were up ${had}, and now it's tied.`,
+								`From ${had} up to a tie game: the coach needs to stop this.`,
+								`All of that ${had}-point lead is gone.`,
+								`${cap(this.the(t))} have let ${aNum(had)} ${had}-point lead slip to a tie.`,
+							])
 						: pickV(rng, [
 								`${cap(this.the(t))} led by ${had} and now trail by ${-now}.`,
 								`From up ${had} to down ${-now}: the coach needs answers.`,
+								`${cap(this.the(t))} were up ${had}; now they're down ${-now}.`,
+								`${cap(aNum(had))} ${had}-point lead has turned into ${aNum(-now)} ${-now}-point deficit.`,
+								`The lead was ${had}. Now ${this.the(t)} trail by ${-now}.`,
+								`${cap(this.the(t))} blew ${aNum(had)} ${had}-point lead and are behind by ${-now}.`,
 							]);
 		}
 		return res;
@@ -4126,6 +4263,9 @@ export class FlavorSession {
 				`That's 10 in the ${which} for ${p.name}.`,
 				`${p.name} has 10 in the ${which} already.`,
 				`${p.name} is taking over this ${which}: 10 points and counting.`,
+				`10 points in the ${which} for ${p.name}.`,
+				`${p.name} is up to 10 in the ${which}.`,
+				`Double figures in the ${which} alone for ${p.name}.`,
 			]);
 		} else if (qp >= 15 && qp - pts < 15 && rng.random() < 0.7) {
 			// content4: a quarter high, "16 in the third quarter alone"
@@ -4191,6 +4331,10 @@ export class FlavorSession {
 					pickV(rng, [
 						`${p.name} ties it${when} to force overtime.`,
 						`That sends it to overtime${when}.`,
+						`${p.name} sends it to overtime${when}!`,
+						`We're going to overtime: ${p.name} ties it${when}.`,
+						`${p.name} forces overtime${when}.`,
+						`${p.name} ties it${when}: overtime!`,
 					]),
 				);
 			} else if (
@@ -4205,8 +4349,19 @@ export class FlavorSession {
 						? pickV(rng, [
 								`${p.name} has the game-winner${when}!`,
 								`That's the game-winner${when}.`,
+								`${p.name} wins it${when}!`,
+								`Game-winner${when} from ${p.name}!`,
+								`${p.name} puts it away${when}!`,
+								`${p.name} delivers the winner${when}!`,
 							])
-						: `That puts ${this.the(t)} ahead for good.`,
+						: pickV(rng, [
+								`That puts ${this.the(t)} ahead for good.`,
+								`${cap(this.the(t))} take the lead, and they won't give it back.`,
+								`That's the basket that wins it for ${this.the(t)}.`,
+								`${cap(this.the(t))} go in front for good.`,
+								`The lead goes to ${this.the(t)}, and it stays there.`,
+								`${p.name} puts ${this.the(t)} ahead to stay.`,
+							]),
 				);
 				if (when === " at the buzzer") {
 					this.buzzerWinner = true;
@@ -4238,6 +4393,9 @@ export class FlavorSession {
 						`That might be the dagger, and ${this.the(t)} lead by ${marginAfter}.`,
 						`${p.name} with the dagger. It's ${aNum(marginAfter)} ${marginAfter}-point game.`,
 						`That's a two-possession game now, ${score[t]}-${score[opp]}.`,
+						`${p.name} with the backbreaker: ${this.the(t)} up ${marginAfter}.`,
+						`That could be the one that does it: ${this.the(t)} by ${marginAfter}.`,
+						`Dagger from ${p.name}, and it's ${score[t]}-${score[opp]}.`,
 					]),
 				);
 			}
@@ -4490,6 +4648,9 @@ export class FlavorSession {
 						`${short} already has 20, and it's still the first half.`,
 						`20 points before halftime for ${short}.`,
 						`${short} has 20 and there's still time left in the half.`,
+						`${short} is at 20 already, in the first half.`,
+						`A big first half for ${short}: 20 points and counting.`,
+						`${short} gets to 20 before the break.`,
 					]),
 				);
 			} else if (before.BLK < 5 && now.BLK >= 5) {
@@ -4498,6 +4659,9 @@ export class FlavorSession {
 						`That's 5 blocks for ${short}.`,
 						`${short} is protecting the rim: 5 blocks now.`,
 						`Block number 5 for ${short}.`,
+						`${short} has 5 blocks now.`,
+						`Five rejections for ${short} tonight.`,
+						`${short} keeps swatting: that's 5.`,
 					]),
 				);
 			} else if (before.STL < 5 && now.STL >= 5) {
@@ -4506,6 +4670,9 @@ export class FlavorSession {
 						`That's 5 steals for ${short}.`,
 						`${short} has 5 steals already.`,
 						`${short} has his hands in everything: 5 steals.`,
+						`Five steals for ${short}.`,
+						`Steal number 5 for ${short}.`,
+						`${short} keeps taking it away: 5 steals now.`,
 					]),
 				);
 			} else if (before.AST < 10 && now.AST >= 10 && notes.length === 0) {
@@ -4514,6 +4681,9 @@ export class FlavorSession {
 						`That's 10 assists for ${short}.`,
 						`${short} reaches double figures in assists.`,
 						`Assist number 10 for ${short}.`,
+						`${short} has 10 assists now.`,
+						`Double-digit assists for ${short}.`,
+						`10 dimes for ${short}.`,
 					]),
 				);
 			} else if (before.REB < 15 && now.REB >= 15 && notes.length === 0) {
@@ -4521,6 +4691,10 @@ export class FlavorSession {
 					pickV(rng, [
 						`That's 15 rebounds for ${short}.`,
 						`${short} is cleaning the glass: 15 boards.`,
+						`${short} has 15 rebounds now.`,
+						`Rebound number 15 for ${short}.`,
+						`15 boards for ${short} tonight.`,
+						`${short} is up to 15 rebounds.`,
 					]),
 				);
 			}
@@ -4700,6 +4874,15 @@ export class FlavorSession {
 	// For tests: the defense calls made so far
 	defenseCalls() {
 		return this.defense.calls;
+	}
+
+	// For tests: the content7 calls made so far (careerCalls: the ones from career numbers)
+	c7Calls() {
+		return this.c7.calls;
+	}
+
+	c7CareerCalls() {
+		return this.c7.careerCalls;
 	}
 
 	debugLog() {

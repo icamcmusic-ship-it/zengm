@@ -352,6 +352,12 @@ const MILESTONES: Record<(typeof TOTAL_STATS)[number], number[]> = {
 	tp: [500, 1000, 1500, 2000, 2500, 3000, 3500, 4000],
 };
 
+// The next round number a career total reaches (content7.ts: a milestone within reach), undefined past the last one
+export const nextCareerMilestone = (
+	stat: (typeof TOTAL_STATS)[number],
+	total: number,
+): number | undefined => MILESTONES[stat].find((m) => m > total);
+
 const LABEL: Record<CareerStat, [string, string]> = {
 	pts: ["point", "points"],
 	trb: ["rebound", "rebounds"],
@@ -379,6 +385,9 @@ const TIE_HIGH: T1[] = [
 	(n, v, what) => `${n} matches his career high with ${v} ${what}.`,
 	(n, v, what) => `${v} ${what} for ${n}, equaling his career best.`,
 	(n, v, what) => `${n} is level with his career high of ${v} ${what}.`,
+	(n, v, what) => `${v} ${what}: ${n} has tied his career best.`,
+	(n, v, what) => `${n} gets back to his career high: ${v} ${what}.`,
+	(n, v, what) => `Another ${v} ${what} night for ${n}, tying his career high.`,
 ];
 const NEW_SEASON: T1[] = [
 	(n, v, what) => `That's a season high for ${n}: ${v} ${what}.`,
@@ -386,11 +395,16 @@ const NEW_SEASON: T1[] = [
 	(n, v, what) => `${v} ${what} for ${n}, his most in a game this season.`,
 	(n, v, what) => `${n} hasn't had this many all season: ${v} ${what}.`,
 	(n, v, what) => `Make it ${v} ${what} for ${n}, his best of the season.`,
+	(n, v, what) => `${n} tops his season best: ${v} ${what}.`,
+	(n, v, what) => `His most ${what} this season: ${v} for ${n}.`,
 ];
 const TIE_SEASON: T1[] = [
 	(n, v, what) => `That ties ${n}'s season high: ${v} ${what}.`,
 	(n, v, what) => `${n} matches his season high with ${v} ${what}.`,
 	(n, v, what) => `${v} ${what} for ${n}, equaling his best of the season.`,
+	(n, v, what) => `${n} is back to his season high: ${v} ${what}.`,
+	(n, v, what) => `${v} ${what} for ${n}, his most this season, matched.`,
+	(n, v, what) => `${n} ties his season best with ${v} ${what}.`,
 ];
 const AWAY: ((n: string, d: number, high: number) => string)[] = [
 	(n, d, high) => `${n} is ${d} away from his career high of ${high}.`,
@@ -398,22 +412,35 @@ const AWAY: ((n: string, d: number, high: number) => string)[] = [
 	(n, d, high) =>
 		`Keep an eye on ${n}: his career high is ${high}, and he's ${d} short of it.`,
 	(n, d, high) => `${d} more and ${n} ties his career best of ${high}.`,
+	(n, d, high) =>
+		`${n} is closing in on his career high of ${high}: ${d} to go.`,
+	(n, d, high) => `Career-high watch: ${n} is ${d} shy of ${high}.`,
+	(n, d, high) => `${n} is within ${d} of the most he has ever had, ${high}.`,
 ];
 const MILESTONE: ((n: string, m: string, what: string) => string)[] = [
 	(n, m, what) => `That gives ${n} ${m} career ${what}.`,
 	(n, m, what) => `${n} reaches ${m} career ${what}.`,
 	(n, m, what) => `A milestone for ${n}: ${m} career ${what}.`,
 	(n, m, what) => `And with that, ${n} has ${m} ${what} for his career.`,
+	(n, m, what) => `${m} career ${what} for ${n} now.`,
+	(n, m, what) => `${n} crosses ${m} ${what} for his career.`,
+	(n, m, what) => `That makes ${m} career ${what} for ${n}.`,
 ];
 const MILESTONE_PTS: ((n: string, m: string, how: string) => string)[] = [
 	(n, m, how) => `That ${how} gives ${n} ${m} career points.`,
 	(n, m, how) => `With that ${how}, ${n} reaches ${m} points for his career.`,
 	(n, m, how) => `That ${how} puts ${n} in the ${m}-point club.`,
+	(n, m, how) => `${n} gets to ${m} career points with that ${how}.`,
+	(n, m, how) => `A milestone ${how}: ${n} now has ${m} career points.`,
+	(n, m, how) => `That ${how} is a big one for ${n}: ${m} career points.`,
 ];
 const FIRST_TD: ((n: string) => string)[] = [
 	(n) => `That's the first triple-double of ${n}'s career.`,
 	(n) => `A first career triple-double for ${n}.`,
 	(n) => `${n} has never had a triple-double before tonight.`,
+	(n) => `${n} gets the first triple-double of his career.`,
+	(n) => `Career triple-double number one for ${n}.`,
+	(n) => `${n} has done it for the first time: a triple-double.`,
 ];
 const FIRST_POINTS_ROOKIE: ((n: string) => string)[] = [
 	(n) =>
@@ -421,10 +448,16 @@ const FIRST_POINTS_ROOKIE: ((n: string) => string)[] = [
 	(n) => `The rookie is on the board: the first points of ${n}'s career.`,
 	(n) => `${n} has his first career points. He'll want to keep that ball.`,
 	(n) => `Welcome to the league: the first career points for ${n}.`,
+	(n) => `The rookie ${n} scores for the first time in his career.`,
+	(n) => `First career bucket for the rookie, ${n}.`,
 ];
 const FIRST_POINTS: ((n: string) => string)[] = [
 	(n) => `Those are the first points of ${n}'s career.`,
 	(n) => `${n} has his first career points.`,
+	(n) => `${n} is on the board for his career.`,
+	(n) => `The first points of ${n}'s career are in the books.`,
+	(n) => `${n} gets his first career basket.`,
+	(n) => `First career points for ${n}.`,
 ];
 
 // Every line this layer can write, with "\u0001" for the name and 7s for the numbers: for tests

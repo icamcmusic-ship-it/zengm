@@ -3,7 +3,7 @@
 // (Euro steps, spin moves, crossovers and ankle-breakers, pump fakes, up-and-unders). None of it is in the sim's events: it is derived from
 // the play the sim logged (zone, assist, who was on the floor) and the players' ratings, and picked with the session's seeded generator,
 // so it can only change the words, never the game. Also: what kind of turnover, steal or rebound a line describes, for the top plays.
-import { pickW, usedWithin } from "./variety.ts";
+import { pickW, unused, usedWithin } from "./variety.ts";
 import type { Rng } from "./rng.ts";
 import { archetypeOf } from "./calls.ts";
 import { TIER, cap, gate, poss, type FPlayer } from "./types.ts";
@@ -575,7 +575,11 @@ export const signatureMove = (
 			{ def: true },
 		);
 	}
-	const x = pickW(rng, freshOnly(rows));
+	// (round 7: a move like this is worded once a game, not again after 150 picks)
+	const x = pickW(
+		rng,
+		rows.filter((r): r is Row => !!r && unused(r[1])),
+	);
 	if (!x) {
 		return null;
 	}
@@ -1253,6 +1257,27 @@ const isoSet = (
 			"isolation",
 		],
 		[0.5, `${n} waves his teammates through and isolates up top.`, "isolation"],
+		// round 7: more of the same clear-out, at the weights above (every one says isolation, one-on-one or a clear-out)
+		[0.7, `${Off} clear out the strong side for ${n}.`, "isolation"],
+		[
+			0.7,
+			`${Off} clear out, and ${n} has room to work one-on-one.`,
+			"isolation",
+		],
+		[0.6, `${n} isolates at the top of the floor.`, "isolation"],
+		[0.6, `${Off} clear a side, and ${n} goes one-on-one.`, "isolation"],
+		[0.6, `${n} goes into isolation on the right wing.`, "isolation"],
+		[0.5, `${n} isolates from the top of the arc.`, "isolation"],
+		[0.6, `${n} takes his man one-on-one from the top.`, "isolation"],
+		[0.5, `An isolation for ${n}; the other four clear out.`, "isolation"],
+		[0.6, `${Off} clear out the lane for ${n}.`, "isolation"],
+		[0.5, `${n} gets an empty side and isolates.`, "isolation"],
+		[0.6, `${n} isolates on the left side.`, "isolation"],
+		[
+			0.5,
+			`${Off} put the ball in ${poss(n)} hands and clear out.`,
+			"isolation",
+		],
 	];
 	// (a handler who lives on his dribble, a shooter who lives on his jumper)
 	if (o.p.R.drb >= 65) {
@@ -1294,6 +1319,17 @@ const isoSet = (
 			],
 			[0.7, `Everybody clears out: it's ${n} against ${D.name}.`, "isolation"],
 			[0.6, `${n} gets ${D.name} on an island.`, "isolation"],
+			// round 7
+			[0.7, `${n} isolates against ${D.name} up top.`, "isolation"],
+			[0.6, `${n} sizes up ${D.name} on the wing.`, "isolation"],
+			[
+				0.5,
+				`It's ${n} one-on-one with ${D.name}, and everyone else clears out.`,
+				"isolation",
+			],
+			[0.7, `${n} goes to work one-on-one against ${D.name}.`, "isolation"],
+			[0.5, `${n} sizes up ${D.name} from the left side.`, "isolation"],
+			[0.6, `The floor clears out for ${n} against ${D.name}.`, "isolation"],
 		);
 		if (jumper) {
 			rows.push([

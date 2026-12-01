@@ -16,6 +16,12 @@ export const PBP_STAKES_MARKER = 9102;
 // Then, when any player is back from an injury tonight, PBP_RETURNS_MARKER, how many, and for each [pid, team games missed, body part
 // (common/injuryBodyPart.ts INJURY_BODY_PARTS index)] (loadTeams.ts pbpReturn; story.ts parseReturns)
 export const PBP_RETURNS_MARKER = 9103;
+// Then PBP_SEASON_MARKER and, for the home team and then the away team: [clinched (0 nothing, 1 eliminated, 2 play-in, 3 playoffs, 4 a bye,
+// 5 the top seed), regular season games left, hype (0-100)] as [clinch home, clinch away, left home, left away, hype home, hype away], then
+// the playoff round (1 = the first round, 0 = not a playoff series) and the number of playoff rounds (common/pbpFlavor/content7.ts
+// parseSeasonContext)
+export const PBP_SEASON_MARKER = 9104;
+const CLINCH_CODE: Record<string, number> = { o: 1, w: 2, x: 3, y: 4, z: 5 };
 
 export const setPbpGameContext = async (
 	schedule: readonly {
@@ -37,6 +43,8 @@ export const setPbpGameContext = async (
 		tied?: number;
 		otl?: number;
 		streak: number;
+		clinchedPlayoffs?: string;
+		hype?: number;
 	}[] = [];
 	try {
 		rows = (await idb.cache.teamSeasons.indexGetAll("teamSeasonsBySeasonTid", [
@@ -53,6 +61,28 @@ export const setPbpGameContext = async (
 	};
 	const byTid = new Map(rows.map((r) => [r.tid, r]));
 	const stakes = await loadStakes(season, playoffs);
+	// the playoff round going on, and how many there are (content7: a series a minute from ending names what is at stake)
+	let round = 0;
+	let numRounds = 0;
+	if (playoffs) {
+		try {
+			const ps = await idb.cache.playoffSeries.get(season);
+			numRounds = g.get("numGamesPlayoffSeries", season).length;
+			round = Math.max(0, (ps?.currentRound ?? -1) + 1);
+		} catch (error) {
+			console.error(error);
+		}
+	}
+	const numGames = g.get("numGames");
+	const seasonOf = (tid: number) => {
+		const r = byTid.get(tid);
+		const gp = r ? r.won + r.lost + (r.tied ?? 0) + (r.otl ?? 0) : numGames;
+		return {
+			clinch: CLINCH_CODE[r?.clinchedPlayoffs ?? ""] ?? 0,
+			left: playoffs ? 0 : Math.max(0, Math.min(1000, numGames - gp)),
+			hype: Math.max(0, Math.min(100, Math.round(100 * (r?.hype ?? 0.5)))),
+		};
+	};
 	const active = rows;
 	const contextOf = (tid: number, neutral: boolean): number[] | undefined => {
 		const r = byTid.get(tid);
@@ -108,6 +138,19 @@ export const setPbpGameContext = async (
 			if (returns.length > 0) {
 				home.pbpGame.push(PBP_RETURNS_MARKER, returns.length / 3, ...returns);
 			}
+			const sh = seasonOf(matchup.homeTid);
+			const sa = seasonOf(matchup.awayTid);
+			home.pbpGame.push(
+				PBP_SEASON_MARKER,
+				sh.clinch,
+				sa.clinch,
+				sh.left,
+				sa.left,
+				sh.hype,
+				sa.hype,
+				Math.min(1000, round),
+				Math.min(1000, numRounds),
+			);
 		}
 		// Who has played for the other team (loadTeams: pbpTids, the other teams of his regular season stats rows)
 		for (const [t, other] of [
