@@ -2803,6 +2803,30 @@ User report: too many prospects had tiny scoring and usage lines in college (and
 | Overseas picks 1-30                                                                           | 2.7 / 6.6 / 10.8, 24%, 15.0, 15% | 6.3 / 9.4 / 14.5, 28%, 19.9, 47%  |
 | Overseas picks 31-60                                                                          | 1.8 / 4.0 / 10.2, 23%, 11.6, 13% | 4.7 / 8.1 / 11.5, 26%, 18.6, 25%  |
 
+### College stats round 4: second-rounders by the actual draft
+
+User report: second-rounders and some first-rounders still had weak NCAA lines. Round 3 measured by value rank; this round measures by **actual draft slot** (new leagues with default settings, the AI draft of the current class, 12 seeds: `src/worker/core/draft/colstatsDraftees.script.test.ts`, run with `COLSTATS_DRAFT=1`).
+
+- **Root cause:** role read `zTalent + 0.5 × (zPot − zClass)`, a fixed half-and-half of ovr and pot. Draft order follows player value, which blends ovr and pot **by age** (`valueCombineOvrPot`: 70% pot at 19, 60% at 21-22). Most second-round NCAA picks with bad lines were 19-year-old freshmen with ovr around 20-25 and pot in the 50s, picked on upside: half-and-half put them well below the class middle (about 20-23 minutes, 18-23% usage, 6-8 points), while older 22-year-old seniors with no upside who went undrafted read as the class middle. Usage was also 60% the usage composite of his ratings, which is low for a raw prospect whatever his stock. The bigger class (90, with nerfed extras) and noisy AI drafting were not the cause: class z-scores barely move, and the AI's picks are within about 6 value ranks of value order.
+- **Fix** (`generate.ts`): role reads his stock as value ranks it: `zRole = zTalent + (zValue − zClass) + 0.3` (`ROLE_STOCK_WEIGHT` 1, `ROLE_SHIFT`), where `zValue` is the class z of `w(age) × pot + (1 − w(age)) × ovr` (the value weights). In `season.ts` usage is 40% the ratings composite and 60% role (was 60/40), in `simulateSeason` and `expectedRole` both. Efficiency and counting stats still read `zTalent`. Class medians move little (NCAA median 26.5 → 26.7 mpg, 12.5 → 13.2 ppg).
+- **Existing leagues:** `COLLEGE_STATS_VERSION` 7, `COLLEGE_STATS_VERSION_BASE` 6 (past 5, so sub-ratings stats under round 3 are remade too): undrafted prospects' generated stats are remade once.
+- **Tests:** pinned hashes in `paths.test.ts`; the other thresholds (`generate.test.ts`, `collegeStatsUiPath.test.ts`, calibration) still hold.
+
+Real NCAA draftee norms for comparison (from memory, approximate): most first-rounders 12-20 ppg as a primary option (one-and-done freshmen ~10-14), most second-rounders 10-17, almost none under ~7 except raw young bigs and internationals.
+
+| Draft-year line by actual slot (12 leagues), ppg p10 / p50 / p90, mpg p50, usage p50, TS p50, double figures, bad (<8 ppg or <20 mpg) | Before                                       | After                                         |
+| ------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- | --------------------------------------------- |
+| NCAA 1-10                                                                                                                             | 13.8 / 17.8 / 23.3, 31.3, 29%, .595, 97%, 0% | 14.7 / 18.9 / 22.3, 32.4, 30%, .582, 100%, 0% |
+| NCAA 11-30                                                                                                                            | 10.9 / 14.7 / 20.2, 28.9, 27%, .581, 92%, 2% | 11.3 / 14.9 / 20.7, 29.6, 29%, .571, 97%, 0%  |
+| NCAA 31-45                                                                                                                            | 7.3 / 12.2 / 18.2, 25.9, 26%, .579, 72%, 14% | 9.4 / 13.2 / 17.1, 27.2, 26%, .564, 84%, 0%   |
+| NCAA 46-60                                                                                                                            | 7.6 / 11.3 / 17.8, 25.1, 25%, .558, 69%, 14% | 8.6 / 12.7 / 18.1, 25.8, 25%, .553, 73%, 6%   |
+| NCAA undrafted                                                                                                                        | 6.0 / 10.3 / 16.4, 23.9, 23%, .546, 52%, 32% | 5.9 / 9.8 / 15.7, 22.7, 24%, .556, 47%, 35%   |
+| Overseas 1-10                                                                                                                         | 8.2 / 12.6 / 18.0, 23.8, 28%, .592, 70%, 24% | 8.7 / 13.7 / 17.7, 24.0, 30%, .592, 76%, 24%  |
+| Overseas 31-60                                                                                                                        | 5.9 / 10.3 / 14.9, 22.4, 25%, .568, 55%, 35% | 6.4 / 10.7 / 15.5, 22.6, 27%, .566, 60%, 28%  |
+| Overseas undrafted                                                                                                                    | 4.8 / 8.3 / 12.4, 19.9, 23%, .549, 27%, 57%  | 4.2 / 7.7 / 11.4, 19.1, 23%, .538, 21%, 65%   |
+
+The remaining low second-round lines are mostly raw 19-year-old bigs and teenagers at top European clubs (youth minute caps), as in real drafts.
+
 ### Prospect careers: transfers, redshirts, recruiting, unusual prospects
 
 Part of _College & Overseas Stats_ (no toggle of its own): everything here is made when a class's college stats are generated, and is biography built around the ratings a prospect already has. Nothing reads back into ratings, age, value or how draft classes are generated for the pro game.

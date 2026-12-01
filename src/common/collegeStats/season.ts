@@ -21,8 +21,11 @@ const subDev = (ratings: Ratings, key: string) =>
 // (COLLEGE_STATS_VERSION_BASE), and turning it on remakes undrafted prospects' stats once
 // 4 (5 with sub-ratings): role (minutes and usage) reads draft stock (ovr and pot, zRole) and a class-average prospect, nearly always
 // a draftee, is a starter rather than a 22 minute bench player, so draftees score like real NCAA draftees
-export const COLLEGE_STATS_VERSION = 5;
-export const COLLEGE_STATS_VERSION_BASE = 4;
+// 6 (7 with sub-ratings): role reads his stock as player value ranks it (age-weighted ovr/pot, generate.ts) and usage leans more on
+// that role, so second-rounders (often raw freshmen drafted on upside) are starters and undrafted prospects carry the low lines.
+// BASE skips past 5 so stats made with sub-ratings under the previous model are remade too
+export const COLLEGE_STATS_VERSION = 7;
+export const COLLEGE_STATS_VERSION_BASE = 6;
 
 // Division I averages (modern era), per team game
 export const PACE = 68; // possessions
@@ -248,7 +251,7 @@ export const expectedRole = ({
 		(composite(ratings, "usage") - TYPICAL.usage) / TYPICAL.usageSd;
 	const usgRaw =
 		USG_BASE +
-		0.044 * (0.6 * zUsage + 0.4 * zRole + usageShift) +
+		0.044 * (0.4 * zUsage + 0.6 * zRole + usageShift) +
 		0.0045 * (c - 1.5);
 	const usg = clamp(
 		usgRaw > 0.29 ? 0.29 + 0.55 * (usgRaw - 0.29) : usgRaw,
@@ -488,7 +491,7 @@ export const simulateSeason = (ctx: SeasonContext): CollegeSeason => {
 	// Usage: the share of his team's scoring chances he finishes while on the floor
 	const usageComp = composite(ratings, "usage");
 	const zUsage = (usageComp - TYPICAL.usage) / TYPICAL.usageSd;
-	const zU = 0.6 * zUsage + 0.4 * zRole + (ctx.usageShift ?? 0);
+	const zU = 0.4 * zUsage + 0.6 * zRole + (ctx.usageShift ?? 0);
 	const usgRaw =
 		USG_BASE +
 		(proEnv?.usageShift ?? 0) +

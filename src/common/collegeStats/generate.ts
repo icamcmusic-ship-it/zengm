@@ -143,8 +143,27 @@ export const getClassIndexForStock = (
 
 // How far above the class average (in class standard deviations) a prospect's stock can be in a season he came back after: higher, and he would have declared then
 export const STAY_CAP = 0.55;
-// How much of his upside (class z of pot minus class z of ovr) his role (minutes, usage) reads
-const ROLE_POT_WEIGHT = 0.5;
+// His role (minutes, usage) reads his draft stock the way teams value him (player value: ovr and pot blended by age, pot weighing most
+// for the youngest), as a class z: ROLE_STOCK_WEIGHT of the way from his talent now to that stock. A raw 19-year-old who goes in the
+// second round on upside is a starter for his college team, an older prospect with no upside who goes undrafted is not the focal point.
+// ROLE_SHIFT keeps a class-average prospect where he was (the old pot z carried a prior offset of about this much)
+const ROLE_STOCK_WEIGHT = 1;
+const ROLE_SHIFT = 0.3;
+// Share of pot in a draft prospect's value by age (worker/core/player/valueCombineOvrPot.ts)
+const valuePotShare = (age: number) =>
+	age <= 19
+		? 0.7
+		: age <= 20
+			? 0.65
+			: age <= 22
+				? 0.6
+				: age <= 23
+					? 0.55
+					: 0.45;
+const stockValue = (p: { ovr: number; pot: number; age: number }) => {
+	const w = valuePotShare(p.age);
+	return w * Math.max(p.pot, p.ovr) + (1 - w) * p.ovr;
+};
 
 export const getClassStats = (prospects: CollegeProspect[]) => {
 	// A small class can't tell what's typical, so it leans on a prior
@@ -170,6 +189,7 @@ export const getClassStats = (prospects: CollegeProspect[]) => {
 type ClassContext = {
 	classStats: { mean: number; sd: number };
 	potStats: { mean: number; sd: number };
+	valueStats: { mean: number; sd: number };
 	pathwayKeys: Set<string>;
 	classRoutes: Map<string, ClassRoute>;
 };
@@ -185,6 +205,9 @@ const getClassContext = (
 		potStats: getClassStats(
 			classProspects.map((p) => ({ ...p, ovr: p.pot + POT_PRIOR_SHIFT })),
 		),
+		valueStats: getClassStats(
+			classProspects.map((p) => ({ ...p, ovr: stockValue(p) })),
+		),
 		pathwayKeys,
 		classRoutes: getClassRoutes(classProspects, options, pathwayKeys),
 	};
@@ -197,7 +220,7 @@ const getClassContext = (
 const planProspects = (
 	prospects: CollegeProspect[],
 	options: GenerateOptions,
-	{ classStats, potStats, pathwayKeys, classRoutes }: ClassContext,
+	{ classStats, potStats, valueStats, pathwayKeys, classRoutes }: ClassContext,
 ) => {
 	const { seed, draftYear } = options;
 	const priorSeasons = options.priorSeasons ?? true;
@@ -208,6 +231,11 @@ const planProspects = (
 		const zClass = clamp((p.ovr - classStats.mean) / classStats.sd, -2.5, 2.5);
 		const zPot = clamp((p.pot - potStats.mean) / potStats.sd, -2.5, 2.5);
 		const zStock = 0.4 * zClass + 0.6 * zPot;
+		const zValue = clamp(
+			(stockValue(p) - valueStats.mean) / valueStats.sd,
+			-2.5,
+			2.5,
+		);
 		const classRng = new Rng(`${seed}|${draftYear}|${p.key}|class`);
 		const plan = planCareer(p, school, {
 			seed,
@@ -248,8 +276,9 @@ const planProspects = (
 				backProject(p.ratings, k, p.age),
 				year.lag + stayLag,
 			);
-			// His role reads his stock: upside the ratings don't show yet (pot over ovr) earns minutes and shots too
-			const zRole = zTalent + ROLE_POT_WEIGHT * (zPot - zClass);
+			// His role reads his stock: upside the ratings don't show yet earns minutes and shots too
+			const zRole =
+				zTalent + ROLE_STOCK_WEIGHT * (zValue - zClass) + ROLE_SHIFT;
 			years.push({ year, zTalent, zRole, ratings });
 			if (teams && !p.linked && isTeamSchool(year.school)) {
 				const expected = expectedRole({
