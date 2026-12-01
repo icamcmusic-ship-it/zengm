@@ -88,6 +88,25 @@ export const BI = {
 	steadyHand: I.steadyHand!,
 	coachOnTheFloor: I.coachOnTheFloor!,
 	bigStage: I.bigStage!,
+	// The fifth set (situations no badge read)
+	rollFinisher: I.rollFinisher!,
+	backdoorCutter: I.backdoorCutter!,
+	postSpin: I.postSpin!,
+	mismatchExpert: I.mismatchExpert!,
+	bodyControl: I.bodyControl!,
+	difficultShots: I.difficultShots!,
+	trailer: I.trailer!,
+	ripThrough: I.ripThrough!,
+	handoffHub: I.handoffHub!,
+	gravity: I.gravity!,
+	clutchStopper: I.clutchStopper!,
+	chaseDown: I.chaseDown!,
+	menace: I.menace!,
+	verticality: I.verticality!,
+	transitionStopper: I.transitionStopper!,
+	looseBallHound: I.looseBallHound!,
+	ironMan: I.ironMan!,
+	iceWater: I.iceWater!,
 };
 
 // Effects at Hall of Fame tier (make probability points unless noted)
@@ -228,6 +247,44 @@ export const BADGE_SIM = {
 	coachOnTheFloor: 0.004,
 	// His make probability in playoff games (not in the cap, centered like Clutch Gene)
 	bigStage: 0.012,
+	// The fifth set: each in a situation the sim models that no other badge reads (a holder of one mostly holds others, so small)
+	// His assisted finishes at the rim that are not cuts (the roll, the lob: with Shot Zones off, every assisted finish)
+	rollFinisher: 0.012,
+	// His cuts (Shot Zones' cut sub-zone, so only with Shot Zones on)
+	backdoorCutter: 0.02,
+	// Relative: his shooting fouls drawn on missed post-ups
+	postSpin: 0.2,
+	// His make on post-ups against a smaller man and on his own drives past a slower one (Matchup Defense's size and speed mismatches)
+	mismatchExpert: 0.015,
+	// Relative: the chance his drives and post-ups end in a charge (fewer)
+	bodyControl: 0.3,
+	// His make on heavily contested shots (Game flow's contest levels)
+	difficultShots: 0.02,
+	// His threes in transition
+	trailer: 0.02,
+	// Relative: his shooting fouls drawn on missed jumpers
+	ripThrough: 0.2,
+	// The passer of an assisted shot the shooter created himself (the handoff or re-screen into his drive or pull-up)
+	handoffHub: 0.012,
+	// His teammates' make on drives and post-ups (the best Gravity among the four others on the floor)
+	gravity: 0.006,
+	// His man's make in clutch time (times the clutch weight, like Clutch Gene; or, without matchups, the defense's average)
+	clutchStopper: 0.015,
+	// Relative: the block chance on every shot in transition (the defense's best on the floor)
+	chaseDown: 0.25,
+	// Relative: the opponents' turnovers (the defense's best on the floor; with the offense's turnover badges and traits, within
+	// TOV_STACK_CAP)
+	menace: 0.04,
+	// Relative: the opponents' shooting fouls on missed shots at the rim and their and-ones (the defense's best on the floor, fewer)
+	verticality: 0.12,
+	// Relative: the opponents' fast-break chance after their defensive rebound (the best on the floor of the team that missed, fewer)
+	transitionStopper: 0.15,
+	// A blocked ball still in play: his team's chance to recover it (the best on the floor, either end)
+	looseBallHound: 0.04,
+	// Relative: his injury rate in games (fewer)
+	ironMan: 0.25,
+	// His free throw probability in clutch time (times the clutch weight)
+	iceWater: 0.03,
 	// A shot's total badge make effect is at most this, either way
 	cap: 0.045,
 	// A shot's player traits plus badges make effect (his form, shot discipline, clutch, big game, competitiveness, screens, and every
@@ -277,6 +334,24 @@ export const maxScale = (players: readonly WithTiers[], i: number) => {
 	return best;
 };
 
+/** The best scale for a badge among some players other than one (his teammates on the floor). */
+export const maxOtherScale = (
+	players: readonly WithTiers[],
+	other: WithTiers,
+	i: number,
+) => {
+	let best = 0;
+	for (const p of players) {
+		if (p !== other) {
+			const s = tierScale(p, i);
+			if (s > best) {
+				best = s;
+			}
+		}
+	}
+	return best;
+};
+
 /** The mean scale for a badge among some players. */
 export const meanScale = (players: readonly WithTiers[], i: number) => {
 	if (players.length === 0) {
@@ -292,6 +367,10 @@ export const meanScale = (players: readonly WithTiers[], i: number) => {
 // A shot's situation for shotMakeEffect (bits)
 export const SIT_TRANSITION = 1;
 export const SIT_LATE_CLOCK = 2;
+// (the fifth set) A cut (Shot Zones), a heavily contested shot (Game flow), a size or speed mismatch in his favor (Matchup Defense)
+export const SIT_CUT = 4;
+export const SIT_HEAVY = 8;
+export const SIT_MISMATCH = 16;
 
 export type BadgeShotType =
 	| "threePointer"
@@ -326,6 +405,9 @@ export const shotMakeEffect = (
 	let x = 0;
 	if (type === "threePointer") {
 		x += k.limitlessRange * tierScale(shooter, BI.limitlessRange);
+		if (situation & SIT_TRANSITION) {
+			x += k.trailer * tierScale(shooter, BI.trailer);
+		}
 		x += k.agent3 * tierScale(shooter, BI.agent3);
 		x += passer
 			? k.catchShoot * tierScale(shooter, BI.catchShoot) +
@@ -362,12 +444,19 @@ export const shotMakeEffect = (
 		if (situation & SIT_TRANSITION) {
 			x += k.transitionThreat * tierScale(shooter, BI.transitionThreat);
 		}
+		if (situation & SIT_CUT) {
+			x += k.backdoorCutter * tierScale(shooter, BI.backdoorCutter);
+		} else if (passer) {
+			x += k.rollFinisher * tierScale(shooter, BI.rollFinisher);
+		}
+		x += k.gravity * maxOtherScale(offense, shooter, BI.gravity);
 		x -= k.rimProtector * maxScale(defense, BI.rimProtector);
 		x -= k.anchor * maxScale(defense, BI.anchor);
 	} else if (type === "lowPost") {
 		x += k.postControl * tierScale(shooter, BI.postControl);
 		x += k.hookSpecialist * tierScale(shooter, BI.hookSpecialist);
 		x += k.masher * tierScale(shooter, BI.masher);
+		x += k.gravity * maxOtherScale(offense, shooter, BI.gravity);
 		x -=
 			k.postLockdown *
 			(defender
@@ -412,6 +501,12 @@ export const shotMakeEffect = (
 		if (situation & SIT_LATE_CLOCK) {
 			x += k.steadyHand * tierScale(shooter, BI.steadyHand);
 		}
+		if (situation & SIT_HEAVY) {
+			x += k.difficultShots * tierScale(shooter, BI.difficultShots);
+		}
+		if (situation & SIT_MISMATCH) {
+			x += k.mismatchExpert * tierScale(shooter, BI.mismatchExpert);
+		}
 	}
 	x -=
 		k.switchblade *
@@ -424,10 +519,14 @@ export const shotMakeEffect = (
 		x += k.relentless * (1 - fatigue) * tierScale(shooter, BI.relentless);
 	}
 	if (clutchWeight > 0) {
-		x += k.clutchGene * clutchWeight * tierScale(shooter, BI.clutchGene);
+		x += clutchWeight * clutchRaw(shooter, defender, defense);
 	}
 	if (passer) {
 		x += k.dimer * tierScale(passer, BI.dimer);
+		// (a pass into a shot he created himself: the handoff, the re-screen)
+		if (selfCreated) {
+			x += k.handoffHub * tierScale(passer, BI.handoffHub);
+		}
 		if (type === "atRim") {
 			x += k.lobCityPasser * tierScale(passer, BI.lobCityPasser);
 		} else if (jumper) {
@@ -436,6 +535,21 @@ export const shotMakeEffect = (
 	}
 	return x > k.cap ? k.cap : x < -k.cap ? -k.cap : x;
 };
+
+/**
+ * The raw clutch-time make effect of a shot before the clutch weight: the shooter's Clutch Gene minus his man's Clutch Stopper (or,
+ * without matchups, the defense's average). Its league mean per clutch shot is BADGE_CAL.clutch.
+ */
+export const clutchRaw = (
+	shooter: WithTiers,
+	defender: WithTiers | undefined,
+	defense: readonly WithTiers[],
+) =>
+	BADGE_SIM.clutchGene * tierScale(shooter, BI.clutchGene) -
+	BADGE_SIM.clutchStopper *
+		(defender
+			? tierScale(defender, BI.clutchStopper)
+			: meanScale(defense, BI.clutchStopper));
 
 export const calKey = (type: BadgeShotType) =>
 	type === "tipIn" ? "putBack" : type;

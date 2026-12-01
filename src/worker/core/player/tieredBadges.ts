@@ -239,7 +239,10 @@ export const updateTieredBadges = async () => {
 	// league); a copy of the latest saved ones only for a league with no rotation players at all
 	const latest = cutoffsAtOrBefore(season);
 	const cutoffs =
-		rotation.length > 0 || !latest
+		// (or one from before a badge was added, which would leave it without cutoffs)
+		rotation.length > 0 ||
+		!latest ||
+		TIERED_BADGES.some((d) => latest.c[d.key] === undefined)
 			? computeCutoffs(rotation, season)
 			: { ...latest, season };
 	await saveCutoffs(cutoffs);
@@ -410,9 +413,16 @@ export const refreshTieredBadgesFor = async (
 	return true;
 };
 
-/** A league with no badges for this season (an older league, or a season the preseason skipped): compute its cutoffs and tiers once. Returns whether it did. */
+/**
+ * A league with no badges for this season (an older league, or a season the preseason skipped), or whose cutoffs for this season are from
+ * before a badge was added (the fifth set): compute its cutoffs and tiers once. Returns whether it did.
+ */
 export const ensureTieredBadges = async () => {
-	if (tieredBadgesOn() && !getTieredBadgeCutoffs()) {
+	const cutoffs = tieredBadgesOn() ? getTieredBadgeCutoffs() : undefined;
+	if (
+		tieredBadgesOn() &&
+		(!cutoffs || TIERED_BADGES.some((d) => cutoffs.c[d.key] === undefined))
+	) {
 		await updateTieredBadges();
 		return true;
 	}
@@ -475,9 +485,25 @@ const INPUT_NAMES: Record<string, string> = {
 	dreb: "Defensive Rebounding",
 	bsc: "Ball Security",
 };
+// Derived inputs (common/tieredBadges DERIVED)
+const DERIVED_NAMES: Record<string, string> = {
+	ape: "Ape Index",
+	small: "Smallness",
+	tpBal: "Weaker of Catch & Shoot 3 and Off-Dribble 3",
+	swch: "Weaker of Perimeter and Interior D",
+};
 export const inputName = (key: string) => {
+	// A trait: its name (it used to show the raw key, "tr_offBall")
+	if (key.startsWith(TRAIT_PREFIX)) {
+		const def = (TRAIT_DEFINITIONS as Record<string, { name: string }>)[
+			key.slice(TRAIT_PREFIX.length)
+		];
+		return def ? `${def.name} (trait)` : key;
+	}
 	const i = SUB_INDEX[key];
-	return i !== undefined ? SUB_DEFS[i]!.name : (INPUT_NAMES[key] ?? key);
+	return i !== undefined
+		? SUB_DEFS[i]!.name
+		: (INPUT_NAMES[key] ?? DERIVED_NAMES[key] ?? key);
 };
 
 export type TieredBadgeView = {

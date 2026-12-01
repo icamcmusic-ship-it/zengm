@@ -1,4 +1,5 @@
 import HideableSection from "../../components/HideableSection.tsx";
+import { badgeEffectLines } from "../../../common/tieredBadges/effects.ts";
 import { helpers } from "../../util/helpers.ts";
 import type { View } from "../../../common/types.ts";
 
@@ -44,6 +45,11 @@ const BadgeItem = ({ b, nextUp }: { b: BadgeView; nextUp?: boolean }) => (
 				.map((d) => (d.value !== undefined ? `${d.name} ${d.value}` : d.name))
 				.join(", ")}
 		</div>
+		{nextUp ? null : (
+			<div className="small" data-testid="player-badge-effects">
+				In games at {b.tierName}: {badgeEffectLines(b.key, b.tier).join("; ")}.
+			</div>
+		)}
 		{b.progress !== undefined && b.nextTierName ? (
 			<div
 				className="d-flex align-items-center gap-2 small"

@@ -4,7 +4,10 @@ import {
 	BADGE_CAL as SIM_CAL,
 	BADGE_SIM,
 	type BadgeShotType,
+	SIT_CUT,
+	SIT_HEAVY,
 	SIT_LATE_CLOCK,
+	SIT_MISMATCH,
 	SIT_TRANSITION,
 	shotMakeEffect,
 	TIER_SCALE as SIM_TIER_SCALE,
@@ -217,4 +220,106 @@ test("the fourth set's shot effects apply only in their situation", () => {
 		k.tipInSpecialist,
 		1e-12,
 	);
+});
+
+test("the fifth set's shot effects apply only in their situation", () => {
+	const n = TIERED_BADGES.length;
+	const holder = (key: string) => {
+		const bt: number[] = new Array(n).fill(0);
+		bt[TIERED_BADGE_INDEX[key]!] = 4;
+		return { bt };
+	};
+	const none = { bt: new Array(n).fill(0) as number[] };
+	const floor = [none, none, none, none, none];
+	type P = { bt: number[] };
+	const fx = (
+		type: BadgeShotType,
+		shooter: P,
+		o: {
+			passer?: P;
+			defender?: P;
+			offense?: P[];
+			defense?: P[];
+			selfCreated?: boolean;
+			situation?: number;
+			clutch?: number;
+		} = {},
+	) =>
+		shotMakeEffect(
+			type,
+			shooter,
+			o.passer,
+			o.defender,
+			o.defense ?? floor,
+			o.offense ?? floor,
+			o.selfCreated ?? false,
+			o.situation ?? 0,
+			1,
+			o.clutch ?? 0,
+		);
+	const k = BADGE_SIM;
+	// Roll Finisher: assisted finishes at the rim, not cuts; Backdoor Cutter: cuts only
+	const roll = holder("rollFinisher");
+	assert.closeTo(fx("atRim", roll, { passer: none }), k.rollFinisher, 1e-12);
+	assert.strictEqual(fx("atRim", roll), 0);
+	assert.strictEqual(
+		fx("atRim", roll, { passer: none, situation: SIT_CUT }),
+		0,
+	);
+	const cut = holder("backdoorCutter");
+	assert.closeTo(
+		fx("atRim", cut, { passer: none, situation: SIT_CUT }),
+		k.backdoorCutter,
+		1e-12,
+	);
+	assert.strictEqual(fx("atRim", cut, { passer: none }), 0);
+	// Difficult Shots: heavily contested shots, not putbacks
+	const diff = holder("difficultShots");
+	assert.closeTo(
+		fx("midRange", diff, { situation: SIT_HEAVY }),
+		k.difficultShots,
+		1e-12,
+	);
+	assert.strictEqual(fx("midRange", diff), 0);
+	assert.strictEqual(fx("putBack", diff, { situation: SIT_HEAVY }), 0);
+	// Mismatch Expert: only with a mismatch in his favor
+	const mm = holder("mismatchExpert");
+	assert.closeTo(
+		fx("lowPost", mm, { situation: SIT_MISMATCH }),
+		k.mismatchExpert,
+		1e-12,
+	);
+	assert.strictEqual(fx("lowPost", mm), 0);
+	// Trailer: threes in transition only
+	const tr = holder("trailer");
+	assert.closeTo(
+		fx("threePointer", tr, { situation: SIT_TRANSITION }),
+		k.trailer,
+		1e-12,
+	);
+	assert.strictEqual(fx("threePointer", tr), 0);
+	assert.strictEqual(fx("atRim", tr, { situation: SIT_TRANSITION }), 0);
+	// Handoff Hub: the passer of a shot the shooter created himself
+	const ho = holder("handoffHub");
+	assert.closeTo(
+		fx("midRange", none, { passer: ho, selfCreated: true }),
+		k.handoffHub,
+		1e-12,
+	);
+	assert.strictEqual(fx("midRange", none, { passer: ho }), 0);
+	// Gravity: a teammate's drives and post-ups, never his own, never jumpers
+	const grav = holder("gravity");
+	const withGrav = [grav, none, none, none, none];
+	assert.closeTo(fx("atRim", none, { offense: withGrav }), k.gravity, 1e-12);
+	assert.closeTo(fx("lowPost", none, { offense: withGrav }), k.gravity, 1e-12);
+	assert.strictEqual(fx("atRim", grav, { offense: withGrav }), 0);
+	assert.strictEqual(fx("threePointer", none, { offense: withGrav }), 0);
+	// Clutch Stopper: his man, by the clutch weight
+	const cs = holder("clutchStopper");
+	assert.closeTo(
+		fx("threePointer", none, { defender: cs, clutch: 0.5 }),
+		-0.5 * k.clutchStopper,
+		1e-12,
+	);
+	assert.strictEqual(fx("threePointer", none, { defender: cs }), 0);
 });

@@ -1,6 +1,6 @@
 // 2K Badges: what each badge does in the game sim, in plain words, for the badge popup (ui/components/SkillsBlock.tsx). The numbers are
 // the Hall of Fame tier effects of GameSim.basketball/tieredBadgesSim.ts (BADGE_SIM), scaled per tier by TIER_SCALE; effects.test.ts
-// checks they match. Every badge has an entry (the last 28 since the fourth set; compute.ts simRelevant still puts badges with an entry
+// checks they match. Every badge has an entry (the last 28 since the fourth set, the fifth set's 18 from the start; compute.ts simRelevant still puts badges with an entry
 // first within a tier when the cap and the limit of 6 choose, which now ties for all of them).
 // The tier scale and the league calibration (BADGE_CAL) are defined here, once, and used by the sim, so the popup can show each
 // effect net of the calibration (badgeNetEffect).
@@ -10,32 +10,42 @@ export const TIER_SCALE = [0, 0.3, 0.55, 0.8, 1, 1.15] as const;
 
 // League calibration of the sim (subtracted from every event, or divided out of a relative one, see tieredBadgesSim.ts). Measured: the
 // mean raw effect per event, pooled over new random leagues with the 2026 preset (threeGradient.script.test.ts with BADGE_DIAG;
-// all re-measured with every badge wired (the fourth set): seeds 1-8, 1 season each, pooled by events; Big Stage over every shot, as a
-// stand-in for playoff shots, since the script plays regular seasons)
+// all re-measured with the fifth set wired: seeds 1-8, 1 season each, pooled by events; Big Stage over every shot, as a stand-in for
+// playoff shots, since the script plays regular seasons). The fifth set moved most of them: its own effects (Roll Finisher, Gravity,
+// Backdoor Cutter at the rim; Trailer and Difficult Shots on jumpers; Menace on turnovers; Verticality on fouls drawn; Body Control on
+// charges; Transition Stopper on fast breaks; Clutch Stopper on clutch shots), and 18 more badges competing for the 6 slots and the
+// badge points, so the older badges are held a little less often
 export const BADGE_CAL = {
-	threePointer: 0.0005,
-	midRange: 0.0003,
-	atRim: -0.0005,
-	lowPost: 0.001,
-	putBack: 0.0004,
-	ft: 0.0009,
-	blk: 1.0156,
-	drb: -0.0004,
-	stl: 1.0103,
-	tov: 0.9979,
-	andOne: 1.0094,
-	// Relative: offensive foul chance on drives and post-ups (Charge Taker, the defender)
-	offFoul: 1.006,
+	threePointer: 0.001,
+	midRange: 0.0008,
+	atRim: 0.0011,
+	lowPost: 0.0016,
+	putBack: 0.0007,
+	ft: 0.0011,
+	blk: 1.0144,
+	drb: -0.0003,
+	stl: 1.0081,
+	tov: 1.001,
+	andOne: 1.0002,
+	// Relative: offensive foul chance on drives and post-ups (Charge Taker, the defender; Body Control, the driver)
+	offFoul: 0.9995,
 	// Relative: energy drain on the court per player-minute update (Iron Lungs, Workhorse)
-	energy: 1.0019,
-	// Clutch make effect (Clutch Gene), per clutch-time shot, before the clutch weight (halved with the effect, ratings audit T4)
-	clutch: 0.00035,
-	// Relative: the shooting foul on a missed shot at the rim (Quick First Step)
-	foulDrawn: 1.0028,
-	// Relative: the transition chance after a defensive rebound (Outlet Passer, the rebounding team's best on the floor)
-	transition: 1.0115,
+	energy: 1.0016,
+	// Clutch make effect (Clutch Gene, minus his man's Clutch Stopper), per clutch-time shot, before the clutch weight (halved with the
+	// effect, ratings audit T4; the two cancel on average since the fifth set)
+	clutch: 0,
+	// Relative: the shooting foul on a missed shot at the rim (Quick First Step; the defense's Verticality)
+	foulDrawn: 0.9953,
+	// Relative: the transition chance after a defensive rebound (Outlet Passer, the rebounding team's best on the floor; the other team's
+	// Transition Stopper)
+	transition: 1.003,
 	// Big Stage make effect, per shot (measured over every shot, as a stand-in for playoff shots)
 	bigStage: 0.0004,
+	// (the fifth set) Relative: the shooting foul on a missed post-up (Post Spin Technician) and on a missed jumper (Rip Through)
+	foulPost: 1.0031,
+	foulJumper: 1.0029,
+	// Relative: the injury rate per player and possession on the court (Iron Man)
+	injury: 0.9976,
 };
 export type BadgeCalKey = keyof typeof BADGE_CAL;
 
@@ -724,6 +734,175 @@ export const BADGE_EFFECTS: Record<string, BadgeEffect[]> = {
 			cal: "bigStage",
 		},
 	],
+	// The fifth set (situations no badge read)
+	rollFinisher: [
+		{
+			what: "his make chance on assisted finishes at the rim that are not cuts (the roll, the lob)",
+			size: 0.012,
+			unit: "pts",
+			sign: "+",
+			cal: "atRim",
+		},
+	],
+	backdoorCutter: [
+		{
+			what: "his make chance on cuts to the rim (with Shot Zones on)",
+			size: 0.02,
+			unit: "pts",
+			sign: "+",
+			cal: "atRim",
+		},
+	],
+	postSpin: [
+		{
+			what: "his chance of drawing a shooting foul on a missed post-up",
+			size: 0.2,
+			unit: "rel",
+			sign: "+",
+			cal: "foulPost",
+		},
+	],
+	mismatchExpert: [
+		{
+			what: "his make chance on post-ups against a smaller man and drives past a slower one (with Matchup Defense on)",
+			size: 0.015,
+			unit: "pts",
+			sign: "+",
+			cal: "lowPost",
+		},
+	],
+	bodyControl: [
+		{
+			what: "the chance his drives and post-ups end in a charge",
+			size: 0.3,
+			unit: "rel",
+			sign: "-",
+			cal: "offFoul",
+		},
+	],
+	difficultShots: [
+		{
+			what: "his make chance on heavily contested shots",
+			size: 0.02,
+			unit: "pts",
+			sign: "+",
+			cal: "threePointer",
+		},
+	],
+	trailer: [
+		{
+			what: "his make chance on threes in transition",
+			size: 0.02,
+			unit: "pts",
+			sign: "+",
+			cal: "threePointer",
+		},
+	],
+	ripThrough: [
+		{
+			what: "his chance of drawing a shooting foul on a missed jumper",
+			size: 0.2,
+			unit: "rel",
+			sign: "+",
+			cal: "foulJumper",
+		},
+	],
+	handoffHub: [
+		{
+			what: "the make chance of shots he assists with a handoff or re-screen (the shooter creates the rest himself)",
+			size: 0.012,
+			unit: "pts",
+			sign: "+",
+			cal: "atRim",
+		},
+	],
+	gravity: [
+		{
+			what: "his teammates' make chance on drives and post-ups (if he is the best Gravity among them on the floor)",
+			size: 0.006,
+			unit: "pts",
+			sign: "+",
+			cal: "atRim",
+			team: true,
+		},
+	],
+	clutchStopper: [
+		{
+			what: "the make chance of the man he guards in the clutch (the last minutes of a close game)",
+			size: 0.015,
+			unit: "pts",
+			sign: "-",
+			cal: "clutch",
+		},
+	],
+	chaseDown: [
+		{
+			what: "his team's block chance in transition (if he is the best Chase-Down Artist on the floor)",
+			size: 0.25,
+			unit: "rel",
+			sign: "+",
+			cal: "blk",
+			team: true,
+		},
+	],
+	menace: [
+		{
+			what: "opponents' turnovers (if he is the best Menace on the floor)",
+			size: 0.04,
+			unit: "rel",
+			sign: "+",
+			cal: "tov",
+			team: true,
+		},
+	],
+	verticality: [
+		{
+			what: "opponents' shooting fouls and and-ones at the rim (if he is the best Verticality on the floor)",
+			size: 0.12,
+			unit: "rel",
+			sign: "-",
+			cal: "foulDrawn",
+			team: true,
+		},
+	],
+	transitionStopper: [
+		{
+			what: "opponents' fast-break chance after they rebound his team's miss (if he is the best Transition Stopper on the floor)",
+			size: 0.15,
+			unit: "rel",
+			sign: "-",
+			cal: "transition",
+			team: true,
+		},
+	],
+	looseBallHound: [
+		{
+			what: "his team's chance to recover a blocked shot still in play (if he is the best Loose Ball Hound on the floor)",
+			size: 0.04,
+			unit: "pts",
+			sign: "+",
+			cal: "drb",
+			team: true,
+		},
+	],
+	ironMan: [
+		{
+			what: "his injury rate in games",
+			size: 0.25,
+			unit: "rel",
+			sign: "-",
+			cal: "injury",
+		},
+	],
+	iceWater: [
+		{
+			what: "his free throw percentage in the clutch",
+			size: 0.03,
+			unit: "pts",
+			sign: "+",
+			cal: "ft",
+		},
+	],
 };
 
 /**
@@ -749,4 +928,13 @@ export const formatBadgeEffect = (effect: BadgeEffect, tier: number) => {
 		return `${sign}${(100 * Math.abs(x)).toFixed(1)} percentage points`;
 	}
 	return `${sign}${Math.round(100 * Math.abs(x))}%`;
+};
+
+/** A badge's game effects at a tier, one line each ("+1.2 percentage points to his make chance on ..."), his own first, then his team's. */
+export const badgeEffectLines = (key: string, tier: number) => {
+	const effects = BADGE_EFFECTS[key] ?? [];
+	return [
+		...effects.filter((e) => !e.team),
+		...effects.filter((e) => e.team),
+	].map((e) => `${formatBadgeEffect(e, tier)} to ${e.what}`);
 };

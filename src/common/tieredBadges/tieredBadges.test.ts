@@ -66,11 +66,11 @@ const genRows = (n: number, seed: number, withSubs: boolean) => {
 };
 
 describe("2K Badges definitions", () => {
-	test("68 badges in the seven categories, unique keys and short labels", () => {
-		assert.strictEqual(TIERED_BADGES.length, 68);
+	test("86 badges in the seven categories, unique keys and short labels", () => {
+		assert.strictEqual(TIERED_BADGES.length, 86);
 		assert.strictEqual(CATEGORIES.length, 7);
-		assert.strictEqual(new Set(TIERED_BADGES.map((d) => d.key)).size, 68);
-		assert.strictEqual(new Set(TIERED_BADGES.map((d) => d.short)).size, 68);
+		assert.strictEqual(new Set(TIERED_BADGES.map((d) => d.key)).size, 86);
+		assert.strictEqual(new Set(TIERED_BADGES.map((d) => d.short)).size, 86);
 		for (const cat of CATEGORIES) {
 			assert.isAtLeast(
 				TIERED_BADGES.filter((d) => d.category === cat).length,
