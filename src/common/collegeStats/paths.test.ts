@@ -69,14 +69,14 @@ describe("more pre-draft paths", () => {
 	}, 120000);
 
 	test("off: exactly what the model generated before", () => {
-		// Hashes of whole classes made with paths, injuries and the context model off (remade when the role model changed: zRole, MPG_BASE)
+		// Hashes of whole classes made with paths, injuries and the context model off (remade when the role model changed: zRole, MPG_BASE; then its value-ranked stock)
 		const expected = [
-			"1268277882",
-			"2942573275",
-			"2745689988",
-			"3929402476",
-			"1064001037",
-			"3256444081",
+			"3861129749",
+			"990388602",
+			"4042786466",
+			"1156546484",
+			"1256622765",
+			"2968425824",
 		];
 		for (let c = 0; c < expected.length; c++) {
 			const results = generateCollegeClass(makeClass(70, `base${c}`), {
