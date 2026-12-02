@@ -892,6 +892,10 @@ class GameSim extends GameSimBase {
 	creditFocus: PlayerGameSim | undefined;
 	creditFocusShare = 0;
 	lastRimProtector: PlayerGameSim | undefined;
+	// Advanced Tracking (sim audit 3, second pass): how much the rim protector took off the last rim shot's make probability, so his
+	// tracked expected FG% is the shot's own (shooter, play, defense) without him rather than the zone's league average
+	lastRimProtMake = 0;
+	lastShotProb = 0;
 	// End-of-Game Intelligence (League extras, see endgame.ts): run-stopping timeouts (each team's extra timeouts and the opponent's
 	// unanswered points), offense/defense substitutions in the last minute, who gets fouled on purpose, fouling when up 3, last shots and
 	// 2-for-1s in the stock possession model. Off: nothing here is used and no extra random numbers are drawn
@@ -3768,6 +3772,18 @@ class GameSim extends GameSimBase {
 		if (this.matchupDefense) {
 			this.attentionCap(w, SHOT_SHARE.attnShare, SHOT_SHARE.attnExcess);
 		}
+		// Star & Clutch Calibration (sim audit 3, second pass): a hot night draws the double teams, fewer shots for him
+		if (this.starClutchCal) {
+			for (let i = 0; i < n; i++) {
+				const pts = players[i]!.stat.pts;
+				if (pts > STAR.hotFrom) {
+					w[i] =
+						w[i]! *
+						(1 -
+							STAR.hotUsage * Math.min(1, (pts - STAR.hotFrom) / STAR.hotSpan));
+				}
+			}
+		}
 		let sum = 0;
 		for (let i = 0; i < n; i++) {
 			sum += w[i]!;
@@ -4094,21 +4110,34 @@ class GameSim extends GameSimBase {
 					? UNPLANNED_FACTOR_PLAYOFFS
 					: UNPLANNED_FACTOR;
 			}
-			// Coaching audit L4: regular season, regulation only, a heavy-minutes cap (MINUTES_CAP) unless the game is close late
-			if (
-				!this.playoffRotation &&
-				!this.allStarGame &&
-				this.overtimes === 0 &&
-				!this.elamActive &&
-				p.stat.min >=
-					(rankOf(this.valueRanks, p) < MINUTES_CAP.starRanks
-						? MINUTES_CAP.star
-						: MINUTES_CAP.other) *
-						this.gameLengthScale() &&
-				!this.closeLate()
-			) {
+		}
+		// Coaching audit L4: regular season, regulation only, a heavy-minutes cap (MINUTES_CAP). Sim audit 3, second pass: a close game
+		// late (and the closers) no longer lifts the cap, it raises it to closeStar / closeOther, so 45+ minute games come from overtime
+		if (
+			!this.playoffRotation &&
+			!this.allStarGame &&
+			this.overtimes === 0 &&
+			!this.elamActive
+		) {
+			const star = rankOf(this.valueRanks, p) < MINUTES_CAP.starRanks;
+			const late = closers !== undefined || this.closeLate();
+			const cap = late
+				? star
+					? MINUTES_CAP.closeStar
+					: MINUTES_CAP.closeOther
+				: star
+					? MINUTES_CAP.star
+					: MINUTES_CAP.other;
+			if (p.stat.min >= cap * this.gameLengthScale()) {
 				factor *= MINUTES_CAP.factor;
 			}
+		} else if (
+			!this.playoffRotation &&
+			!this.allStarGame &&
+			this.overtimes > 0 &&
+			p.stat.min >= MINUTES_CAP.otCap * this.gameLengthScale()
+		) {
+			factor *= MINUTES_CAP.otFactor;
 		}
 		return factor;
 	}
@@ -6829,6 +6858,7 @@ class GameSim extends GameSimBase {
 		const md = this.matchupDefense;
 		this.lastShotDefender = undefined;
 		this.lastRimProtector = undefined;
+		this.lastRimProtMake = 0;
 		let defender: PlayerGameSim | undefined;
 		let mismatchRelief = 1;
 		let postTilt = 1;
@@ -6999,8 +7029,9 @@ class GameSim extends GameSimBase {
 							(p.zt ? p.zt[0]! : 1),
 						p.compositeRating,
 						selfCreated,
-						// (sim audit 3 #7: the five's lowest-usage player, a spot-up shooter)
-						this.simFixes && !selfCreated && this.usageRole(p) >= 1,
+						// (sim audit 3 #7: the five's lowest-usage player, a spot-up shooter; second pass: the two lowest, since a
+						// non-shooting big is often the lowest and the draw only matters above the knee)
+						this.simFixes && !selfCreated && this.usageRole(p) >= 0.75,
 					),
 				)
 		) {
@@ -7355,8 +7386,15 @@ class GameSim extends GameSimBase {
 							flowCount("rimProtN");
 							flowCount("rimProtSum", interior);
 						}
-						matchupDelta +=
+						const protDelta =
 							DEFENSE_AUDIT.rimHelp * (interior - DEFENSE_AUDIT.rimHelpCenter);
+						matchupDelta += protDelta;
+						// (tracking only: his share of the make probability, see lastRimProtMake)
+						this.lastRimProtMake =
+							0.25 *
+							protDelta *
+							(this.allStarGame ? ALL_STAR_SIM.defense : 1) *
+							currentFatigue;
 					}
 				}
 			}
@@ -7402,6 +7440,25 @@ class GameSim extends GameSimBase {
 				probMake += ENDGAME.isoMake;
 			}
 
+			// End-of-Game Intelligence (sim audit 3, second pass): the last shot of a tied game, against a set defense that knows the
+			// play (overtime was 4.1% of games vs the NBA's ~6%: NBA go-ahead shots in the last 24 seconds of a tie go in about a third
+			// of the time)
+			if (
+				this.smartEndgame &&
+				this.simFixes &&
+				!putBack &&
+				this.t <= ENDGAME.tieSeconds &&
+				this.team[0].stat.ptsQtrs.length >= this.numPeriods
+			) {
+				const lead = this.team[this.o].stat.pts - this.team[this.d].stat.pts;
+				if (lead === 0) {
+					probMake += ENDGAME.tieMake;
+				} else if (lead > 0 && lead <= ENDGAME.leadMargin) {
+					// ... and a team up 1-3 milking the clock, playing not to lose
+					probMake += ENDGAME.leadMake;
+				}
+			}
+
 			// Matchup Defense, defensive attention: help defense on a shooter who carries much of his team's offense
 			if (
 				md &&
@@ -7437,6 +7494,12 @@ class GameSim extends GameSimBase {
 						(type === "threePointer" || type === "midRange"
 							? STAR.makeJumper
 							: 1);
+				}
+				// (sim audit 3, second pass) a hot night: the defense keys on a player who already has hotFrom points in this game
+				if (p.stat.pts > STAR.hotFrom) {
+					probMake -=
+						STAR.hotMake *
+						Math.min(1, (p.stat.pts - STAR.hotFrom) / STAR.hotSpan);
 				}
 				if (type === "threePointer") {
 					probMake += STAR.threeCal;
@@ -7769,6 +7832,7 @@ class GameSim extends GameSimBase {
 			type,
 		} = shotInfo;
 		passer = shotInfo.passer;
+		this.lastShotProb = probMake;
 
 		// Game Sim Fixes: some drives and post-ups end in an offensive foul (a charge) instead of a shot
 		if (
@@ -7969,6 +8033,10 @@ class GameSim extends GameSimBase {
 		this.adv!.szXfg = this.szXfg;
 		this.adv!.ctLevel = this.contestLevelLast;
 		this.adv!.rimProtector = this.lastRimProtector;
+		this.adv!.rimProtExp =
+			this.lastRimProtector !== undefined
+				? clampProb(this.lastShotProb + this.lastRimProtMake)
+				: -1;
 		this.adv!.shot(
 			p,
 			passer,
@@ -8758,14 +8826,41 @@ class GameSim extends GameSimBase {
 					: SIM_FIX_CREATION_RANK.astOther[this.creationRank(p)]!
 				: 1);
 		if (prob > Math.random()) {
-			// Realistic Play Types: the handoff or re-screen into a self-created two can come from any teammate, so it is spread more
-			// evenly than a creator's pass (the steep creation power would credit nearly all of them to the team's lead creator)
-			if (this.playTypes && selfCreated && type !== "threePointer") {
-				return this.pickPlayer("creation", this.o, PLAY_TYPES.astSelfPower, p);
+			const passer = this.drawAssistPasser(p, type, selfCreated);
+			// Game Sim Fixes (sim audit 3, second pass): a passer with astGameFrom assists in this game already gets the next one
+			// astGameDecay ^ (the excess) as often, else the ball moves on to a teammate (the defense takes him away)
+			if (this.simFixes && passer !== undefined) {
+				const extra = passer.stat.ast - SIM_FIX_CREATION_RANK.astGameFrom;
+				const td =
+					Math.min(passer.stat.orb + passer.stat.drb, passer.stat.ast) -
+					SIM_FIX_CREATION_RANK.tdGameFrom;
+				if (
+					(extra > 0 || td > 0) &&
+					Math.random() >
+						SIM_FIX_CREATION_RANK.astGameDecay ** Math.max(0, extra) *
+							SIM_FIX_CREATION_RANK.tdGameDecay ** Math.max(0, td)
+				) {
+					return this.pickPlayer(
+						"creation",
+						this.o,
+						this.playTypes ? PLAY_TYPES.astSelfPower : 1,
+						p,
+					);
+				}
 			}
-			return this.creatorPasser(p);
+			return passer;
 		}
 		return undefined;
+	}
+
+	// Who passes into an assisted shot
+	drawAssistPasser(p: PlayerGameSim, type: ShotType, selfCreated: boolean) {
+		// Realistic Play Types: the handoff or re-screen into a self-created two can come from any teammate, so it is spread more
+		// evenly than a creator's pass (the steep creation power would credit nearly all of them to the team's lead creator)
+		if (this.playTypes && selfCreated && type !== "threePointer") {
+			return this.pickPlayer("creation", this.o, PLAY_TYPES.astSelfPower, p);
+		}
+		return this.creatorPasser(p);
 	}
 
 	// Coaching systems: change to the make probability of a shot (scheme fit, coaching strengths, installation, late-game management, and
@@ -9777,6 +9872,41 @@ class GameSim extends GameSimBase {
 				for (let i = 0; i < this.numPlayersOnCourt; i++) {
 					array[i] = (1 - share) * array[i]! + (i === j ? share * total : 0);
 				}
+			}
+		}
+
+		// Sim audit 3, second pass: with Game Sim Fixes a player's steal credit fades once he has DEFENSE_AUDIT.stlGameFrom steals in
+		// this game (× stlGameDecay per steal above it): the season soft cap above does not stop a hot night (5-steal games were ~135 a
+		// season vs the NBA's ~50-70). Only who gets the steal changes
+		const gameFade =
+			rating === "stealing"
+				? 1
+				: rating === "defRebounding" ||
+					  rating === "offRebounding" ||
+					  rating === "rebounding"
+					? 2
+					: 0;
+		if (gameFade > 0 && this.simFixes && total > 0) {
+			total = 0;
+			for (let i = 0; i < this.numPlayersOnCourt; i++) {
+				const st = this.playersOnCourt[t][i]!.stat;
+				if (gameFade === 1) {
+					const extra = st.stl - DEFENSE_AUDIT.stlGameFrom;
+					if (extra > 0) {
+						array[i] = array[i]! * DEFENSE_AUDIT.stlGameDecay ** extra;
+					}
+				} else {
+					const trb = st.orb + st.drb;
+					const extra = trb - DEFENSE_AUDIT.rebGameFrom;
+					if (extra > 0) {
+						array[i] = array[i]! * DEFENSE_AUDIT.rebGameDecay ** extra;
+					}
+					const td = Math.min(trb, st.ast) - SIM_FIX_CREATION_RANK.tdGameFrom;
+					if (td > 0) {
+						array[i] = array[i]! * SIM_FIX_CREATION_RANK.tdGameDecay ** td;
+					}
+				}
+				total += array[i]!;
 			}
 		}
 

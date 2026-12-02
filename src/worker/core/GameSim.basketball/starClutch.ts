@@ -17,15 +17,24 @@ export const STAR = {
 	// Every three gets threeCal and every mid-range jumper midCal, so the league's 3P% and mid-range FG% stay put (the five's give-back
 	// below still counts the full penalty)
 	makeJumper: 0.3,
-	threeCal: -0.0555,
-	midCal: -0.045,
+	// (second pass: -0.0555 / -0.045 -> -0.063 / -0.05 with gapK 0.09)
+	threeCal: -0.063,
+	midCal: -0.05,
 	give: 1,
 	// Sim audit rec 5 (superstar ceiling): the attention penalty × 1 + gapK × (his ovr - the defense's mean ovr on the court - gapRef),
 	// at least 1, so a player far better than the five guarding him draws more of the defense (gapK 0.05: double the attention at gapRef +
 	// 20 ovr). The five's give-back counts it, so team scoring stays put. (Sim audit 3 #2: 0.05 -> 0.14, the attention grows faster
 	// above the gap: 40-point games ~230 a season vs the NBA's ~110-140, PER leader ~35)
-	gapK: 0.14,
+	// (second pass: 0.14 -> 0.09 with the hot-night term below, which takes the 40-point nights instead)
+	gapK: 0.09,
 	gapRef: 5,
+	// (sim audit 3, second pass) a hot night: every shot of a player with more than hotFrom points in the game loses hotMake ×
+	// min(1, (pts - hotFrom) / hotSpan), so 40-point nights get rarer without taking volume from the stars' usual nights
+	hotFrom: 28,
+	hotSpan: 12,
+	hotMake: 0.1,
+	// ...and with the Shot Share Model his weight in the shooter draw × 1 - hotUsage × the same ramp
+	hotUsage: 0.5,
 };
 
 export const starGapMult = (ovr: number, defOvr: number) => {

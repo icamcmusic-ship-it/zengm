@@ -15,7 +15,8 @@
 // eras keep their shape relative to each other. Sim audit 3 #1 (2026-12): efficiency had drifted ~2 points per 100 above the NBA
 // after the offense/defense audits; 2026's threePointAccuracyFactor 1.055 -> 1.05 and twoPointAccuracyFactor 1.015 -> 1.0, and every
 // other season's two factors scaled by the same ratios; turnoverFactor 0.9 -> 0.93 and foulRateFactor 1.12 -> 1.07 the same way
-// (TOV% 12.2 vs the NBA's 12.5-13, FTA/FGA .26-.28 vs .24-.25, PF 20+ vs 18.5-19.5). New basketball leagues start on the latest preset (worker/views/newLeague.ts).
+// (TOV% 12.2 vs the NBA's 12.5-13, FTA/FGA .26-.28 vs .24-.25, PF 20+ vs 18.5-19.5). Sim audit 3, second pass: foulRateFactor
+// 1.07 -> 1.03 (every season scaled by the same ratio; FTA/FGA was .256). New basketball leagues start on the latest preset (worker/views/newLeague.ts).
 const gameSimPresets =
 	__SPORT === "basketball"
 		? {
@@ -29,7 +30,7 @@ const gameSimPresets =
 					stealFactor: 1.09,
 					turnoverFactor: 0.93,
 					orbFactor: 1.01,
-					foulRateFactor: 1.07,
+					foulRateFactor: 1.03,
 				},
 				2025: {
 					pace: 101.2,
@@ -41,7 +42,7 @@ const gameSimPresets =
 					stealFactor: 1.09,
 					turnoverFactor: 0.918,
 					orbFactor: 0.999,
-					foulRateFactor: 1.024,
+					foulRateFactor: 0.986,
 				},
 				2024: {
 					pace: 100.8,
@@ -53,7 +54,7 @@ const gameSimPresets =
 					stealFactor: 1.09,
 					turnoverFactor: 0.878,
 					orbFactor: 0.983,
-					foulRateFactor: 0.986,
+					foulRateFactor: 0.949,
 				},
 				2023: {
 					pace: 100.9,
@@ -65,7 +66,7 @@ const gameSimPresets =
 					stealFactor: 1.09,
 					turnoverFactor: 0.908,
 					orbFactor: 0.982,
-					foulRateFactor: 1.048,
+					foulRateFactor: 1.009,
 				},
 				2022: {
 					pace: 100.1,
@@ -77,7 +78,7 @@ const gameSimPresets =
 					stealFactor: 1.09,
 					turnoverFactor: 0.894,
 					orbFactor: 0.97,
-					foulRateFactor: 0.995,
+					foulRateFactor: 0.958,
 				},
 				2021: {
 					pace: 100.7,
@@ -89,7 +90,7 @@ const gameSimPresets =
 					stealFactor: 1.09,
 					turnoverFactor: 0.904,
 					orbFactor: 0.958,
-					foulRateFactor: 0.992,
+					foulRateFactor: 0.955,
 				},
 				2020: {
 					pace: 101.4,
@@ -101,7 +102,7 @@ const gameSimPresets =
 					stealFactor: 1.09,
 					turnoverFactor: 0.929,
 					orbFactor: 0.96,
-					foulRateFactor: 1.007,
+					foulRateFactor: 0.969,
 				},
 				2019: {
 					pace: 101.6,
@@ -113,7 +114,7 @@ const gameSimPresets =
 					stealFactor: 1.1,
 					turnoverFactor: 0.901,
 					orbFactor: 0.966,
-					foulRateFactor: 0.983,
+					foulRateFactor: 0.946,
 				},
 				2018: {
 					pace: 98.0,
@@ -125,7 +126,7 @@ const gameSimPresets =
 					stealFactor: 1.14,
 					turnoverFactor: 0.942,
 					orbFactor: 0.957,
-					foulRateFactor: 0.94,
+					foulRateFactor: 0.905,
 				},
 				2017: {
 					pace: 97.2,
@@ -137,7 +138,7 @@ const gameSimPresets =
 					stealFactor: 1.16,
 					turnoverFactor: 0.903,
 					orbFactor: 0.97,
-					foulRateFactor: 0.962,
+					foulRateFactor: 0.926,
 				},
 				2016: {
 					pace: 96.2,
@@ -149,7 +150,7 @@ const gameSimPresets =
 					stealFactor: 1.16,
 					turnoverFactor: 0.938,
 					orbFactor: 0.98,
-					foulRateFactor: 0.945,
+					foulRateFactor: 0.91,
 				},
 				2015: {
 					pace: 94.6,
@@ -161,7 +162,7 @@ const gameSimPresets =
 					stealFactor: 1.15,
 					turnoverFactor: 0.934,
 					orbFactor: 0.997,
-					foulRateFactor: 0.916,
+					foulRateFactor: 0.882,
 				},
 				2014: {
 					pace: 94.6,
@@ -173,7 +174,7 @@ const gameSimPresets =
 					stealFactor: 1.13,
 					turnoverFactor: 0.955,
 					orbFactor: 1.001,
-					foulRateFactor: 0.942,
+					foulRateFactor: 0.907,
 				},
 				2013: {
 					pace: 92.8,
@@ -185,7 +186,7 @@ const gameSimPresets =
 					stealFactor: 1.15,
 					turnoverFactor: 0.948,
 					orbFactor: 1.016,
-					foulRateFactor: 0.908,
+					foulRateFactor: 0.874,
 				},
 				2012: {
 					pace: 92.0,
@@ -197,7 +198,7 @@ const gameSimPresets =
 					stealFactor: 1.14,
 					turnoverFactor: 0.956,
 					orbFactor: 1.026,
-					foulRateFactor: 0.88,
+					foulRateFactor: 0.847,
 				},
 				2011: {
 					pace: 93.0,
@@ -209,7 +210,7 @@ const gameSimPresets =
 					stealFactor: 1.08,
 					turnoverFactor: 0.927,
 					orbFactor: 1.018,
-					foulRateFactor: 0.95,
+					foulRateFactor: 0.914,
 				},
 				2010: {
 					pace: 93.6,
@@ -221,7 +222,7 @@ const gameSimPresets =
 					stealFactor: 1.09,
 					turnoverFactor: 0.923,
 					orbFactor: 1.015,
-					foulRateFactor: 0.958,
+					foulRateFactor: 0.922,
 				},
 				2009: {
 					pace: 92.6,
@@ -233,7 +234,7 @@ const gameSimPresets =
 					stealFactor: 1.1,
 					turnoverFactor: 0.917,
 					orbFactor: 1.02,
-					foulRateFactor: 0.96,
+					foulRateFactor: 0.924,
 				},
 				2008: {
 					pace: 93.4,
@@ -245,7 +246,7 @@ const gameSimPresets =
 					stealFactor: 1.1,
 					turnoverFactor: 0.913,
 					orbFactor: 1.019,
-					foulRateFactor: 0.952,
+					foulRateFactor: 0.916,
 				},
 				2007: {
 					pace: 92.3,
@@ -257,7 +258,7 @@ const gameSimPresets =
 					stealFactor: 1.02,
 					turnoverFactor: 0.984,
 					orbFactor: 1.028,
-					foulRateFactor: 0.997,
+					foulRateFactor: 0.96,
 				},
 				2006: {
 					pace: 91.0,
@@ -269,7 +270,7 @@ const gameSimPresets =
 					stealFactor: 1.09,
 					turnoverFactor: 0.932,
 					orbFactor: 1.033,
-					foulRateFactor: 1.008,
+					foulRateFactor: 0.97,
 				},
 				2005: {
 					pace: 91.8,
@@ -281,7 +282,7 @@ const gameSimPresets =
 					stealFactor: 1.14,
 					turnoverFactor: 0.935,
 					orbFactor: 1.054,
-					foulRateFactor: 0.973,
+					foulRateFactor: 0.937,
 				},
 				2004: {
 					pace: 90.7,
@@ -293,7 +294,7 @@ const gameSimPresets =
 					stealFactor: 1.16,
 					turnoverFactor: 0.968,
 					orbFactor: 1.048,
-					foulRateFactor: 0.91,
+					foulRateFactor: 0.876,
 				},
 				2003: {
 					pace: 91.7,
@@ -305,7 +306,7 @@ const gameSimPresets =
 					stealFactor: 1.16,
 					turnoverFactor: 0.961,
 					orbFactor: 1.046,
-					foulRateFactor: 0.91,
+					foulRateFactor: 0.876,
 				},
 				2002: {
 					pace: 91.8,
@@ -317,7 +318,7 @@ const gameSimPresets =
 					stealFactor: 1.17,
 					turnoverFactor: 0.93,
 					orbFactor: 1.055,
-					foulRateFactor: 0.896,
+					foulRateFactor: 0.863,
 				},
 				2001: {
 					pace: 91.8,
@@ -329,7 +330,7 @@ const gameSimPresets =
 					stealFactor: 1.15,
 					turnoverFactor: 0.971,
 					orbFactor: 1.041,
-					foulRateFactor: 0.917,
+					foulRateFactor: 0.883,
 				},
 				2000: {
 					pace: 93.5,
@@ -341,7 +342,7 @@ const gameSimPresets =
 					stealFactor: 1.17,
 					turnoverFactor: 0.989,
 					orbFactor: 1.055,
-					foulRateFactor: 0.912,
+					foulRateFactor: 0.878,
 				},
 				1999: {
 					pace: 89.4,
@@ -353,7 +354,7 @@ const gameSimPresets =
 					stealFactor: 1.17,
 					turnoverFactor: 0.981,
 					orbFactor: 1.075,
-					foulRateFactor: 0.952,
+					foulRateFactor: 0.916,
 				},
 				1998: {
 					pace: 90.7,
@@ -365,7 +366,7 @@ const gameSimPresets =
 					stealFactor: 1.23,
 					turnoverFactor: 0.994,
 					orbFactor: 1.097,
-					foulRateFactor: 0.957,
+					foulRateFactor: 0.921,
 				},
 				1997: {
 					pace: 90.4,
@@ -377,7 +378,7 @@ const gameSimPresets =
 					stealFactor: 1.21,
 					turnoverFactor: 1.006,
 					orbFactor: 1.089,
-					foulRateFactor: 0.981,
+					foulRateFactor: 0.944,
 				},
 				1996: {
 					pace: 92.2,
@@ -389,7 +390,7 @@ const gameSimPresets =
 					stealFactor: 1.15,
 					turnoverFactor: 1.021,
 					orbFactor: 1.085,
-					foulRateFactor: 1.002,
+					foulRateFactor: 0.965,
 				},
 				1995: {
 					pace: 93.3,
@@ -401,7 +402,7 @@ const gameSimPresets =
 					stealFactor: 1.18,
 					turnoverFactor: 1.028,
 					orbFactor: 1.098,
-					foulRateFactor: 1.007,
+					foulRateFactor: 0.969,
 				},
 				1994: {
 					pace: 95.6,
@@ -413,7 +414,7 @@ const gameSimPresets =
 					stealFactor: 1.25,
 					turnoverFactor: 1.013,
 					orbFactor: 1.11,
-					foulRateFactor: 0.906,
+					foulRateFactor: 0.872,
 				},
 				1993: {
 					pace: 97.4,
@@ -425,7 +426,7 @@ const gameSimPresets =
 					stealFactor: 1.23,
 					turnoverFactor: 0.998,
 					orbFactor: 1.105,
-					foulRateFactor: 0.91,
+					foulRateFactor: 0.876,
 				},
 				1992: {
 					pace: 98.0,
@@ -437,7 +438,7 @@ const gameSimPresets =
 					stealFactor: 1.21,
 					turnoverFactor: 0.966,
 					orbFactor: 1.12,
-					foulRateFactor: 0.859,
+					foulRateFactor: 0.827,
 				},
 				1991: {
 					pace: 98.6,
@@ -449,7 +450,7 @@ const gameSimPresets =
 					stealFactor: 1.2,
 					turnoverFactor: 0.99,
 					orbFactor: 1.11,
-					foulRateFactor: 0.886,
+					foulRateFactor: 0.853,
 				},
 				1990: {
 					pace: 99.0,
@@ -461,7 +462,7 @@ const gameSimPresets =
 					stealFactor: 1.16,
 					turnoverFactor: 0.997,
 					orbFactor: 1.109,
-					foulRateFactor: 0.903,
+					foulRateFactor: 0.869,
 				},
 				1989: {
 					pace: 101.0,
@@ -473,7 +474,7 @@ const gameSimPresets =
 					stealFactor: 1.2,
 					turnoverFactor: 1.059,
 					orbFactor: 1.125,
-					foulRateFactor: 0.895,
+					foulRateFactor: 0.862,
 				},
 				1988: {
 					pace: 100.4,
@@ -485,7 +486,7 @@ const gameSimPresets =
 					stealFactor: 1.12,
 					turnoverFactor: 1.032,
 					orbFactor: 1.123,
-					foulRateFactor: 0.899,
+					foulRateFactor: 0.865,
 				},
 				1987: {
 					pace: 101.5,
@@ -497,7 +498,7 @@ const gameSimPresets =
 					stealFactor: 1.08,
 					turnoverFactor: 1.044,
 					orbFactor: 1.134,
-					foulRateFactor: 0.91,
+					foulRateFactor: 0.876,
 				},
 				1986: {
 					pace: 102.1,
@@ -509,7 +510,7 @@ const gameSimPresets =
 					stealFactor: 1.06,
 					turnoverFactor: 1.094,
 					orbFactor: 1.118,
-					foulRateFactor: 0.913,
+					foulRateFactor: 0.879,
 				},
 				1985: {
 					pace: 102.7,
@@ -521,7 +522,7 @@ const gameSimPresets =
 					stealFactor: 1.03,
 					turnoverFactor: 1.089,
 					orbFactor: 1.122,
-					foulRateFactor: 0.888,
+					foulRateFactor: 0.855,
 				},
 				1984: {
 					pace: 101.8,
@@ -533,7 +534,7 @@ const gameSimPresets =
 					stealFactor: 1.03,
 					turnoverFactor: 1.097,
 					orbFactor: 1.127,
-					foulRateFactor: 0.895,
+					foulRateFactor: 0.862,
 				},
 				1983: {
 					pace: 103.1,
@@ -545,7 +546,7 @@ const gameSimPresets =
 					stealFactor: 1.01,
 					turnoverFactor: 1.164,
 					orbFactor: 1.135,
-					foulRateFactor: 0.846,
+					foulRateFactor: 0.814,
 				},
 				1982: {
 					pace: 101.4,
@@ -557,7 +558,7 @@ const gameSimPresets =
 					stealFactor: 1,
 					turnoverFactor: 1.094,
 					orbFactor: 1.13,
-					foulRateFactor: 0.867,
+					foulRateFactor: 0.835,
 				},
 				1981: {
 					pace: 101.7,
@@ -569,7 +570,7 @@ const gameSimPresets =
 					stealFactor: 1.05,
 					turnoverFactor: 1.147,
 					orbFactor: 1.134,
-					foulRateFactor: 0.868,
+					foulRateFactor: 0.836,
 				},
 				1980: {
 					pace: 103.2,
@@ -581,7 +582,7 @@ const gameSimPresets =
 					stealFactor: 1.08,
 					turnoverFactor: 1.132,
 					orbFactor: 1.132,
-					foulRateFactor: 0.825,
+					foulRateFactor: 0.794,
 				},
 				1979: {
 					pace: 105.5,
@@ -593,7 +594,7 @@ const gameSimPresets =
 					stealFactor: 1,
 					turnoverFactor: 1.186,
 					orbFactor: 1.12,
-					foulRateFactor: 0.834,
+					foulRateFactor: 0.803,
 				},
 				1978: {
 					pace: 106.1,
@@ -605,7 +606,7 @@ const gameSimPresets =
 					stealFactor: 1.07,
 					turnoverFactor: 1.184,
 					orbFactor: 1.104,
-					foulRateFactor: 0.803,
+					foulRateFactor: 0.773,
 				},
 				1977: {
 					pace: 105.6,
@@ -617,7 +618,7 @@ const gameSimPresets =
 					stealFactor: 1.03,
 					turnoverFactor: 1.223,
 					orbFactor: 1.102,
-					foulRateFactor: 0.789,
+					foulRateFactor: 0.76,
 				},
 				1976: {
 					pace: 104.9,
@@ -629,7 +630,7 @@ const gameSimPresets =
 					stealFactor: 0.98,
 					turnoverFactor: 1.186,
 					orbFactor: 1.078,
-					foulRateFactor: 0.765,
+					foulRateFactor: 0.736,
 				},
 				1975: {
 					pace: 104.1,
@@ -641,7 +642,7 @@ const gameSimPresets =
 					stealFactor: 0.94,
 					turnoverFactor: 1.209,
 					orbFactor: 1.071,
-					foulRateFactor: 0.738,
+					foulRateFactor: 0.71,
 				},
 				1974: {
 					pace: 107.5,
@@ -653,7 +654,7 @@ const gameSimPresets =
 					stealFactor: 0.9,
 					turnoverFactor: 1.233,
 					orbFactor: 1.08,
-					foulRateFactor: 0.726,
+					foulRateFactor: 0.699,
 				},
 				1973: {
 					pace: 110.3,
@@ -665,7 +666,7 @@ const gameSimPresets =
 					stealFactor: 0.9,
 					turnoverFactor: 1.233,
 					orbFactor: 1.08,
-					foulRateFactor: 0.703,
+					foulRateFactor: 0.677,
 				},
 				1972: {
 					pace: 111.0,
@@ -677,7 +678,7 @@ const gameSimPresets =
 					stealFactor: 0.9,
 					turnoverFactor: 1.233,
 					orbFactor: 1.08,
-					foulRateFactor: 0.83,
+					foulRateFactor: 0.799,
 				},
 				1971: {
 					pace: 113.7,
@@ -689,7 +690,7 @@ const gameSimPresets =
 					stealFactor: 0.9,
 					turnoverFactor: 1.233,
 					orbFactor: 1.08,
-					foulRateFactor: 0.84,
+					foulRateFactor: 0.809,
 				},
 				1970: {
 					pace: 115.7,
@@ -701,7 +702,7 @@ const gameSimPresets =
 					stealFactor: 0.9,
 					turnoverFactor: 1.233,
 					orbFactor: 1.08,
-					foulRateFactor: 0.855,
+					foulRateFactor: 0.823,
 				},
 				1969: {
 					pace: 115.2,
@@ -713,7 +714,7 @@ const gameSimPresets =
 					stealFactor: 0.9,
 					turnoverFactor: 1.233,
 					orbFactor: 1.08,
-					foulRateFactor: 0.864,
+					foulRateFactor: 0.832,
 				},
 				1968: {
 					pace: 118.5,
@@ -725,7 +726,7 @@ const gameSimPresets =
 					stealFactor: 0.9,
 					turnoverFactor: 1.246,
 					orbFactor: 1.078,
-					foulRateFactor: 0.89,
+					foulRateFactor: 0.857,
 				},
 				1967: {
 					pace: 120.5,
@@ -737,7 +738,7 @@ const gameSimPresets =
 					stealFactor: 0.9,
 					turnoverFactor: 1.246,
 					orbFactor: 1.078,
-					foulRateFactor: 0.855,
+					foulRateFactor: 0.823,
 				},
 				1966: {
 					pace: 119.7,
@@ -749,7 +750,7 @@ const gameSimPresets =
 					stealFactor: 0.9,
 					turnoverFactor: 1.246,
 					orbFactor: 1.078,
-					foulRateFactor: 0.87,
+					foulRateFactor: 0.837,
 				},
 				1965: {
 					pace: 115.8,
@@ -761,7 +762,7 @@ const gameSimPresets =
 					stealFactor: 0.9,
 					turnoverFactor: 1.246,
 					orbFactor: 1.078,
-					foulRateFactor: 0.868,
+					foulRateFactor: 0.836,
 				},
 				1964: {
 					pace: 115.4,
@@ -773,7 +774,7 @@ const gameSimPresets =
 					stealFactor: 0.9,
 					turnoverFactor: 1.246,
 					orbFactor: 1.078,
-					foulRateFactor: 0.859,
+					foulRateFactor: 0.827,
 				},
 				1963: {
 					pace: 118.2,
@@ -785,7 +786,7 @@ const gameSimPresets =
 					stealFactor: 0.9,
 					turnoverFactor: 1.246,
 					orbFactor: 1.078,
-					foulRateFactor: 0.868,
+					foulRateFactor: 0.836,
 				},
 				1962: {
 					pace: 126.0,
@@ -797,7 +798,7 @@ const gameSimPresets =
 					stealFactor: 0.9,
 					turnoverFactor: 1.246,
 					orbFactor: 1.078,
-					foulRateFactor: 0.831,
+					foulRateFactor: 0.8,
 				},
 				1961: {
 					pace: 128.0,
@@ -809,7 +810,7 @@ const gameSimPresets =
 					stealFactor: 0.9,
 					turnoverFactor: 1.246,
 					orbFactor: 1.078,
-					foulRateFactor: 0.815,
+					foulRateFactor: 0.785,
 				},
 				1960: {
 					pace: 125.9,
@@ -821,7 +822,7 @@ const gameSimPresets =
 					stealFactor: 0.9,
 					turnoverFactor: 1.246,
 					orbFactor: 1.078,
-					foulRateFactor: 0.792,
+					foulRateFactor: 0.762,
 				},
 				1959: {
 					pace: 118.7,
@@ -833,7 +834,7 @@ const gameSimPresets =
 					stealFactor: 0.9,
 					turnoverFactor: 1.246,
 					orbFactor: 1.078,
-					foulRateFactor: 0.835,
+					foulRateFactor: 0.804,
 				},
 				1958: {
 					pace: 118.3,
@@ -845,7 +846,7 @@ const gameSimPresets =
 					stealFactor: 0.9,
 					turnoverFactor: 1.246,
 					orbFactor: 1.078,
-					foulRateFactor: 0.862,
+					foulRateFactor: 0.83,
 				},
 				1957: {
 					pace: 110.2,
@@ -857,7 +858,7 @@ const gameSimPresets =
 					stealFactor: 0.9,
 					turnoverFactor: 1.246,
 					orbFactor: 1.078,
-					foulRateFactor: 0.887,
+					foulRateFactor: 0.854,
 				},
 				1956: {
 					pace: 108.1,
@@ -869,7 +870,7 @@ const gameSimPresets =
 					stealFactor: 0.9,
 					turnoverFactor: 1.246,
 					orbFactor: 1.078,
-					foulRateFactor: 0.938,
+					foulRateFactor: 0.903,
 				},
 				1955: {
 					pace: 101.6,
@@ -881,7 +882,7 @@ const gameSimPresets =
 					stealFactor: 0.9,
 					turnoverFactor: 1.246,
 					orbFactor: 1.078,
-					foulRateFactor: 0.94,
+					foulRateFactor: 0.905,
 				},
 				1954: {
 					pace: 90.5,
@@ -893,7 +894,7 @@ const gameSimPresets =
 					stealFactor: 0.9,
 					turnoverFactor: 1.246,
 					orbFactor: 1.078,
-					foulRateFactor: 0.972,
+					foulRateFactor: 0.936,
 				},
 				1953: {
 					pace: 92.7,
@@ -905,7 +906,7 @@ const gameSimPresets =
 					stealFactor: 0.9,
 					turnoverFactor: 1.246,
 					orbFactor: 1.078,
-					foulRateFactor: 1.011,
+					foulRateFactor: 0.973,
 				},
 				1952: {
 					pace: 95.2,
@@ -917,7 +918,7 @@ const gameSimPresets =
 					stealFactor: 0.9,
 					turnoverFactor: 1.246,
 					orbFactor: 1.078,
-					foulRateFactor: 0.92,
+					foulRateFactor: 0.886,
 				},
 				1951: {
 					pace: 97.8,
@@ -929,7 +930,7 @@ const gameSimPresets =
 					stealFactor: 0.9,
 					turnoverFactor: 1.246,
 					orbFactor: 1.078,
-					foulRateFactor: 0.889,
+					foulRateFactor: 0.856,
 				},
 				1950: {
 					pace: 96.8,
@@ -941,7 +942,7 @@ const gameSimPresets =
 					stealFactor: 0.9,
 					turnoverFactor: 1.246,
 					orbFactor: 1.078,
-					foulRateFactor: 0.881,
+					foulRateFactor: 0.848,
 				},
 				1949: {
 					pace: 100.6,
@@ -953,7 +954,7 @@ const gameSimPresets =
 					stealFactor: 0.9,
 					turnoverFactor: 1.246,
 					orbFactor: 1.078,
-					foulRateFactor: 0.786,
+					foulRateFactor: 0.757,
 				},
 				1948: {
 					pace: 104.9,
@@ -965,7 +966,7 @@ const gameSimPresets =
 					stealFactor: 0.9,
 					turnoverFactor: 1.246,
 					orbFactor: 1.078,
-					foulRateFactor: 0.636,
+					foulRateFactor: 0.612,
 				},
 				1947: {
 					pace: 100.8,
@@ -977,7 +978,7 @@ const gameSimPresets =
 					stealFactor: 0.9,
 					turnoverFactor: 1.246,
 					orbFactor: 1.078,
-					foulRateFactor: 0.61,
+					foulRateFactor: 0.587,
 				},
 			}
 		: undefined;

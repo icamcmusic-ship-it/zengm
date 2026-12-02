@@ -11,7 +11,9 @@ import { ALL_STAR_MINUTES } from "./allStarSim.ts";
 // again (bench -6.5), since 2.7 players a season averaged 36+ minutes (NBA ~8-12) and the bench played 89 minutes a team game (NBA ~80)
 // Sim audit 3 #1: the top five +1.5 to +2 (bench -8.5), with two-way players inactive (starters played 29.8 mpg, NBA ~31-32; ranks
 // 6-10 21.6 / 18.5 / 15.5 / 12.1 / 7.9 vs ~22 / 18 / 14 / 10 / 6). The top one at the cap (a plan of 44 doubled the 45-minute games)
-const REGULAR_SEASON_TARGETS = [42, 40, 37, 34, 31, 20, 15.5, 11, 7, 2.5];
+// Sim audit 3, second pass: the 3rd-5th +1 to +1.5 again (bench -3.5), with the close-game cap above (36+ mpg 5.8 vs ~8-12, starters
+// 30.7 mpg, bench 86.7 minutes, 11.0 players used)
+const REGULAR_SEASON_TARGETS = [42, 41, 39, 36.5, 33, 18, 13.5, 9.5, 6, 1.5];
 // Playoffs: an 8-man rotation, stars play 38-42 (about 40 in close games, less in blowouts)
 const PLAYOFF_TARGETS = [43, 41, 38, 36, 34, 24, 15, 9];
 
@@ -356,7 +358,8 @@ export const minutesDebtFactor = (
 };
 // Players with no planned minutes only come in when needed (fouls, injuries, blowouts)
 // (sim audit 3 #1: 0.2 -> 0.08, 11.8 players used a game vs the NBA's ~10-10.5)
-export const UNPLANNED_FACTOR = 0.08;
+// (second pass: 0.08 -> 0.03)
+export const UNPLANNED_FACTOR = 0.03;
 // ... in the playoffs (coaching audit L2: the 9th/10th men played 7 and 4 minutes a game, NBA ~3 and ~1)
 export const UNPLANNED_FACTOR_PLAYOFFS = 0.08;
 // Coaching audit L4: regular season regulation minutes cap (48-minute game; scaled with its length): the top starRanks by value at star,
@@ -364,11 +367,19 @@ export const UNPLANNED_FACTOR_PLAYOFFS = 0.08;
 // season before (NBA ~40-60, mostly overtime)
 export const MINUTES_CAP = {
 	starRanks: 2,
-	star: 42,
-	other: 40,
+	star: 43,
+	other: 41,
 	factor: 0.05,
 	closeSeconds: 360,
 	closeMargin: 5,
+	// (sim audit 3, second pass: a close game late and the closers had no cap, and 45+ minute games were 94 a season vs the NBA's
+	// 40-60, mostly overtime: now capped at these instead)
+	closeStar: 43,
+	closeOther: 41.5,
+	// ...and in overtime a player with otCap minutes or more is wanted × otFactor (45+ minute games all came from overtime: ~1.8
+	// players an overtime game)
+	otCap: 44,
+	otFactor: 0.05,
 };
 export const rankOf = <T>(ranks: Map<T, number>, p: T) =>
 	ranks.get(p) ?? Infinity;

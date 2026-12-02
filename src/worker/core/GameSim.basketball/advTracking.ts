@@ -15,6 +15,7 @@ import {
 	PT_POSS as PT_POSS_,
 	PT_TOV as PT_TOV_,
 	PT_PTS as PT_PTS_,
+	SHOT_ZONE_INDEX,
 	TEAM_ADV as TEAM_ADV_,
 	type PlayTypeKey,
 	type TeamAdv,
@@ -324,6 +325,8 @@ export class AdvTracker {
 	afterBlockTeam: TeamNum = 0;
 	// The sim's rim protector of the last rim shot (Game Sim Fixes with Matchup Defense), else undefined (the best shot blocker)
 	rimProtector: AdvPlayer | undefined;
+	// The last rim shot's make probability without the sim's rim protector (-1: none), his expected FG% on it
+	rimProtExp = -1;
 	// Shot Zones: set by the sim before shot() (-1: the setting is off)
 	szZone = -1;
 	szXfg = 0;
@@ -751,9 +754,12 @@ export class AdvTracker {
 		const three = cur.type === "threePointer";
 		if (made) {
 			a[ptIndex(cur.pt, PT_FGM)]! += 1;
+			// (sim audit 3, second pass: "short" is post-ups and, with Shot Zones, the short mid-range sub-zone (floaters, 4-14 ft);
+			// it was post-ups only, so the short mid-range assisted share read the post's)
 			const zone = isRim(cur.type)
 				? 0
-				: cur.type === "lowPost"
+				: cur.type === "lowPost" ||
+					  (cur.type === "midRange" && cur.zone === SHOT_ZONE_INDEX.short)
 					? 1
 					: cur.type === "midRange"
 						? 2
@@ -836,7 +842,10 @@ export class AdvTracker {
 					pa[ADV.rimDfgm]! += 1;
 				}
 				if (cur.zone >= 0) {
-					pa[ADV.rimXfg]! += cur.xfg;
+					// (sim audit 3, second pass: the shot's own expected make without him when the sim picked him, so a help big
+					// meeting a driver who beat his man is not charged with the easier shot)
+					pa[ADV.rimXfg]! +=
+						this.rimProtExp >= 0 ? Math.round(1000 * this.rimProtExp) : cur.xfg;
 					pa[ADV.rimXfgN]! += 1;
 					if (made) {
 						pa[ADV.rimXfgM]! += 1;

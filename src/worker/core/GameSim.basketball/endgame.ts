@@ -42,6 +42,13 @@ export const ENDGAME = {
 	down3Window: 24,
 	// ...and the late-game isolation down 3 goes to the closer by usage + creation + isoDown3Three × three-point composite
 	isoDown3Three: 1.5,
+	// (sim audit 3, second pass) a shot (not a putback) in the last tieSeconds of the final period or overtime with the game tied: its
+	// make probability changes by tieMake (with Game Sim Fixes)
+	tieSeconds: 30,
+	tieMake: -0.25,
+	// ...and up 1 to leadMargin, leadMake
+	leadMargin: 3,
+	leadMake: -0.1,
 
 	// How often a team holds for the last shot (the realistic model) and goes 2-for-1 (both models), the realistic model's own values
 	holdProb: 0.85,

@@ -15,7 +15,8 @@ export const SZ = {
 	cornerRole: 0.26,
 	// Make bonus of a corner three (shorter shot), minus the league's corner share times it on every three, so 3P% stays put
 	// (sim audit 3 #1: 0.04 -> 0.025, corner 3P% was 41.9 vs the NBA's ~39)
-	cornerMake: 0.025,
+	// (second pass: 0.025 -> 0.015, corner 3P% 40.3)
+	cornerMake: 0.015,
 	cornerRef: 0.24,
 	// Mid-range: share that is a short (4-14 ft) shot or floater, more for small, quick players with a floater/touch
 	shortBase: 0.38,
@@ -25,6 +26,8 @@ export const SZ = {
 	shortMax: 0.8,
 	// (offense audit S3: a big's non-rim twos are mostly short: hooks and push shots, + shortBig × his size from 6'7" to 7'2")
 	shortBig: 0.3,
+	shortAssisted: -0.06,
+	shortSelf: 0.06,
 	// Make of a short mid-range shot: his floater/touch vs the league's (on short shots), so the league's mid-range FG% stays put
 	shortMake: 0.12,
 	floaterRef: 0.5,
@@ -41,8 +44,9 @@ export const SZ = {
 	cutSelf: 0.03,
 	// (sim audit rec 4/A4: 0.14 -> 0.30, so a dunk is a better shot, ~90% as in the NBA, not a relabeled layup; rimRef re-centered)
 	dunkMake: 0.3,
-	cutMake: 0.06,
-	rimRef: 0.08,
+	// (sim audit 3, second pass: cutMake 0.06 -> 0.13, cut PPP 1.23 vs the NBA's 1.25-1.32; rimRef re-centered)
+	cutMake: 0.13,
+	rimRef: 0.09,
 	// Expected FG% by sub-zone (league average on an average defense, unassisted), and its adjustments: team and on-ball defense, an
 	// assist, spacing, a rushed shot
 	// (sim audit 3 #8: the rim sub-zones +0.04, so the protectors' rim FG% vs xFG averages about zero; it was 1-9 points above xFG
@@ -132,7 +136,15 @@ export const pickShotZone = (
 		};
 	}
 	if (type === "midRange") {
-		const short = u < prof.short;
+		// (sim audit 3, second pass: an assisted mid-range shot is more often a catch-and-shoot long two, an unassisted one a floater or a
+		// short pull-up; short mid-range makes were 68% assisted vs the NBA's ~45-55%)
+		const short =
+			u <
+			clamp(
+				prof.short + (assisted ? SZ.shortAssisted : SZ.shortSelf),
+				SZ.shortMin,
+				SZ.shortMax,
+			);
 		return {
 			zone: short ? SHOT_ZONE_INDEX.short : SHOT_ZONE_INDEX.long,
 			make: short ? SZ.shortMake * (prof.floater - SZ.floaterRef) : 0,

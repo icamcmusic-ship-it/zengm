@@ -108,20 +108,23 @@ export const SIM_FIX_SHOT_CHOICE = {
 	forceThreeNone: 0.25,
 	forceThreeFull: 0.35,
 	trailBy2Seconds: 10,
-	trailBy2Three: 0.6,
-	trailBy2Rim: 1.5,
+	// (sim audit 3, second pass: 0.6 / 1.5 -> 0.4 / 2, down 2 at the end NBA teams go for the tie most of the time)
+	trailBy2Three: 0.4,
+	trailBy2Rim: 2,
 	threeKnee: 0.4,
 	threeExcess: 0.12,
 	// (offense audit S1: a catch-and-shoot three keeps more of the part above the knee; threeScale re-fit)
 	threeExcessCS: 0.3,
 	// (sim audit 3 #7: the five's lowest-usage player's catch-and-shoot draw keeps half; no 3PA rate reached .75)
-	threeExcessSpot: 0.5,
+	// (second pass: 0.5 -> 0.8, the best 3PA rate was ~.71)
+	threeExcessSpot: 0.8,
 	threeScale: 1.18,
 	// (offense audit S3: the mid-range weight reads (select composite / midRef) ^ midPow, × midRef; mid re-fit)
 	midRef: 0.5,
 	midPow: 2,
 	// (sim audit 3 #7: below midRef the power is midPowLow, so a rim-runner's mid-range share falls toward the NBA's 2-8%)
-	midPowLow: 3,
+	// (second pass: 3 -> 4.5, rim-runners' mid-range share .05-.22)
+	midPowLow: 4.5,
 	threeVsMid: 1.5,
 	threeVsMidMax: 0.25,
 };
@@ -144,7 +147,8 @@ export const SIM_FIX_PERF_FACTOR = 0.1;
 // (sim audit rec 2: 0.0023 -> 0.0015 with the score effects, the trailing stars kept in and the stars' attention by ovr gap, which
 // together flattened the team spread: win% SD .15, MOV SD ~5)
 // (sim audit 3 #4: 0.0015 -> 0.0016 (0.0019 with the star changes below gave win% SD .137), after coaching C1 and the top-tail calibration widened the team spread again)
-export const SIM_FIX_STRENGTH_GAP = { k: 0.0016 };
+// (second pass: 0.0016 -> 0.0021 with the stars' attention gapK 0.14 -> 0.09)
+export const SIM_FIX_STRENGTH_GAP = { k: 0.0021 };
 
 // Injury rate multiplier from strength and endurance: exp(-K (avg(stre, endu) - center) / 10), centered on the minutes-weighted
 // league average so the league injury rate stays the same
@@ -391,8 +395,9 @@ export const SIM_FIX_GARBAGE = {
 	perMin: 1.4,
 	exit: 8,
 	starter: 0.02,
-	rotation: 0.35,
-	bench: 1.6,
+	rotation: 0.6,
+	// (sim audit 3, second pass: bench 1.6 -> 0.7 and rotation 0.35 -> 0.6, 10.8 players used a game vs the NBA's ~10-10.5)
+	bench: 0.7,
 	effort: 0.97,
 	// Playoffs (coaching audit L2): the line is this many points higher and garbage time only starts inside the last playoffWindow minutes
 	playoffExtra: 4,
@@ -438,6 +443,12 @@ export const DEFENSE_AUDIT = {
 	stealOnBall: 0.4,
 	blockOnBall: 0.25,
 	stealCap: 1.4,
+	// (sim audit 3, second pass) the in-game fade of the steal credit (see GameSim.ratingArray)
+	stlGameFrom: 2,
+	stlGameDecay: 0.6,
+	// ... and the rebound credit (both ends) once he has rebGameFrom rebounds (20-rebound games, triple-doubles)
+	rebGameFrom: 13,
+	rebGameDecay: 0.92,
 	// (sim audit 3 #10: 3 -> 4, blocks spread back a little to the leaders; 5-block games were ~70 a season)
 	blockCap: 4,
 	blockExcess: 0.4,
@@ -462,4 +473,13 @@ export const SIM_FIX_CREATION_RANK = {
 	// into an assisted shot is credited to the creator of the possession when he is the five's lead creator; otherwise the assist goes
 	// to a teammate by the flatter self-created-two draw (PLAY_TYPES.astSelfPower), which can still be him
 	leadPasserKeep: 0.5,
+	// (sim audit 3, second pass) an assist goes to a passer with more than astGameFrom assists in this game astGameDecay ^ (the
+	// excess) as often, else to a teammate by the flatter draw (triple-doubles ~200 and 15-assist games ~70 a season vs the NBA's
+	// ~120-150 and ~35-60): GameSim.drawAssist
+	astGameFrom: 8,
+	astGameDecay: 0.85,
+	// ...and both his assist and his rebound credit × tdGameDecay per unit of the smaller of his rebounds and assists above
+	// tdGameFrom: the triple-doubles were stars' 27 / 13.5 / 11.6 nights, ~210 a season
+	tdGameFrom: 5,
+	tdGameDecay: 0.85,
 };
