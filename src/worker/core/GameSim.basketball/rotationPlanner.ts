@@ -19,7 +19,8 @@ const PLAYOFF_TARGETS = [43, 41, 38, 36, 34, 24, 15, 9];
 const BACK_TO_BACK_STARTER_CUT = 2;
 
 // The most a player is planned for (before ptModifier above 1), for 5 on court (it scales with numPlayersOnCourt, up to 48)
-const MAX_TARGET_REGULAR_SEASON = 42;
+// (sim audit 3 #1: 42 -> 44, so the top two stay apart with the higher plan; the in-game MINUTES_CAP still applies)
+const MAX_TARGET_REGULAR_SEASON = 44;
 const MAX_TARGET_PLAYOFFS = 44;
 // A star (this much better than the team's 5th best player) gets a little more, up to the max
 const STAR_VALUE_GAP = 10;

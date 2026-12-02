@@ -370,8 +370,12 @@ describe("in the game sim", () => {
 				proto.getShotInfo = orig;
 			}
 			assert.isAbove(kicks, 0);
-			// (the clock can run under a second, when no assist is drawn)
-			assert.isAbove(assisted / kicks, 0.9);
+			// (the clock can run under a second, when no assist is drawn: one such kick is allowed in a small sample)
+			assert.isAtLeast(
+				assisted,
+				Math.min(kicks - 1, 0.9 * kicks),
+				`${assisted}/${kicks}`,
+			);
 		},
 	);
 });

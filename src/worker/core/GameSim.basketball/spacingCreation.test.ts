@@ -150,7 +150,9 @@ test("spacingCreation: league averages about the same, assisted share by shot ty
 	const a = teamAverages(off.results);
 	const b = teamAverages(on.results);
 	assert.closeTo(b.pts, a.pts, 5);
-	assert.closeTo(b.fgp, a.fgp, 0.02);
+	// (0.03: sim audit 3 moved assist mass from mid-range jumpers to threes, and the assisted-shot bonus with it; league FG% is re-fit on
+	// whole seasons by the 2026 preset and make2)
+	assert.closeTo(b.fgp, a.fgp, 0.03);
 	assert.closeTo(b.ast, a.ast, 2.5);
 	assert.closeTo(b.tpaRate, a.tpaRate, 0.03);
 

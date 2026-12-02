@@ -8706,6 +8706,8 @@ class GameSim extends GameSimBase {
 		) {
 			if (
 				this.simFixes &&
+				// (not the doubled star's kick-out: that pass is his)
+				creator !== this.ssPickKick &&
 				this.creationRank(creator) === 0 &&
 				Math.random() > SIM_FIX_CREATION_RANK.leadPasserKeep
 			) {
