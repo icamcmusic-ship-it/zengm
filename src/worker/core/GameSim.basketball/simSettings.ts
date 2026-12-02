@@ -143,8 +143,8 @@ export const SIM_FIX_PERF_FACTOR = 0.1;
 // sweep it
 // (sim audit rec 2: 0.0023 -> 0.0015 with the score effects, the trailing stars kept in and the stars' attention by ovr gap, which
 // together flattened the team spread: win% SD .15, MOV SD ~5)
-// (sim audit 3 #4: 0.0015 -> 0.0019, after coaching C1 and the top-tail calibration widened the team spread again)
-export const SIM_FIX_STRENGTH_GAP = { k: 0.0019 };
+// (sim audit 3 #4: 0.0015 -> 0.0016 (0.0019 with the star changes below gave win% SD .137), after coaching C1 and the top-tail calibration widened the team spread again)
+export const SIM_FIX_STRENGTH_GAP = { k: 0.0016 };
 
 // Injury rate multiplier from strength and endurance: exp(-K (avg(stre, endu) - center) / 10), centered on the minutes-weighted
 // league average so the league injury rate stays the same
@@ -315,9 +315,11 @@ export const SIM_FIX_RUNS = {
 	restMargin: 8,
 	restEnergy: 0.8,
 	// Sim audit 3 #10 (timeouts were 6.7 a game vs the NBA's ~11-12): mandatory ("media") timeouts, at the first dead ball after each of
-	// these marks (seconds left in a regulation period, for a 12-minute one) unless a timeout was taken since the mark. Charged to no
-	// team's allowance; a breather for both fives like any timeout (the team with the ball is credited in the box score)
+	// these marks (seconds left in a regulation period, for a 12-minute one) unless a timeout was taken since the mark, and in the first
+	// and third periods also after mediaMarkOdd. Charged to no team's allowance; a breather for both fives like any timeout (the team
+	// with the ball is credited in the box score)
 	mediaMarks: [420, 180],
+	mediaMarkOdd: 540,
 };
 
 // Coaching adjustments at the breaks (Game Sim Fixes with coaching systems, gameFlow.ts): at halftime (weight 1) and the other breaks
@@ -430,7 +432,7 @@ export const SIM_FIX_AND_ONE = { rim: 0.38, post: 0.4, missFoul: 1.2 };
 //   credited as deflections to the defender of the ball handler or passer
 // Sim audit 3 #8: the share of the rim protector's value (loadTeams' simRimProt) from an idef-led composite, the rest from the interior
 // defense composite (Game Sim Fixes)
-export const RIM_PROT_BLEND = 0.6;
+export const RIM_PROT_BLEND = 0.8;
 
 export const DEFENSE_AUDIT = {
 	stealOnBall: 0.4,
@@ -439,8 +441,8 @@ export const DEFENSE_AUDIT = {
 	// (sim audit 3 #10: 3 -> 4, blocks spread back a little to the leaders; 5-block games were ~70 a season)
 	blockCap: 4,
 	blockExcess: 0.4,
-	// The defensive rebound credit's soft cap (sim audit 3 #10), as blockCap
-	rebCap: 2,
+	// The rebound credit's soft cap (sim audit 3 #10), as blockCap
+	rebCap: 1.4,
 	rebExcess: 0.5,
 	rimHelp: 1.5,
 	rimHelpCenter: 0.553,
@@ -459,5 +461,5 @@ export const SIM_FIX_CREATION_RANK = {
 	// (sim audit 3 #2: assists piled up on the lead creator, 135 15-assist games a season vs the NBA's ~35-60) the chance that the pass
 	// into an assisted shot is credited to the creator of the possession when he is the five's lead creator; otherwise the assist goes
 	// to a teammate by the flatter self-created-two draw (PLAY_TYPES.astSelfPower), which can still be him
-	leadPasserKeep: 0.85,
+	leadPasserKeep: 0.5,
 };

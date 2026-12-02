@@ -9,9 +9,9 @@ import { ALL_STAR_MINUTES } from "./allStarSim.ts";
 // league minutes by rank stay about the same as with the setting off, see docs/native-features.md). The top three were raised (and the
 // bench trimmed) so the league's top scorers play ~34-35 minutes per game (they played ~33, NBA ~35). Sim audit rec 10: the top three +1.5 and the 4th/5th +1
 // again (bench -6.5), since 2.7 players a season averaged 36+ minutes (NBA ~8-12) and the bench played 89 minutes a team game (NBA ~80)
-const REGULAR_SEASON_TARGETS = [
-	40.5, 38.5, 35.5, 32, 29, 21, 17.5, 13.5, 9.5, 3,
-];
+// Sim audit 3 #1: the top five +2 (bench -10), with two-way players inactive (starters played 29.8 mpg, NBA ~31-32; ranks 6-10
+// 21.6 / 18.5 / 15.5 / 12.1 / 7.9 vs ~22 / 18 / 14 / 10 / 6)
+const REGULAR_SEASON_TARGETS = [42.5, 40.5, 37.5, 34, 31, 20, 15, 11, 6.5, 2];
 // Playoffs: an 8-man rotation, stars play 38-42 (about 40 in close games, less in blowouts)
 const PLAYOFF_TARGETS = [43, 41, 38, 36, 34, 24, 15, 9];
 
@@ -355,7 +355,8 @@ export const minutesDebtFactor = (
 	return Math.exp(Math.max(-8, Math.min(8, debt)) / MINUTES_DEBT_SCALE);
 };
 // Players with no planned minutes only come in when needed (fouls, injuries, blowouts)
-export const UNPLANNED_FACTOR = 0.2;
+// (sim audit 3 #1: 0.2 -> 0.08, 11.8 players used a game vs the NBA's ~10-10.5)
+export const UNPLANNED_FACTOR = 0.08;
 // ... in the playoffs (coaching audit L2: the 9th/10th men played 7 and 4 minutes a game, NBA ~3 and ~1)
 export const UNPLANNED_FACTOR_PLAYOFFS = 0.08;
 // Coaching audit L4: regular season regulation minutes cap (48-minute game; scaled with its length): the top starRanks by value at star,

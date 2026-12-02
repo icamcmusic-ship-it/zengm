@@ -33,13 +33,15 @@ export const ENDGAME = {
 	// Up 3, the defense fouls before a three can go up: between these many seconds left, this often (more for good game managers)
 	up3MaxSeconds: 7,
 	up3MinSeconds: 1.5,
-	// (sim audit 3 #5: 0.5 / 0.35 -> 0.25 / 0.2; NBA teams foul up 3 far less than half the time, and the fouls took away most tying
+	// (sim audit 3 #5: 0.5 / 0.35 -> 0.15 / 0.15; NBA teams foul up 3 far less than half the time, and the fouls took away most tying
 	// threes: 3.4% of games went to overtime vs the NBA's ~6%)
-	up3Prob: 0.25,
-	up3ProbMgmt: 0.2,
+	up3Prob: 0.15,
+	up3ProbMgmt: 0.15,
 	// Down 3 to 10 in the final period, a forced three in the last down3Window seconds (stock 10), with Game Sim Fixes' chance by the
 	// shooter's three-point composite
-	down3Window: 20,
+	down3Window: 24,
+	// ...and the late-game isolation down 3 goes to the closer by usage + creation + isoDown3Three × three-point composite
+	isoDown3Three: 1.5,
 
 	// How often a team holds for the last shot (the realistic model) and goes 2-for-1 (both models), the realistic model's own values
 	holdProb: 0.85,

@@ -2732,9 +2732,17 @@ class GameSim extends GameSimBase {
 		}
 		let closer: PlayerGameSim | undefined;
 		let best = -Infinity;
+		// (sim audit 3 #5: down 3, the ball goes to a three-point shooter)
+		const down3 =
+			this.team[this.d].stat.pts - this.team[this.o].stat.pts === 3
+				? ENDGAME.isoDown3Three
+				: 0;
 		for (const p of this.playersOnCourt[this.o]) {
 			const c = p.compositeRating;
-			const score = c.usage + ENDGAME.isoCloserCreation * (c.creation ?? 0);
+			const score =
+				c.usage +
+				ENDGAME.isoCloserCreation * (c.creation ?? 0) +
+				down3 * c.shootingThreePointer;
 			if (score > best) {
 				best = score;
 				closer = p;
@@ -3267,7 +3275,11 @@ class GameSim extends GameSimBase {
 		}
 		const used = this.timeoutsUsed[0] + this.timeoutsUsed[1];
 		const scale = this.ga.quarterLength / 12;
-		for (const mark of SIM_FIX_RUNS.mediaMarks) {
+		const marks =
+			period % 2 === 1 && period < this.numPeriods
+				? [SIM_FIX_RUNS.mediaMarkOdd, ...SIM_FIX_RUNS.mediaMarks]
+				: SIM_FIX_RUNS.mediaMarks;
+		for (const mark of marks) {
 			if (this.t > mark * scale || this.t <= ENDGAME.noRunTimeoutSeconds) {
 				continue;
 			}
@@ -9732,12 +9744,14 @@ class GameSim extends GameSimBase {
 				total += array[i]!;
 			}
 		}
-		// Sim audit 3 #10: with Game Sim Fixes the defensive rebound pick has a soft cap too (130 20-rebound games a season vs the NBA's
+		// Sim audit 3 #10: with Game Sim Fixes the rebound pick has a soft cap too (100-150 20-rebound games a season vs the NBA's
 		// ~50-80); only who gets the rebound changes
 		if (
 			this.simFixes &&
 			total > 0 &&
-			(rating === "defRebounding" || (rating === "rebounding" && t === this.d))
+			(rating === "defRebounding" ||
+				rating === "offRebounding" ||
+				rating === "rebounding")
 		) {
 			const cap = (DEFENSE_AUDIT.rebCap * total) / this.numPlayersOnCourt;
 			total = 0;

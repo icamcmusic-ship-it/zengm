@@ -100,9 +100,10 @@ export const SHOT_SHARE = {
 	kickThreat: 1.5,
 	kickThree: 1.2,
 	// Defensive attention (Matchup Defense's cap on the shooter draw, ATTENTION.share and excess without the model): the double teams
-	// take over part of its job
-	attnShare: 0.36,
-	attnExcess: 0.6,
+	// take over part of its job. (Sim audit 3 #2, a usage knee at the top: 0.36 / 0.6 -> 0.30 / 0.45, so a shot weight above 1.5× the
+	// five's mean keeps 45% of the excess)
+	attnShare: 0.3,
+	attnExcess: 0.45,
 	// Star foul drawing: the defense fouls the first options more (they attack the rim and get the whistle), so each player's
 	// foul-drawing composite × 1 + foulStar × (ability - the mean ability of his team's top 8 by value - foulOff) (the shooting fouls go
 	// with its square). Relative to his team, so league free throws stay about the same whatever the league's talent; foulOff because

@@ -22,8 +22,9 @@ export const STAR = {
 	give: 1,
 	// Sim audit rec 5 (superstar ceiling): the attention penalty × 1 + gapK × (his ovr - the defense's mean ovr on the court - gapRef),
 	// at least 1, so a player far better than the five guarding him draws more of the defense (gapK 0.05: double the attention at gapRef +
-	// 20 ovr). The five's give-back counts it, so team scoring stays put
-	gapK: 0.05,
+	// 20 ovr). The five's give-back counts it, so team scoring stays put. (Sim audit 3 #2: 0.05 -> 0.16, the attention grows faster
+	// above the gap: 40-point games ~230 a season vs the NBA's ~110-140, PER leader ~35)
+	gapK: 0.16,
 	gapRef: 5,
 };
 

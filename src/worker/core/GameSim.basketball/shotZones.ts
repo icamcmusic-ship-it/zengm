@@ -45,7 +45,9 @@ export const SZ = {
 	rimRef: 0.08,
 	// Expected FG% by sub-zone (league average on an average defense, unassisted), and its adjustments: team and on-ball defense, an
 	// assist, spacing, a rushed shot
-	xfgBase: [0.71, 0.58, 0.63, 0.66, 0.39, 0.413, 0.413, 0.368, 0.333],
+	// (sim audit 3 #8: the rim sub-zones +0.04, so the protectors' rim FG% vs xFG averages about zero; it was 1-9 points above xFG
+	// in every idef and height quintile)
+	xfgBase: [0.75, 0.62, 0.67, 0.7, 0.39, 0.413, 0.413, 0.368, 0.333],
 	xfgTeamDef: 0.25,
 	xfgDefRef: 0.47,
 	xfgDefender: 0.06,
