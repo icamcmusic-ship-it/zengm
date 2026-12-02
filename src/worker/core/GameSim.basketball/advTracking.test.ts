@@ -149,7 +149,9 @@ const checkTotals = (results: any[]) => {
 				sum(advs.map((a: number[]) => a[ADV.dfgm2]! + a[ADV.dfgm3]!)),
 				opp.stat.fg,
 			);
-			assert.strictEqual(
+			// (sim audit 3, second pass: with the sim picking rim protectors, a rim attempt it played without one, in transition or
+			// unguarded, is nobody's, so at most one each)
+			assert.isAtMost(
 				sum(advs.map((a: number[]) => a[ADV.rimDfga]!)),
 				opp.stat.fgaAtRim,
 			);
