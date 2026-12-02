@@ -3,7 +3,7 @@
 A fresh audit of the basketball game sim on current master (`184bbe4`), after everything the earlier audits applied
 (`docs/sim-audit.md`, `docs/audit-sim-offense.md`, `docs/audit-defense-tracking.md`, `docs/audit-coaching.md`,
 `docs/ratings-audit-2.md`, all "Applied") and after the later merges that change rosters, minutes and ratings (progression, trades,
-Realistic Free Agency with two-way contracts, retirements, awards, All-Star, coaching staff). **Audit only: no game code was changed.** The recommendations have since been applied: see [Applied (2026-12)](#applied-2026-12).
+Realistic Free Agency with two-way contracts, retirements, awards, All-Star, coaching staff). **Audit only: no game code was changed.** The recommendations have since been applied: see [Applied (2026-12)](#applied-2026-12) and the [second pass](#applied-second-pass-2026-12).
 
 **NBA reference values are approximate and from memory** (2023-24 and 2024-25 regular seasons: Basketball-Reference league
 averages, NBA.com tracking and Synergy play types, Cleaning the Glass style zones). No web source was checked. Treat them as ranges
@@ -517,3 +517,90 @@ sample), `userRotation.test.ts` (the 10th man's "+" is +4, he is planned for 2.5
 the cap), `coachExecAwardsViews.test.ts` (the stored Coach of the Year may be within 0.01 of the top of the race re-read after the
 playoffs: a 0.001 near tie flipped with the new sim outcomes; it re-reads end-of-season rosters and injuries). Built app (Playwright): a new random league plays the first week; box scores show the timeouts (8 in a sampled game) and
 technicals, no page errors.
+
+## Applied, second pass (2026-12)
+
+Every item the first pass left partial was worked again and the whole set calibrated jointly. Code and constants: `docs/native-features.md`
+"Sim audit 3, second pass (2026-12)". Sim changes sit behind the toggles that already held each constant (Game Sim Fixes, Realistic
+Rotations, Star & Clutch Calibration, Shot Share Model, End-of-Game Intelligence, Shot Zones, Realistic Play Types, Spacing & Shot
+Creation; the tracking fixes only change Advanced Tracking Stats' numbers); `outcomeInvariance.test.ts` passes with its fixtures unchanged.
+Every constant below was checked in the code with grep after the last commit.
+
+**How it was measured.** Before = this pass's starting commit `63e0fc0` (the first pass's final state; seed 2 run in place, seeds 3-4
+from a `git worktree` of it; it matches the first pass's "after" column within noise). After = the final commit. `simAudit` seeds 2, 3, 4
+× 3 seasons, per-seed salt, seasons 2-3 (6 league-seasons, ~7,400 games a side). Nine calibration rounds, one job at a time, one JSON
+line per season to a file. `shotDietAudit` seed 2 × 3 seasons, `defenseTracking` seed 1 × 2 seasons, `gameNoise` 15 pairs × 30,
+`isoMeasure` 60 games, `simBenchmark` seed 1, each on both trees.
+
+| item                    | status                       | what was done                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| ----------------------- | ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Minutes                 | Done, except players used    | Plan 42 / 41 / 39 / 36.5 / 33 / 18 / 13.5 / 9.5 / 6 / 1.5; regulation cap `MINUTES_CAP.star/other` 42 / 40 → 43 / 41, and a close game late or the closers no longer lift it (it was uncapped): `closeStar/closeOther` 43 / 41.5; new overtime cap `otCap` 44 (× `otFactor` 0.05); `UNPLANNED_FACTOR` 0.08 → 0.03; garbage time `bench` 1.6 → 0.7, `rotation` 0.35 → 0.6. 45+ minute games were almost all overtime ones (about 3 a season in regulation), hence the overtime cap |
+| Star volume             | **Partial** (30-ppg scorers) | `STAR.gapK` 0.14 → 0.09; new hot night: above `hotFrom` 28 points in the game each shot −`hotMake` 0.1 and his Shot Share draw weight × (1 − `hotUsage` 0.5), both ramped over `hotSpan` 12; `SHOT_SHARE.attnShare` 0.30 → 0.34; `STAR.threeCal/midCal` −0.0555 / −0.045 → −0.063 / −0.05 (re-centered)                                                                                                                                                                           |
+| Triple-doubles          | Done                         | In-game fades (Game Sim Fixes): an assist goes to a passer with more than `astGameFrom` 8 assists only `astGameDecay` 0.85^excess as often (else a teammate by the flatter draw); his assist and rebound credit × `tdGameDecay` 0.85 per unit of min(rebounds, assists) above `tdGameFrom` 5; rebound credit × `rebGameDecay` 0.92 per rebound above `rebGameFrom` 13                                                                                                             |
+| Overtime                | **Partial**                  | `ENDGAME.tieMake` −0.25 (a non-putback shot in the last `tieSeconds` 30 of the final period or overtime with the game tied), `leadMake` −0.1 (up 1 to `leadMargin` 3); `SIM_FIX_SHOT_CHOICE.trailBy2Three/Rim` 0.6 / 1.5 → 0.4 / 2. 4.1% → 5.1% (target ~6)                                                                                                                                                                                                                       |
+| Shot diets              | Done, except cut PPP         | Spot-up knee `threeExcessSpot` 0.5 → 0.8, for the two lowest-usage players on the floor (was the lowest); `midPowLow` 3 → 4.5; Shot Zones split by the assist (`shortAssisted/shortSelf` ∓0.06); `cutMake` 0.06 → 0.13, `rimRef` 0.08 → 0.09. Tracking fix: the "short" assisted bucket was post-ups only; it is now post-ups plus the short mid-range sub-zone                                                                                                                   |
+| Rim protection tracking | Done                         | Only the sim's rim protector is credited (a rim shot it played without one, transition or unguarded, is nobody's: it used to go to the best shot blocker), and his expected FG% is the shot's own make probability without his term, among attempts (a fouled miss is not an attempt)                                                                                                                                                                                             |
+| FTA, steals, TS, corner | Done                         | 2026 preset `foulRateFactor` 1.07 → 1.03 (every season × 1.03 / 1.07); steal credit × `stlGameDecay` 0.6 per steal above `stlGameFrom` 2 in the game (the season-style soft cap applies, but nothing capped a hot night); `PLAY_TYPES.make2` −0.04 → −0.053; `SZ.cornerMake` 0.025 → 0.015                                                                                                                                                                                        |
+| Parity                  | Re-fit                       | `SIM_FIX_STRENGTH_GAP.k` 0.0016 → 0.0021 (less attention on the stars widened the team spread)                                                                                                                                                                                                                                                                                                                                                                                    |
+| Sim CPU                 | **Partial**                  | The AI trait-value cache behind the daily free-agent offers is kept across regular-season days (it was rebuilt every day); its stamp checks every value of the ratings row. `simBenchmark` hashes identical with and without it                                                                                                                                                                                                                                                   |
+
+**Measured before / after** (`simAudit`, seeds 2-4, seasons 2-3; bold = in the target range after):
+
+| stat                                     | before                        | after                              | target                                  |
+| ---------------------------------------- | ----------------------------- | ---------------------------------- | --------------------------------------- |
+| ORtg / TS% / 2P% / 3P%                   | 115.0 / 58.4 / 55.4 / 36.6    | **115.0** / 58.3 / **55.5** / 36.5 | 114.5-115.5 / 57.5-58 / 54-55.5 / ~36.3 |
+| corner 3P% / above the break             | 40.3 / 35.3                   | **39.3 / 35.5**                    | ~39 / ~35-35.5                          |
+| FTA per FGA / PF / TOV%                  | .256 / 19.5 / 12.5            | **.243 / 18.9** / 12.4             | .24-.25 / 18.5-19.5 / 12.5-13           |
+| 3PA rate / AST per FGM                   | 41.5 / 65.6                   | 42.2 / 66.1                        | 40-42 / 62-65                           |
+| players at 36+ / 34+ mpg                 | 5.8 / 32.7                    | **9.7** / 41.5                     | 8-12 / 30-40                            |
+| starters' mpg / bench min / players used | 30.7 / 86.7 / 11.05           | **31.4 / 83.0** / 10.86            | 31-32 / 80-85 / 10-10.5                 |
+| minutes by rank 1-5                      | 38.0 35.4 32.7 29.6 25.9      | 38.5 36.2 33.6 30.6 26.4           | ~36 34 32 30 27                         |
+| 45+ minute games (in regulation)         | 94 (not measured)             | **52.5** (2.5)                     | 40-60                                   |
+| 40 / 50-point games a season             | 175 / 16.7                    | **129** / 2.2                      | 110-140 / 10-15                         |
+| players at 30+ ppg / top scorer's ppg    | 0.3 / 28.4                    | 0.5 / 29.8                         | 3-7                                     |
+| triple-doubles / 15-assist games         | 164 / 66                      | **133 / 36**                       | 120-150 / 35-60                         |
+| PER leader / players at PER 30+          | 31.4 / 1.5                    | **31.0** / 0.5                     | ~31-32 / 1-3                            |
+| BPM leader / players at BPM 8+           | 12.2 / 9.0                    | **12.5** / 10.7                    | 12-13.5 / 6-10                          |
+| 20-rebound / 5-steal / 5-block games     | 75 / 135 / 88                 | **54 / 64** / 94                   | 50-80 / 50-70 / 100-150                 |
+| technicals / timeouts a game             | 0.83 / 11.4                   | **0.81 / 11.5**                    | 0.8-1.0 / 11-12                         |
+| mean margin / 20+ / 30+                  | 12.4 / 19.9% / 5.6%           | **12.4 / 20.1%** / 6.5%            | 12-12.5 / 18-20% / 5-6%                 |
+| win% SD / MOV SD                         | .148 / 5.4                    | .148 / 5.5                         | .15-.17 / 6-7                           |
+| playoff sweeps / 7-game series           | 33% / 19%                     | 34% / 13%                          | 25-30% / 15-25%                         |
+| overtime games / 2+ OT                   | 4.1% / 0.49%                  | 5.1% / **0.87%**                   | ~6% / ~0.8%                             |
+| home win% / foul-outs a season           | 54.9 / 102                    | **55.1 / 103**                     | 54-55 / 80-120                          |
+| assisted share: rim / short / long / 3   | 70.2 / 68.0\* / 44.0\* / 73.3 | 70.8 / **45.9** / 48.9 / 72.9      | 60-65 / 45-55 / 40-45 / 80-85           |
+| play types PPP: cut / putback / post     | 1.230 / 1.093 / 0.967         | 1.235 / **1.081 / 0.959**          | 1.25-1.32 / 1.05-1.12 / 0.95-1.0        |
+
+\* Before the tracking fix "short" was post-ups only and "long" every mid-range shot; after, short = post-ups plus the short mid-range
+sub-zone, long = long twos.
+
+**Shot diets** (`shotDietAudit`, seed 2 × 3 seasons, ~270 players with 300+ FGA a season): diet / zones / C&S / assisted sums 0 off.
+Best 3PA/FGA .71 / .69 / .71 → .72 / .71 / .81 (p95 .63-.65 → .63-.66). The five most rim-heavy bigs' mid-range share .05-.22 → .02-.16
+(12 of 15 at .09 or less); mid-range p5 .09 → .06. Centers' dunks 22-24% of FGA (unchanged). One invariant flag in ~3,700 games: a
+player with 7 fouls (`pf>limit`); the sim lets a fouled-out player back when his team has fewer than five eligible, which is the likely
+cause; not investigated further.
+
+**Rim protection** (`defenseTracking`, seed 1 × 2 seasons): by idef quintile (top / bottom), rim FG% vs expected (+ = better) −3.9 / +0.9
+and −3.2 / +2.8 → **+0.7 / −1.9 and +0.9 / −2.5**; raw (league − FG) −0.8 / +2.9 and −0.4 / +4.4 → +1.4 / −3.9 and +1.8 / −2.5;
+r(idef, rim vs expected) −.21 / −.27 → +.40 / +.44. By height the spread is now small (−0.1 / −1.8 and −0.2 / −1.5). `pdef` quintile
+DFG% vs expected about unchanged (+2.5 / −3.0, +3.1 / −3.6). Steals leader 2.2 → 2.3, blocks leader 2.7 → 2.7.
+
+**Game noise** (`gameNoise`, defaults): margin noise SD 12.27 → 11.33, team points 11.19 → 10.58. **Isolation** (`isoMeasure`, 60
+games): 5.9% → 6.0% of shots; by creator level 1.2 / 4.3 / 8.9 / 11.9 / 13.7% → 1.6 / 3.9 / 7.7 / 10.8 / 14.4%: the gradient holds.
+
+**Performance** (`simBenchmark`, `SIM_BENCH=on`, seed 1, regular-season CPU = day 1 + week 1 + rest, base and new interleaved twice on an
+idle machine): 47.1 / 48.1 s → 45.8 / 45.8 s (about −4%, sim changes included). The free-agent cache alone, on the same sim code:
+44.6 → 43.6 s with identical hashes (−1699603673 / 1459182118 / −756352581). A CPU profile of one regular season is flat: the largest
+self times are the test database's `structuredClone` on writes (2.0 s, fake-indexeddb only), garbage collection 1.5 s, `simPossession`
+1.3 s and `getShotInfo` 1.3 s, nothing else above 0.9 s. The +16% since `75a3681` is not removed: it is spread over the per-shot features.
+
+**Not reached, and why.** 30-ppg scorers (0.5 a season vs 3-7): the stars' scoring averages stay compressed (top ten 29.8 … 26.5); each
+lever that raised them (`STAR.make` 0.55-0.62, `attnShare` 0.38) also pushed BPM 8+ to 12-13 and triple-doubles and 40-point nights back
+above range, so they were not kept. Overtime 5.1% (~6%): the tied-shot and up-1-3 terms and the down-2 choice moved it a few tenths
+each; more would make late-game shooting implausible. Players used 10.86 (10-10.5): the unplanned factor and the garbage-time weights
+barely move it. Cut PPP 1.235: the cut sub-zone's +0.07 moved it +0.005. 50-point games 2.2 (10-15) fell with the hot-night term. Also
+slightly out: 34+ mpg 41.5, 30+ margins 6.5%, playoff sweeps 34%, 7-game series 13%, TS 58.3, long-two assisted 48.9%.
+
+**Tests:** `npx tsc --build` clean. GameSim.basketball folder (with `outcomeInvariance`), `freeAgents`, `game`, awards (`awards`,
+`awardVote`, award views, `coachExecAwards`): pass. Updated: `advTracking.test.ts` (each rim attempt has at most one protector:
+transition and unguarded rim shots are nobody's), `userRotation.test.ts` (the 10th man's "++" plans ~14.8 minutes with the smaller bench).

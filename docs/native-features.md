@@ -1409,6 +1409,32 @@ new-league default for every league that uses presets.
   (`mergeMatchupLogInto`), the Iron Man injury factor is worked out once per game.
 - **Scripts**: `defenseTracking.script.test.ts` no longer counts pre-draft college rows (`tid` −7) as missing box scores.
 
+### Sim audit 3, second pass (2026-12)
+
+The first pass's partial items (`docs/sim-audit-3.md` "Applied, second pass", with the measured before/after). Behind the same toggles;
+`outcomeInvariance.test.ts` passes with its fixtures unchanged.
+
+- **Minutes** (`rotationPlanner.ts`, `GameSim.rotationFactor`): `REGULAR_SEASON_TARGETS` 42 / 41 / 39 / 36.5 / 33 / 18 / 13.5 / 9.5 / 6 /
+  1.5; `MINUTES_CAP.star/other` 43 / 41; a close game late and the closers use `closeStar/closeOther` 43 / 41.5 instead of no cap; in
+  overtime a player with `otCap` 44 minutes is wanted × `otFactor` 0.05; `UNPLANNED_FACTOR` 0.03; `SIM_FIX_GARBAGE.rotation/bench`
+  0.6 / 0.7.
+- **Stars** (`starClutch.ts`, `shotShare.ts`): `STAR.gapK` 0.09, `threeCal/midCal` −0.063 / −0.05; hot night: above `hotFrom` 28 points
+  a shot loses `hotMake` 0.1 and the Shot Share draw weight × (1 − `hotUsage` 0.5), ramped over `hotSpan` 12; `attnShare` 0.34.
+- **In-game fades** (Game Sim Fixes, only who gets the credit): steals × `DEFENSE_AUDIT.stlGameDecay` 0.6 per steal above
+  `stlGameFrom` 2; rebounds × `rebGameDecay` 0.92 per rebound above `rebGameFrom` 13; an assist to a passer above
+  `SIM_FIX_CREATION_RANK.astGameFrom` 8 kept `astGameDecay` 0.85^excess of the time, and assists and rebounds × `tdGameDecay` 0.85 per
+  unit of min(rebounds, assists) above `tdGameFrom` 5 (triple-doubles).
+- **End game** (`endgame.ts`, with Game Sim Fixes): `tieMake` −0.25 on a shot in the last `tieSeconds` 30 of a tied final period or
+  overtime, `leadMake` −0.1 up 1 to `leadMargin` 3; `SIM_FIX_SHOT_CHOICE.trailBy2Three/Rim` 0.4 / 2.
+- **Shot diets**: `threeExcessSpot` 0.8 for the two lowest-usage players; `midPowLow` 4.5; Shot Zones `shortAssisted/shortSelf` ∓0.06,
+  `cutMake` 0.13, `rimRef` 0.09, `cornerMake` 0.015; `PLAY_TYPES.make2` −0.053.
+- **Efficiency and parity**: 2026 preset `foulRateFactor` 1.03 (every season scaled by 1.03 / 1.07); `SIM_FIX_STRENGTH_GAP.k` 0.0021.
+- **Tracking** (`advTracking.ts`): with the sim picking rim protectors, only his rim shots are credited (no fallback to the best shot
+  blocker), and his expected FG% is the shot's make probability without his term, among attempts; the assisted "short" bucket is
+  post-ups plus the short mid-range sub-zone.
+- **Performance**: `getDailyTraitFactorCache` keeps the AI trait-value cache in every phase; the stamp checks every value of the
+  ratings row (same results).
+
 ### Position-aware team ratings
 
 - **Setting:** _Always on in every league (core; see Core features). Before:_ `positionalComposites` (League Extras → Game Simulation). On for new leagues, off for existing leagues (same results and random numbers as before). Code: `src/worker/core/GameSim.basketball/positionalComposites.ts`, `GameSim.updateTeamCompositeRatings`.

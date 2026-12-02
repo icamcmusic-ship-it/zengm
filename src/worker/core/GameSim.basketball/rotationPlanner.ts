@@ -11,7 +11,7 @@ import { ALL_STAR_MINUTES } from "./allStarSim.ts";
 // again (bench -6.5), since 2.7 players a season averaged 36+ minutes (NBA ~8-12) and the bench played 89 minutes a team game (NBA ~80)
 // Sim audit 3 #1: the top five +1.5 to +2 (bench -8.5), with two-way players inactive (starters played 29.8 mpg, NBA ~31-32; ranks
 // 6-10 21.6 / 18.5 / 15.5 / 12.1 / 7.9 vs ~22 / 18 / 14 / 10 / 6). The top one at the cap (a plan of 44 doubled the 45-minute games)
-// Sim audit 3, second pass: the 3rd-5th +1 to +1.5 again (bench -3.5), with the close-game cap above (36+ mpg 5.8 vs ~8-12, starters
+// Sim audit 3, second pass: the 2nd-5th +1 to +2 again (bench -4), with the close-game and overtime caps (36+ mpg 5.8 vs ~8-12, starters
 // 30.7 mpg, bench 86.7 minutes, 11.0 players used)
 const REGULAR_SEASON_TARGETS = [42, 41, 39, 36.5, 33, 18, 13.5, 9.5, 6, 1.5];
 // Playoffs: an 8-man rotation, stars play 38-42 (about 40 in close games, less in blowouts)
