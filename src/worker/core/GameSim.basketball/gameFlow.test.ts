@@ -230,10 +230,12 @@ test("No Visible Ratings: the minutes plan ranks by planValue (the fuzzed value 
 	}
 	sim.planRotations();
 	assert.strictEqual(sim.valueRanks.get(players[9]), 0);
-	assert.isAbove(
+	// (at least: since sim audit 3 the top two plans can both reach the cap)
+	assert.isAtLeast(
 		sim.minutesTargets.get(players[9]),
 		sim.minutesTargets.get(players[0]),
 	);
+	assert.isAbove(sim.minutesTargets.get(players[9]), 30);
 });
 
 test("coaching adjustments: the hot hand gets more minutes from a good coach, the rotation gives them", async () => {

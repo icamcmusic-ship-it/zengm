@@ -13,7 +13,7 @@
 // fit by hand on whole seasons (simAudit.script.test.ts, seeds 2-5, two seasons each, against the 2025-26 NBA: ORtg ~115, 2P% ~55, 3P%
 // ~36, FT rate ~.26, ORB% ~26, TOV% ~12.7), and every other season's knob was scaled by the same factor as 2026's (new / old), so the
 // eras keep their shape relative to each other. Sim audit 3 #1 (2026-12): efficiency had drifted ~2 points per 100 above the NBA
-// after the offense/defense audits; 2026's threePointAccuracyFactor 1.055 -> 1.04 and twoPointAccuracyFactor 1.015 -> 1.0, and every
+// after the offense/defense audits; 2026's threePointAccuracyFactor 1.055 -> 1.05 and twoPointAccuracyFactor 1.015 -> 1.0, and every
 // other season's two factors scaled by the same ratios; turnoverFactor 0.9 -> 0.93 and foulRateFactor 1.12 -> 1.07 the same way
 // (TOV% 12.2 vs the NBA's 12.5-13, FTA/FGA .26-.28 vs .24-.25, PF 20+ vs 18.5-19.5). New basketball leagues start on the latest preset (worker/views/newLeague.ts).
 const gameSimPresets =
@@ -22,7 +22,7 @@ const gameSimPresets =
 				2026: {
 					pace: 101.7,
 					threePointTendencyFactor: 1.04,
-					threePointAccuracyFactor: 1.04,
+					threePointAccuracyFactor: 1.05,
 					twoPointAccuracyFactor: 1.0,
 					ftAccuracyFactor: 0.993,
 					blockFactor: 1,
@@ -34,7 +34,7 @@ const gameSimPresets =
 				2025: {
 					pace: 101.2,
 					threePointTendencyFactor: 1.062,
-					threePointAccuracyFactor: 1.039,
+					threePointAccuracyFactor: 1.049,
 					twoPointAccuracyFactor: 1.0,
 					ftAccuracyFactor: 0.988,
 					blockFactor: 1,
@@ -46,7 +46,7 @@ const gameSimPresets =
 				2024: {
 					pace: 100.8,
 					threePointTendencyFactor: 0.99,
-					threePointAccuracyFactor: 1.055,
+					threePointAccuracyFactor: 1.065,
 					twoPointAccuracyFactor: 1.005,
 					ftAccuracyFactor: 0.991,
 					blockFactor: 1,
@@ -58,7 +58,7 @@ const gameSimPresets =
 				2023: {
 					pace: 100.9,
 					threePointTendencyFactor: 0.968,
-					threePointAccuracyFactor: 1.04,
+					threePointAccuracyFactor: 1.05,
 					twoPointAccuracyFactor: 1.004,
 					ftAccuracyFactor: 0.986,
 					blockFactor: 1,
@@ -70,7 +70,7 @@ const gameSimPresets =
 				2022: {
 					pace: 100.1,
 					threePointTendencyFactor: 1.001,
-					threePointAccuracyFactor: 1.025,
+					threePointAccuracyFactor: 1.035,
 					twoPointAccuracyFactor: 0.979,
 					ftAccuracyFactor: 0.978,
 					blockFactor: 1,
@@ -82,7 +82,7 @@ const gameSimPresets =
 				2021: {
 					pace: 100.7,
 					threePointTendencyFactor: 0.975,
-					threePointAccuracyFactor: 1.059,
+					threePointAccuracyFactor: 1.069,
 					twoPointAccuracyFactor: 0.977,
 					ftAccuracyFactor: 0.981,
 					blockFactor: 1,
@@ -94,7 +94,7 @@ const gameSimPresets =
 				2020: {
 					pace: 101.4,
 					threePointTendencyFactor: 0.952,
-					threePointAccuracyFactor: 1.035,
+					threePointAccuracyFactor: 1.045,
 					twoPointAccuracyFactor: 0.962,
 					ftAccuracyFactor: 0.976,
 					blockFactor: 1,
@@ -106,7 +106,7 @@ const gameSimPresets =
 				2019: {
 					pace: 101.6,
 					threePointTendencyFactor: 0.886,
-					threePointAccuracyFactor: 1.037,
+					threePointAccuracyFactor: 1.047,
 					twoPointAccuracyFactor: 0.96,
 					ftAccuracyFactor: 0.963,
 					blockFactor: 1,
@@ -118,7 +118,7 @@ const gameSimPresets =
 				2018: {
 					pace: 98.0,
 					threePointTendencyFactor: 0.825,
-					threePointAccuracyFactor: 1.057,
+					threePointAccuracyFactor: 1.067,
 					twoPointAccuracyFactor: 0.948,
 					ftAccuracyFactor: 0.962,
 					blockFactor: 1,
@@ -130,7 +130,7 @@ const gameSimPresets =
 				2017: {
 					pace: 97.2,
 					threePointTendencyFactor: 0.773,
-					threePointAccuracyFactor: 1.043,
+					threePointAccuracyFactor: 1.053,
 					twoPointAccuracyFactor: 0.935,
 					ftAccuracyFactor: 0.969,
 					blockFactor: 1,
@@ -142,7 +142,7 @@ const gameSimPresets =
 				2016: {
 					pace: 96.2,
 					threePointTendencyFactor: 0.694,
-					threePointAccuracyFactor: 1.04,
+					threePointAccuracyFactor: 1.05,
 					twoPointAccuracyFactor: 0.923,
 					ftAccuracyFactor: 0.951,
 					blockFactor: 1.1,
@@ -154,7 +154,7 @@ const gameSimPresets =
 				2015: {
 					pace: 94.6,
 					threePointTendencyFactor: 0.649,
-					threePointAccuracyFactor: 1.042,
+					threePointAccuracyFactor: 1.052,
 					twoPointAccuracyFactor: 0.917,
 					ftAccuracyFactor: 0.939,
 					blockFactor: 1.1,
@@ -166,7 +166,7 @@ const gameSimPresets =
 				2014: {
 					pace: 94.6,
 					threePointTendencyFactor: 0.623,
-					threePointAccuracyFactor: 1.06,
+					threePointAccuracyFactor: 1.07,
 					twoPointAccuracyFactor: 0.916,
 					ftAccuracyFactor: 0.946,
 					blockFactor: 1.1,
@@ -178,7 +178,7 @@ const gameSimPresets =
 				2013: {
 					pace: 92.8,
 					threePointTendencyFactor: 0.588,
-					threePointAccuracyFactor: 1.062,
+					threePointAccuracyFactor: 1.072,
 					twoPointAccuracyFactor: 0.914,
 					ftAccuracyFactor: 0.944,
 					blockFactor: 1.1,
@@ -190,7 +190,7 @@ const gameSimPresets =
 				2012: {
 					pace: 92.0,
 					threePointTendencyFactor: 0.539,
-					threePointAccuracyFactor: 1.055,
+					threePointAccuracyFactor: 1.065,
 					twoPointAccuracyFactor: 0.904,
 					ftAccuracyFactor: 0.938,
 					blockFactor: 1.1,
@@ -202,7 +202,7 @@ const gameSimPresets =
 				2011: {
 					pace: 93.0,
 					threePointTendencyFactor: 0.528,
-					threePointAccuracyFactor: 1.059,
+					threePointAccuracyFactor: 1.069,
 					twoPointAccuracyFactor: 0.922,
 					ftAccuracyFactor: 0.952,
 					blockFactor: 1.1,
@@ -214,7 +214,7 @@ const gameSimPresets =
 				2010: {
 					pace: 93.6,
 					threePointTendencyFactor: 0.527,
-					threePointAccuracyFactor: 1.057,
+					threePointAccuracyFactor: 1.067,
 					twoPointAccuracyFactor: 0.923,
 					ftAccuracyFactor: 0.947,
 					blockFactor: 1.1,
@@ -226,7 +226,7 @@ const gameSimPresets =
 				2009: {
 					pace: 92.6,
 					threePointTendencyFactor: 0.529,
-					threePointAccuracyFactor: 1.088,
+					threePointAccuracyFactor: 1.098,
 					twoPointAccuracyFactor: 0.91,
 					ftAccuracyFactor: 0.962,
 					blockFactor: 1.1,
@@ -238,7 +238,7 @@ const gameSimPresets =
 				2008: {
 					pace: 93.4,
 					threePointTendencyFactor: 0.529,
-					threePointAccuracyFactor: 1.075,
+					threePointAccuracyFactor: 1.085,
 					twoPointAccuracyFactor: 0.913,
 					ftAccuracyFactor: 0.941,
 					blockFactor: 1.1,
@@ -250,7 +250,7 @@ const gameSimPresets =
 				2007: {
 					pace: 92.3,
 					threePointTendencyFactor: 0.497,
-					threePointAccuracyFactor: 1.066,
+					threePointAccuracyFactor: 1.076,
 					twoPointAccuracyFactor: 0.906,
 					ftAccuracyFactor: 0.937,
 					blockFactor: 1.1,
@@ -262,7 +262,7 @@ const gameSimPresets =
 				2006: {
 					pace: 91.0,
 					threePointTendencyFactor: 0.475,
-					threePointAccuracyFactor: 1.073,
+					threePointAccuracyFactor: 1.083,
 					twoPointAccuracyFactor: 0.897,
 					ftAccuracyFactor: 0.931,
 					blockFactor: 1.1,
@@ -274,7 +274,7 @@ const gameSimPresets =
 				2005: {
 					pace: 91.8,
 					threePointTendencyFactor: 0.463,
-					threePointAccuracyFactor: 1.075,
+					threePointAccuracyFactor: 1.085,
 					twoPointAccuracyFactor: 0.882,
 					ftAccuracyFactor: 0.943,
 					blockFactor: 1.1,
@@ -286,7 +286,7 @@ const gameSimPresets =
 				2004: {
 					pace: 90.7,
 					threePointTendencyFactor: 0.441,
-					threePointAccuracyFactor: 1.058,
+					threePointAccuracyFactor: 1.068,
 					twoPointAccuracyFactor: 0.875,
 					ftAccuracyFactor: 0.94,
 					blockFactor: 1.2,
@@ -298,7 +298,7 @@ const gameSimPresets =
 				2003: {
 					pace: 91.7,
 					threePointTendencyFactor: 0.427,
-					threePointAccuracyFactor: 1.059,
+					threePointAccuracyFactor: 1.069,
 					twoPointAccuracyFactor: 0.884,
 					ftAccuracyFactor: 0.945,
 					blockFactor: 1.2,
@@ -310,7 +310,7 @@ const gameSimPresets =
 				2002: {
 					pace: 91.8,
 					threePointTendencyFactor: 0.423,
-					threePointAccuracyFactor: 1.065,
+					threePointAccuracyFactor: 1.075,
 					twoPointAccuracyFactor: 0.89,
 					ftAccuracyFactor: 0.938,
 					blockFactor: 1.2,
@@ -322,7 +322,7 @@ const gameSimPresets =
 				2001: {
 					pace: 91.8,
 					threePointTendencyFactor: 0.394,
-					threePointAccuracyFactor: 1.082,
+					threePointAccuracyFactor: 1.092,
 					twoPointAccuracyFactor: 0.879,
 					ftAccuracyFactor: 0.936,
 					blockFactor: 1.2,
@@ -334,7 +334,7 @@ const gameSimPresets =
 				2000: {
 					pace: 93.5,
 					threePointTendencyFactor: 0.387,
-					threePointAccuracyFactor: 1.061,
+					threePointAccuracyFactor: 1.071,
 					twoPointAccuracyFactor: 0.89,
 					ftAccuracyFactor: 0.93,
 					blockFactor: 1.2,
@@ -346,7 +346,7 @@ const gameSimPresets =
 				1999: {
 					pace: 89.4,
 					threePointTendencyFactor: 0.392,
-					threePointAccuracyFactor: 1.041,
+					threePointAccuracyFactor: 1.051,
 					twoPointAccuracyFactor: 0.87,
 					ftAccuracyFactor: 0.909,
 					blockFactor: 1.2,
@@ -358,7 +358,7 @@ const gameSimPresets =
 				1998: {
 					pace: 90.7,
 					threePointTendencyFactor: 0.367,
-					threePointAccuracyFactor: 1.057,
+					threePointAccuracyFactor: 1.067,
 					twoPointAccuracyFactor: 0.89,
 					ftAccuracyFactor: 0.915,
 					blockFactor: 1.2,
@@ -370,7 +370,7 @@ const gameSimPresets =
 				1997: {
 					pace: 90.4,
 					threePointTendencyFactor: 0.499,
-					threePointAccuracyFactor: 1.079,
+					threePointAccuracyFactor: 1.089,
 					twoPointAccuracyFactor: 0.907,
 					ftAccuracyFactor: 0.922,
 					blockFactor: 1.2,
@@ -382,7 +382,7 @@ const gameSimPresets =
 				1996: {
 					pace: 92.2,
 					threePointTendencyFactor: 0.472,
-					threePointAccuracyFactor: 1.099,
+					threePointAccuracyFactor: 1.11,
 					twoPointAccuracyFactor: 0.917,
 					ftAccuracyFactor: 0.924,
 					blockFactor: 1.2,
@@ -394,7 +394,7 @@ const gameSimPresets =
 				1995: {
 					pace: 93.3,
 					threePointTendencyFactor: 0.442,
-					threePointAccuracyFactor: 1.074,
+					threePointAccuracyFactor: 1.084,
 					twoPointAccuracyFactor: 0.922,
 					ftAccuracyFactor: 0.919,
 					blockFactor: 1.2,
@@ -406,7 +406,7 @@ const gameSimPresets =
 				1994: {
 					pace: 95.6,
 					threePointTendencyFactor: 0.264,
-					threePointAccuracyFactor: 1.025,
+					threePointAccuracyFactor: 1.035,
 					twoPointAccuracyFactor: 0.919,
 					ftAccuracyFactor: 0.914,
 					blockFactor: 1.2,
@@ -418,7 +418,7 @@ const gameSimPresets =
 				1993: {
 					pace: 97.4,
 					threePointTendencyFactor: 0.231,
-					threePointAccuracyFactor: 1.032,
+					threePointAccuracyFactor: 1.042,
 					twoPointAccuracyFactor: 0.921,
 					ftAccuracyFactor: 0.939,
 					blockFactor: 1.1,
@@ -430,7 +430,7 @@ const gameSimPresets =
 				1992: {
 					pace: 98.0,
 					threePointTendencyFactor: 0.189,
-					threePointAccuracyFactor: 1.026,
+					threePointAccuracyFactor: 1.036,
 					twoPointAccuracyFactor: 0.919,
 					ftAccuracyFactor: 0.945,
 					blockFactor: 1.1,
@@ -442,7 +442,7 @@ const gameSimPresets =
 				1991: {
 					pace: 98.6,
 					threePointTendencyFactor: 0.177,
-					threePointAccuracyFactor: 1.008,
+					threePointAccuracyFactor: 1.018,
 					twoPointAccuracyFactor: 0.921,
 					ftAccuracyFactor: 0.952,
 					blockFactor: 1.1,
@@ -454,7 +454,7 @@ const gameSimPresets =
 				1990: {
 					pace: 99.0,
 					threePointTendencyFactor: 0.162,
-					threePointAccuracyFactor: 1.05,
+					threePointAccuracyFactor: 1.06,
 					twoPointAccuracyFactor: 0.916,
 					ftAccuracyFactor: 0.954,
 					blockFactor: 1.1,
@@ -466,7 +466,7 @@ const gameSimPresets =
 				1989: {
 					pace: 101.0,
 					threePointTendencyFactor: 0.158,
-					threePointAccuracyFactor: 1.021,
+					threePointAccuracyFactor: 1.031,
 					twoPointAccuracyFactor: 0.921,
 					ftAccuracyFactor: 0.954,
 					blockFactor: 1.1,
@@ -478,7 +478,7 @@ const gameSimPresets =
 				1988: {
 					pace: 100.4,
 					threePointTendencyFactor: 0.116,
-					threePointAccuracyFactor: 1.033,
+					threePointAccuracyFactor: 1.043,
 					twoPointAccuracyFactor: 0.921,
 					ftAccuracyFactor: 0.954,
 					blockFactor: 1.1,
@@ -490,7 +490,7 @@ const gameSimPresets =
 				1987: {
 					pace: 101.5,
 					threePointTendencyFactor: 0.106,
-					threePointAccuracyFactor: 1.002,
+					threePointAccuracyFactor: 1.012,
 					twoPointAccuracyFactor: 0.922,
 					ftAccuracyFactor: 0.949,
 					blockFactor: 1.1,
@@ -502,7 +502,7 @@ const gameSimPresets =
 				1986: {
 					pace: 102.1,
 					threePointTendencyFactor: 0.066,
-					threePointAccuracyFactor: 0.998,
+					threePointAccuracyFactor: 1.008,
 					twoPointAccuracyFactor: 0.933,
 					ftAccuracyFactor: 0.939,
 					blockFactor: 1.1,
@@ -514,7 +514,7 @@ const gameSimPresets =
 				1985: {
 					pace: 102.7,
 					threePointTendencyFactor: 0.06,
-					threePointAccuracyFactor: 1.004,
+					threePointAccuracyFactor: 1.014,
 					twoPointAccuracyFactor: 0.941,
 					ftAccuracyFactor: 0.948,
 					blockFactor: 1.1,
@@ -526,7 +526,7 @@ const gameSimPresets =
 				1984: {
 					pace: 101.8,
 					threePointTendencyFactor: 0.04,
-					threePointAccuracyFactor: 0.946,
+					threePointAccuracyFactor: 0.955,
 					twoPointAccuracyFactor: 0.942,
 					ftAccuracyFactor: 0.944,
 					blockFactor: 1.1,
@@ -538,7 +538,7 @@ const gameSimPresets =
 				1983: {
 					pace: 103.1,
 					threePointTendencyFactor: 0.039,
-					threePointAccuracyFactor: 0.936,
+					threePointAccuracyFactor: 0.945,
 					twoPointAccuracyFactor: 0.928,
 					ftAccuracyFactor: 0.921,
 					blockFactor: 1.1,
@@ -550,7 +550,7 @@ const gameSimPresets =
 				1982: {
 					pace: 101.4,
 					threePointTendencyFactor: 0.038,
-					threePointAccuracyFactor: 1.017,
+					threePointAccuracyFactor: 1.027,
 					twoPointAccuracyFactor: 0.943,
 					ftAccuracyFactor: 0.926,
 					blockFactor: 1.1,
@@ -562,7 +562,7 @@ const gameSimPresets =
 				1981: {
 					pace: 101.7,
 					threePointTendencyFactor: 0.031,
-					threePointAccuracyFactor: 1.007,
+					threePointAccuracyFactor: 1.017,
 					twoPointAccuracyFactor: 0.928,
 					ftAccuracyFactor: 0.929,
 					blockFactor: 1.1,
@@ -574,7 +574,7 @@ const gameSimPresets =
 				1980: {
 					pace: 103.2,
 					threePointTendencyFactor: 0.051,
-					threePointAccuracyFactor: 1.021,
+					threePointAccuracyFactor: 1.031,
 					twoPointAccuracyFactor: 0.924,
 					ftAccuracyFactor: 0.949,
 					blockFactor: 1.1,
@@ -586,7 +586,7 @@ const gameSimPresets =
 				1979: {
 					pace: 105.5,
 					threePointTendencyFactor: 0.025,
-					threePointAccuracyFactor: 0.827,
+					threePointAccuracyFactor: 0.835,
 					twoPointAccuracyFactor: 0.93,
 					ftAccuracyFactor: 0.93,
 					blockFactor: 1.1,
@@ -598,7 +598,7 @@ const gameSimPresets =
 				1978: {
 					pace: 106.1,
 					threePointTendencyFactor: 0.025,
-					threePointAccuracyFactor: 0.827,
+					threePointAccuracyFactor: 0.835,
 					twoPointAccuracyFactor: 0.894,
 					ftAccuracyFactor: 0.933,
 					blockFactor: 1,
@@ -610,7 +610,7 @@ const gameSimPresets =
 				1977: {
 					pace: 105.6,
 					threePointTendencyFactor: 0.025,
-					threePointAccuracyFactor: 0.827,
+					threePointAccuracyFactor: 0.835,
 					twoPointAccuracyFactor: 0.889,
 					ftAccuracyFactor: 0.929,
 					blockFactor: 1,
@@ -622,7 +622,7 @@ const gameSimPresets =
 				1976: {
 					pace: 104.9,
 					threePointTendencyFactor: 0.025,
-					threePointAccuracyFactor: 0.827,
+					threePointAccuracyFactor: 0.835,
 					twoPointAccuracyFactor: 0.878,
 					ftAccuracyFactor: 0.931,
 					blockFactor: 1,
@@ -634,7 +634,7 @@ const gameSimPresets =
 				1975: {
 					pace: 104.1,
 					threePointTendencyFactor: 0.025,
-					threePointAccuracyFactor: 0.827,
+					threePointAccuracyFactor: 0.835,
 					twoPointAccuracyFactor: 0.884,
 					ftAccuracyFactor: 0.949,
 					blockFactor: 1,
@@ -646,7 +646,7 @@ const gameSimPresets =
 				1974: {
 					pace: 107.5,
 					threePointTendencyFactor: 0.025,
-					threePointAccuracyFactor: 0.827,
+					threePointAccuracyFactor: 0.835,
 					twoPointAccuracyFactor: 0.884,
 					ftAccuracyFactor: 0.959,
 					blockFactor: 1,
@@ -658,7 +658,7 @@ const gameSimPresets =
 				1973: {
 					pace: 110.3,
 					threePointTendencyFactor: 0.025,
-					threePointAccuracyFactor: 0.827,
+					threePointAccuracyFactor: 0.835,
 					twoPointAccuracyFactor: 0.88,
 					ftAccuracyFactor: 0.941,
 					blockFactor: 1,
@@ -670,7 +670,7 @@ const gameSimPresets =
 				1972: {
 					pace: 111.0,
 					threePointTendencyFactor: 0.025,
-					threePointAccuracyFactor: 0.827,
+					threePointAccuracyFactor: 0.835,
 					twoPointAccuracyFactor: 0.863,
 					ftAccuracyFactor: 0.93,
 					blockFactor: 1,
@@ -682,7 +682,7 @@ const gameSimPresets =
 				1971: {
 					pace: 113.7,
 					threePointTendencyFactor: 0.025,
-					threePointAccuracyFactor: 0.827,
+					threePointAccuracyFactor: 0.835,
 					twoPointAccuracyFactor: 0.849,
 					ftAccuracyFactor: 0.925,
 					blockFactor: 1,
@@ -694,7 +694,7 @@ const gameSimPresets =
 				1970: {
 					pace: 115.7,
 					threePointTendencyFactor: 0.025,
-					threePointAccuracyFactor: 0.827,
+					threePointAccuracyFactor: 0.835,
 					twoPointAccuracyFactor: 0.869,
 					ftAccuracyFactor: 0.932,
 					blockFactor: 1,
@@ -706,7 +706,7 @@ const gameSimPresets =
 				1969: {
 					pace: 115.2,
 					threePointTendencyFactor: 0.025,
-					threePointAccuracyFactor: 0.827,
+					threePointAccuracyFactor: 0.835,
 					twoPointAccuracyFactor: 0.83,
 					ftAccuracyFactor: 0.882,
 					blockFactor: 1,
@@ -718,7 +718,7 @@ const gameSimPresets =
 				1968: {
 					pace: 118.5,
 					threePointTendencyFactor: 0.025,
-					threePointAccuracyFactor: 0.827,
+					threePointAccuracyFactor: 0.835,
 					twoPointAccuracyFactor: 0.838,
 					ftAccuracyFactor: 0.895,
 					blockFactor: 1,
@@ -730,7 +730,7 @@ const gameSimPresets =
 				1967: {
 					pace: 120.5,
 					threePointTendencyFactor: 0.025,
-					threePointAccuracyFactor: 0.827,
+					threePointAccuracyFactor: 0.835,
 					twoPointAccuracyFactor: 0.83,
 					ftAccuracyFactor: 0.911,
 					blockFactor: 1,
@@ -742,7 +742,7 @@ const gameSimPresets =
 				1966: {
 					pace: 119.7,
 					threePointTendencyFactor: 0.025,
-					threePointAccuracyFactor: 0.827,
+					threePointAccuracyFactor: 0.835,
 					twoPointAccuracyFactor: 0.813,
 					ftAccuracyFactor: 0.905,
 					blockFactor: 1,
@@ -754,7 +754,7 @@ const gameSimPresets =
 				1965: {
 					pace: 115.8,
 					threePointTendencyFactor: 0.025,
-					threePointAccuracyFactor: 0.827,
+					threePointAccuracyFactor: 0.835,
 					twoPointAccuracyFactor: 0.805,
 					ftAccuracyFactor: 0.896,
 					blockFactor: 1,
@@ -766,7 +766,7 @@ const gameSimPresets =
 				1964: {
 					pace: 115.4,
 					threePointTendencyFactor: 0.025,
-					threePointAccuracyFactor: 0.827,
+					threePointAccuracyFactor: 0.835,
 					twoPointAccuracyFactor: 0.818,
 					ftAccuracyFactor: 0.898,
 					blockFactor: 1,
@@ -778,7 +778,7 @@ const gameSimPresets =
 				1963: {
 					pace: 118.2,
 					threePointTendencyFactor: 0.025,
-					threePointAccuracyFactor: 0.827,
+					threePointAccuracyFactor: 0.835,
 					twoPointAccuracyFactor: 0.83,
 					ftAccuracyFactor: 0.903,
 					blockFactor: 1,
@@ -790,7 +790,7 @@ const gameSimPresets =
 				1962: {
 					pace: 126.0,
 					threePointTendencyFactor: 0.025,
-					threePointAccuracyFactor: 0.827,
+					threePointAccuracyFactor: 0.835,
 					twoPointAccuracyFactor: 0.804,
 					ftAccuracyFactor: 0.908,
 					blockFactor: 1,
@@ -802,7 +802,7 @@ const gameSimPresets =
 				1961: {
 					pace: 128.0,
 					threePointTendencyFactor: 0.025,
-					threePointAccuracyFactor: 0.827,
+					threePointAccuracyFactor: 0.835,
 					twoPointAccuracyFactor: 0.783,
 					ftAccuracyFactor: 0.909,
 					blockFactor: 1,
@@ -814,7 +814,7 @@ const gameSimPresets =
 				1960: {
 					pace: 125.9,
 					threePointTendencyFactor: 0.025,
-					threePointAccuracyFactor: 0.827,
+					threePointAccuracyFactor: 0.835,
 					twoPointAccuracyFactor: 0.777,
 					ftAccuracyFactor: 0.914,
 					blockFactor: 1,
@@ -826,7 +826,7 @@ const gameSimPresets =
 				1959: {
 					pace: 118.7,
 					threePointTendencyFactor: 0.025,
-					threePointAccuracyFactor: 0.827,
+					threePointAccuracyFactor: 0.835,
 					twoPointAccuracyFactor: 0.747,
 					ftAccuracyFactor: 0.942,
 					blockFactor: 1,
@@ -838,7 +838,7 @@ const gameSimPresets =
 				1958: {
 					pace: 118.3,
 					threePointTendencyFactor: 0.025,
-					threePointAccuracyFactor: 0.827,
+					threePointAccuracyFactor: 0.835,
 					twoPointAccuracyFactor: 0.725,
 					ftAccuracyFactor: 0.928,
 					blockFactor: 1,
@@ -850,7 +850,7 @@ const gameSimPresets =
 				1957: {
 					pace: 110.2,
 					threePointTendencyFactor: 0.025,
-					threePointAccuracyFactor: 0.827,
+					threePointAccuracyFactor: 0.835,
 					twoPointAccuracyFactor: 0.717,
 					ftAccuracyFactor: 0.935,
 					blockFactor: 1,
@@ -862,7 +862,7 @@ const gameSimPresets =
 				1956: {
 					pace: 108.1,
 					threePointTendencyFactor: 0.025,
-					threePointAccuracyFactor: 0.827,
+					threePointAccuracyFactor: 0.835,
 					twoPointAccuracyFactor: 0.728,
 					ftAccuracyFactor: 0.926,
 					blockFactor: 1,
@@ -874,7 +874,7 @@ const gameSimPresets =
 				1955: {
 					pace: 101.6,
 					threePointTendencyFactor: 0.025,
-					threePointAccuracyFactor: 0.827,
+					threePointAccuracyFactor: 0.835,
 					twoPointAccuracyFactor: 0.728,
 					ftAccuracyFactor: 0.916,
 					blockFactor: 1,
@@ -886,7 +886,7 @@ const gameSimPresets =
 				1954: {
 					pace: 90.5,
 					threePointTendencyFactor: 0.025,
-					threePointAccuracyFactor: 0.827,
+					threePointAccuracyFactor: 0.835,
 					twoPointAccuracyFactor: 0.712,
 					ftAccuracyFactor: 0.88,
 					blockFactor: 1,
@@ -898,7 +898,7 @@ const gameSimPresets =
 				1953: {
 					pace: 92.7,
 					threePointTendencyFactor: 0.025,
-					threePointAccuracyFactor: 0.827,
+					threePointAccuracyFactor: 0.835,
 					twoPointAccuracyFactor: 0.704,
 					ftAccuracyFactor: 0.887,
 					blockFactor: 1,
@@ -910,7 +910,7 @@ const gameSimPresets =
 				1952: {
 					pace: 95.2,
 					threePointTendencyFactor: 0.025,
-					threePointAccuracyFactor: 0.827,
+					threePointAccuracyFactor: 0.835,
 					twoPointAccuracyFactor: 0.701,
 					ftAccuracyFactor: 0.911,
 					blockFactor: 1,
@@ -922,7 +922,7 @@ const gameSimPresets =
 				1951: {
 					pace: 97.8,
 					threePointTendencyFactor: 0.025,
-					threePointAccuracyFactor: 0.724,
+					threePointAccuracyFactor: 0.731,
 					twoPointAccuracyFactor: 0.684,
 					ftAccuracyFactor: 0.911,
 					blockFactor: 1,
@@ -934,7 +934,7 @@ const gameSimPresets =
 				1950: {
 					pace: 96.8,
 					threePointTendencyFactor: 0.025,
-					threePointAccuracyFactor: 0.724,
+					threePointAccuracyFactor: 0.731,
 					twoPointAccuracyFactor: 0.653,
 					ftAccuracyFactor: 0.884,
 					blockFactor: 1,
@@ -946,7 +946,7 @@ const gameSimPresets =
 				1949: {
 					pace: 100.6,
 					threePointTendencyFactor: 0.025,
-					threePointAccuracyFactor: 0.724,
+					threePointAccuracyFactor: 0.731,
 					twoPointAccuracyFactor: 0.633,
 					ftAccuracyFactor: 0.872,
 					blockFactor: 1,
@@ -958,7 +958,7 @@ const gameSimPresets =
 				1948: {
 					pace: 104.9,
 					threePointTendencyFactor: 0.025,
-					threePointAccuracyFactor: 0.62,
+					threePointAccuracyFactor: 0.626,
 					twoPointAccuracyFactor: 0.564,
 					ftAccuracyFactor: 0.837,
 					blockFactor: 1,
@@ -970,7 +970,7 @@ const gameSimPresets =
 				1947: {
 					pace: 100.8,
 					threePointTendencyFactor: 0.025,
-					threePointAccuracyFactor: 0.62,
+					threePointAccuracyFactor: 0.626,
 					twoPointAccuracyFactor: 0.559,
 					ftAccuracyFactor: 0.794,
 					blockFactor: 1,

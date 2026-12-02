@@ -49,7 +49,7 @@ test("planned minutes: a starter the user picks gets the floor, the total stays 
 	// (he was planned for ~2.4)
 	assert.isBelow(ai[9]!, 5);
 	assert.closeTo(sum(plan), 240, 0.1);
-	assert.isAtMost(Math.max(...plan), 44 + 1e-9);
+	assert.isAtMost(Math.max(...plan), 42 + 1e-9);
 	// Two end-of-bench starters: both floored, the rest give the minutes
 	const two = planMinutes(roster([0, 1, 2, 11, 12]), user);
 	assert.isAtLeast(two[11]!, USER_STARTER_FLOOR - 0.01);
@@ -73,7 +73,7 @@ test('planned minutes: "+" and "++" move a bench player into the rotation, "-" c
 		players[i]!.ptModifier = pt;
 		const plan = planMinutes(players, user);
 		assert.closeTo(sum(plan), 240, 0.1);
-		assert.isAtMost(Math.max(...plan), 44 + 1e-9);
+		assert.isAtMost(Math.max(...plan), 42 + 1e-9);
 		return plan[i]!;
 	};
 	// 10th man: ~2 -> "+" ~7, "++" ~20 (before: 2.4 -> 3.6; sim audit 3 planned the 10th man for 2)

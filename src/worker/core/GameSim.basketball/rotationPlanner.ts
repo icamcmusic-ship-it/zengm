@@ -9,9 +9,9 @@ import { ALL_STAR_MINUTES } from "./allStarSim.ts";
 // league minutes by rank stay about the same as with the setting off, see docs/native-features.md). The top three were raised (and the
 // bench trimmed) so the league's top scorers play ~34-35 minutes per game (they played ~33, NBA ~35). Sim audit rec 10: the top three +1.5 and the 4th/5th +1
 // again (bench -6.5), since 2.7 players a season averaged 36+ minutes (NBA ~8-12) and the bench played 89 minutes a team game (NBA ~80)
-// Sim audit 3 #1: the top five +2 (bench -10), with two-way players inactive (starters played 29.8 mpg, NBA ~31-32; ranks 6-10
-// 21.6 / 18.5 / 15.5 / 12.1 / 7.9 vs ~22 / 18 / 14 / 10 / 6)
-const REGULAR_SEASON_TARGETS = [42.5, 40.5, 37.5, 34, 31, 20, 15, 11, 6.5, 2];
+// Sim audit 3 #1: the top five +1.5 to +2 (bench -8.5), with two-way players inactive (starters played 29.8 mpg, NBA ~31-32; ranks
+// 6-10 21.6 / 18.5 / 15.5 / 12.1 / 7.9 vs ~22 / 18 / 14 / 10 / 6). The top one at the cap (a plan of 44 doubled the 45-minute games)
+const REGULAR_SEASON_TARGETS = [42, 40, 37, 34, 31, 20, 15.5, 11, 7, 2.5];
 // Playoffs: an 8-man rotation, stars play 38-42 (about 40 in close games, less in blowouts)
 const PLAYOFF_TARGETS = [43, 41, 38, 36, 34, 24, 15, 9];
 
@@ -19,8 +19,7 @@ const PLAYOFF_TARGETS = [43, 41, 38, 36, 34, 24, 15, 9];
 const BACK_TO_BACK_STARTER_CUT = 2;
 
 // The most a player is planned for (before ptModifier above 1), for 5 on court (it scales with numPlayersOnCourt, up to 48)
-// (sim audit 3 #1: 42 -> 44, so the top two stay apart with the higher plan; the in-game MINUTES_CAP still applies)
-const MAX_TARGET_REGULAR_SEASON = 44;
+const MAX_TARGET_REGULAR_SEASON = 42;
 const MAX_TARGET_PLAYOFFS = 44;
 // A star (this much better than the team's 5th best player) gets a little more, up to the max
 const STAR_VALUE_GAP = 10;

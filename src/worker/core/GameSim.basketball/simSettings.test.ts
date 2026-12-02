@@ -201,7 +201,7 @@ test("realisticRotations: minutes plan", () => {
 		(injuryRestricted[0] as any).injuryRestriction = r;
 		const plan = planMinutes(injuryRestricted, opts);
 		assert.closeTo(plan[0]!, r * regular[0]!, 1.5);
-		assert.isAtMost(plan[1]!, 44);
+		assert.isAtMost(plan[1]!, 42);
 		assert.closeTo(sum(plan), 240, 0.1);
 		// ... times the user's own playing time setting
 		injuryRestricted[0]!.ptModifier = r * 0.75;
@@ -218,7 +218,7 @@ test("realisticRotations: minutes plan", () => {
 	for (const n of [4, 5, 6, 7]) {
 		const plan = planMinutes(roster(n), opts);
 		assert.isTrue(isSorted(plan), `${n} healthy: ${plan.join(", ")}`);
-		assert.isAtMost(Math.max(...plan), 44 + 1e-9);
+		assert.isAtMost(Math.max(...plan), 42 + 1e-9);
 	}
 
 	// More than 5 on court: the cap scales too, so the bench isn't planned above the stars

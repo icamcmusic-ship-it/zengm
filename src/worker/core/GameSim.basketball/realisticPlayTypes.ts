@@ -27,8 +27,8 @@ export const PLAY_TYPES = {
 	// pt2: the three-point draw of self-created shots (pull-ups) and of shots created by someone else (catch-and-shoot)
 	selfThree: 1,
 	otherThree: 1,
-	// (sim audit 3 #1: -0.042 -> -0.044, re-centered after the play-type deltas below)
-	make2: -0.044,
+	// (sim audit 3 #1: -0.042 -> -0.04, re-centered after the play-type deltas below)
+	make2: -0.04,
 	// Sim audit rec 4: the make by play context on top of make2 (it was flat on every two, so cuts were worth 1.03 points a play vs the
 	// NBA's ~1.28, post-ups 0.72 vs ~0.97, putbacks 1.34 vs ~1.08): a finish off a pass (cut, lob, roll man), a transition finish (the
 	// larger of the two), a post-up, and a putback (on top of nothing: putbacks didn't get make2)
