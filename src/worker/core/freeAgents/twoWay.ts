@@ -52,6 +52,29 @@ export const twoWayCanPlay = (p: Pick<Player, "twoWay">) => {
 	return twoWayGames(p) < getTwoWayGameLimit();
 };
 
+// Standard-contract players needed before a two-way player is left inactive (NBA two-way players spend most of the season in the G
+// League and are called up when the roster is short; sim-audit-3 C2: dressing them for every game spread garbage time over 12 players)
+export const TWO_WAY_ACTIVE_BELOW = 10;
+
+// The players who dress for a regular-season or playoff game: two-way players only when they can play (twoWayCanPlay) and the team has
+// fewer than TWO_WAY_ACTIVE_BELOW healthy standard-contract players
+export const filterTwoWayForGame = <
+	T extends Pick<Player, "twoWay"> & { injury: { gamesRemaining: number } },
+>(
+	players: T[],
+) => {
+	if (!players.some((p) => p.twoWay)) {
+		return players;
+	}
+	const healthyStandard = players.filter(
+		(p) => !p.twoWay && p.injury.gamesRemaining === 0,
+	).length;
+	if (healthyStandard >= TWO_WAY_ACTIVE_BELOW) {
+		return players.filter((p) => !p.twoWay);
+	}
+	return players.filter(twoWayCanPlay);
+};
+
 // After a game he played in
 export const countTwoWayGame = (p: Pick<Player, "twoWay">) => {
 	if (!p.twoWay || g.get("phase") === PHASE.PLAYOFFS) {

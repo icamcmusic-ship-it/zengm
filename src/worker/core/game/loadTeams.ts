@@ -76,7 +76,7 @@ import {
 import { SEASONS_TO_REVEAL } from "../../../common/playerTraits/scouting.ts";
 import { ALL_STAR_HEALTHY_GAMES } from "../allStar/weekend.ts";
 import { careerAgingOn, oldAgeMinutesCap } from "../player/careerAging.ts";
-import { twoWayCanPlay } from "../freeAgents/twoWay.ts";
+import { filterTwoWayForGame } from "../freeAgents/twoWay.ts";
 import {
 	PBP_BADGE_KEYS,
 	PBP_EXPANDED_KEYS,
@@ -1051,8 +1051,9 @@ const loadTeams = async (
 			if (isCollege()) {
 				players = players.filter((p) => !isRedshirting(p));
 			}
-			// Realistic Free Agency: two-way players past their game limit, or in the playoffs, are not available
-			players = players.filter(twoWayCanPlay);
+			// Realistic Free Agency: two-way players past their game limit, or in the playoffs, are not available, and they are inactive
+			// while the team has 10+ healthy standard-contract players
+			players = filterTwoWayForGame(players);
 			const t = await idb.cache.teams.get(tid);
 
 			if (!t) {
