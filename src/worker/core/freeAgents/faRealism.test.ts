@@ -339,7 +339,12 @@ describe("free agency", () => {
 	test("the user must beat the best competing offer", async () => {
 		const p = (
 			await idb.cache.players.indexGetAll("playersByTid", PLAYER.FREE_AGENT)
-		).find((p) => getContractDemand(p).amount > 3 * g.get("minContract"))!;
+		).find(
+			// (below half the max, so a better competing offer can still raise his ask: a max player can't be bid higher)
+			(p) =>
+				getContractDemand(p).amount > 3 * g.get("minContract") &&
+				getContractDemand(p).amount < 0.5 * g.get("maxContract"),
+		)!;
 		const base = (await moodInfo(p, 0)).contractAmount;
 		p.faOffers = [
 			{ tid: 5, amount: base * 2, exp: g.get("season") + 2, mult: 1, day: 1 },
