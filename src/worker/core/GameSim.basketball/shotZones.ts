@@ -14,7 +14,8 @@ export const SZ = {
 	// stand in the corners, the lead handler above the break)
 	cornerRole: 0.26,
 	// Make bonus of a corner three (shorter shot), minus the league's corner share times it on every three, so 3P% stays put
-	cornerMake: 0.04,
+	// (sim audit 3 #1: 0.04 -> 0.025, corner 3P% was 41.9 vs the NBA's ~39)
+	cornerMake: 0.025,
 	cornerRef: 0.24,
 	// Mid-range: share that is a short (4-14 ft) shot or floater, more for small, quick players with a floater/touch
 	shortBase: 0.38,
@@ -33,7 +34,8 @@ export const SZ = {
 	dunkSlope: 0.6,
 	dunkMax: 0.6,
 	// (offense audit S6: an assisted rim finish by a big (lobs, rolls) is a dunk more often: + dunkAssistedBig × his size)
-	dunkAssistedBig: 0.25,
+	// (sim audit 3 #7: 0.25 -> 0.35, centers' dunks were 18.5% of their shots vs rim-runners' 25-40%)
+	dunkAssistedBig: 0.35,
 	cutAssisted: 0.22,
 	cutMover: 0.18,
 	cutSelf: 0.03,

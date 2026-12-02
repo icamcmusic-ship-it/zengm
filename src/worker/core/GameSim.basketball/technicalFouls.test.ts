@@ -76,7 +76,7 @@ test("technical and flagrant fouls happen at realistic rates", async () => {
 	console.log(
 		`per game: technicals ${techs / n}, flagrant 1 ${flagrant1 / n}, flagrant 2 ${flagrant2 / n}, ejections ${ejections / n}`,
 	);
-	assert.isTrue(techs / n >= 0.25 && techs / n <= 0.6, `techs ${techs / n}`);
+	assert.isTrue(techs / n >= 0.5 && techs / n <= 1.2, `techs ${techs / n}`);
 	assert.isTrue(
 		flagrant1 / n >= 0.03 && flagrant1 / n <= 0.15,
 		`flagrant 1s ${flagrant1 / n}`,
@@ -335,11 +335,15 @@ test("with the setting on, box scores, the live text and the stored play-by-play
 		);
 		assert.deepStrictEqual(replay, live);
 		all.push(...live.map((l) => l.text));
-		// Every ejection is in the text (the flavor wordings say "ejected", "ejection" or "tossed")
+		// Every ejection is in the text (the flavor wordings say "ejected", "ejection", "tossed", "sent off", "an early exit", "ends the
+		// night" or "gone for the night")
 		const gameEjections = (result as any).techCounts.ejections;
 		ejections += gameEjections;
 		if (gameEjections > 0) {
-			assert.match(live.map((l) => l.text).join("\n"), /eject|tossed/);
+			assert.match(
+				live.map((l) => l.text).join("\n"),
+				/eject|tossed|sent off|early exit|ends the night|gone for the night/,
+			);
 		}
 	}
 	const text = all.join("\n");

@@ -31,10 +31,12 @@ export const PLAY_TYPES = {
 	// Sim audit rec 4: the make by play context on top of make2 (it was flat on every two, so cuts were worth 1.03 points a play vs the
 	// NBA's ~1.28, post-ups 0.72 vs ~0.97, putbacks 1.34 vs ~1.08): a finish off a pass (cut, lob, roll man), a transition finish (the
 	// larger of the two), a post-up, and a putback (on top of nothing: putbacks didn't get make2)
-	makeRimAssisted: 0.07,
+	// (sim audit 3 #6: putbacks were still the best play at 1.24 PPP, post-ups the worst at 0.87, cuts 1.19: rim assisted 0.07 -> 0.10,
+	// post 0.06 -> 0.10, putback -0.10 -> -0.16)
+	makeRimAssisted: 0.1,
 	makeTransition: 0.05,
-	makePost: 0.06,
-	makePutBack: -0.1,
+	makePost: 0.1,
+	makePutBack: -0.16,
 	// Multiplier on the shooting-foul chance of two-point shots (fewer post-ups and more pull-ups would draw fewer free throws)
 	foul2: 1.18,
 	ast: 1.6,

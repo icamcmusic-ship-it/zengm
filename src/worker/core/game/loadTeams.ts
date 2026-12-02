@@ -76,6 +76,7 @@ import {
 import { SEASONS_TO_REVEAL } from "../../../common/playerTraits/scouting.ts";
 import { ALL_STAR_HEALTHY_GAMES } from "../allStar/weekend.ts";
 import { careerAgingOn, oldAgeMinutesCap } from "../player/careerAging.ts";
+import { RIM_PROT_BLEND } from "../GameSim.basketball/simSettings.ts";
 import { filterTwoWayForGame } from "../freeAgents/twoWay.ts";
 import {
 	PBP_BADGE_KEYS,
@@ -644,6 +645,28 @@ export const processTeam = async (
 		}
 
 		if (__SPORT === "basketball") {
+			// Game Sim Fixes (sim audit 3 #8): the rim protector's make effect reads mostly his interior defense (idef with expanded
+			// ratings, else diq), with size a smaller term; the interior defense composite (more than half size) made rim protection a
+			// matter of height. Blended with the composite so its league mean stays near DEFENSE_AUDIT.rimHelpCenter
+			if (simFixes) {
+				const rimRatings =
+					expandedRatings && typeof (simRating as any).idef === "number"
+						? {
+								ratings: ["hgt", "wng", "jmp", "idef"],
+								w: [0.75, 0.75, 0.5, 3],
+							}
+						: { ratings: ["hgt", "jmp", "diq"], w: [1.25, 0.5, 3] };
+				(p2 as any).simRimProt =
+					RIM_PROT_BLEND *
+						player.compositeRating(
+							simRating,
+							rimRatings.ratings,
+							rimRatings.w,
+							false,
+						) *
+						injuryFactor +
+					(1 - RIM_PROT_BLEND) * p2.compositeRating.defenseInterior;
+			}
 			p2.compositeRating.usage = p2.compositeRating.usage ** 1.9;
 			if (sp) {
 				// Sub-Ratings in Sim: the make of a drive, putbacks, and the jumper style gaps by shot type

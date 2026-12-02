@@ -70,10 +70,12 @@ export const SPACING = {
 export const CREATION = {
 	// Assisted probability by shot type, relative to the stock probAst (about 0.6): 85% of threes, 60% at the rim, 40% post-ups and
 	// mid-range jumpers
-	astThree: 1.5,
+	// (sim audit 3 #7: mid-range makes were 60-68% assisted vs the NBA's ~40-45%, threes 70.5% vs ~80-85%: astThree 1.5 -> 1.7, astMid
+	// 0.79 -> 0.55)
+	astThree: 1.7,
 	astRim: 1.1,
 	astPost: 0.79,
-	astMid: 0.79,
+	astMid: 0.55,
 	// Self-created shots (the shooter is the creator) are assisted this much less often (a handoff or a re-screen by another creator), the
 	// others a little more often to keep league assists the same
 	astSelf: 0.35,

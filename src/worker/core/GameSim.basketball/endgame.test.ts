@@ -344,10 +344,11 @@ test("up 3 with a few seconds left: the defense fouls, in both possession models
 			return fouls / N;
 		};
 		const avg = await rate(undefined, 5);
-		assert.isAbove(avg, 0.25);
-		assert.isBelow(avg, 0.75);
-		assert.isAbove(await rate(1, 5), 0.7);
-		assert.isBelow(await rate(-1, 5), 0.35);
+		// (sim audit 3 #5: up3Prob 0.25, up3ProbMgmt 0.2)
+		assert.isAbove(avg, 0.08);
+		assert.isBelow(avg, 0.45);
+		assert.isAbove(await rate(1, 5), 0.28);
+		assert.isBelow(await rate(-1, 5), 0.2);
 		assert.strictEqual(await rate(1, 12), 0);
 		assert.strictEqual(await rate(1, 1), 0);
 		// up 4: no reason to

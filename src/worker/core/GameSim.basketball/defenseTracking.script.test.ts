@@ -7,7 +7,11 @@ import "fake-indexeddb/auto";
 // @ts-expect-error node types
 import { appendFileSync } from "node:fs";
 import { test } from "vitest";
-import { LEAGUE_DATABASE_VERSION, PHASE } from "../../../common/constants.ts";
+import {
+	LEAGUE_DATABASE_VERSION,
+	PHASE,
+	PLAYER,
+} from "../../../common/constants.ts";
 import {
 	ADV,
 	ADV_LEN,
@@ -202,7 +206,8 @@ test.skipIf(!env.DT)(
 									);
 							}
 						}
-					} else if (ps.gp > 0) {
+					} else if (ps.gp > 0 && ps.tid !== PLAYER.DOES_NOT_EXIST) {
+						// (pre-draft college rows, tid PLAYER.DOES_NOT_EXIST (-7), have no box scores: not missing ones)
 						mismatch.noBox = (mismatch.noBox ?? 0) + 1;
 						if (mismatch.noBox <= 3)
 							issue(

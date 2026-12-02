@@ -305,6 +305,7 @@ const threeDrawKnee = (
 	x: number,
 	c: PlayerGameSim["compositeRating"],
 	selfCreated: boolean,
+	spotUp = false,
 ) => {
 	if (!simFixes) {
 		return x;
@@ -319,7 +320,12 @@ const threeDrawKnee = (
 	const y = x * (1 + edge);
 	// (offense audit S1: a catch-and-shoot draw keeps more above the knee, so movement shooters reach a 3PA rate of .65-.80; the knee was
 	// for volume, which the Shot Share Model now caps)
-	const excess = selfCreated ? fix.threeExcess : fix.threeExcessCS;
+	// (sim audit 3 #7: more again for the five's lowest-usage player, so the true specialists reach .75+)
+	const excess = selfCreated
+		? fix.threeExcess
+		: spotUp
+			? fix.threeExcessSpot
+			: fix.threeExcessCS;
 	return (
 		fix.threeScale *
 		(y > fix.threeKnee ? fix.threeKnee + excess * (y - fix.threeKnee) : y)
@@ -340,7 +346,8 @@ const TIP_IN_ONLY_LIMIT = 0.2; // [seconds] - only tip-ins from an inbound with 
 // on any half-court possession. Tuned so a game has about 0.4 technicals, 0.08 flagrant 1s and 0.005 flagrant 2s (see technicalFouls.test.ts,
 // which also changes them to test rare cases)
 export const TECHNICAL_FOUL_RATES = {
-	techPerDeadBall: 0.0029,
+	// (sim audit 3 #10: 0.0029 -> 0.0058, technicals were 0.4-0.5 a game vs the NBA's ~0.8-1.0)
+	techPerDeadBall: 0.0058,
 	// Of technicals, the share called on the bench (the coach) rather than a player on the floor
 	techBench: 0.2,
 	flagrantPerPossession: 0.0005,
@@ -497,6 +504,8 @@ type PlayerGameSim = {
 	simHgt?: number;
 	simSpd?: number;
 	simLat?: number;
+	// Game Sim Fixes: rim protection value (sim audit 3 #8, set by loadTeams)
+	simRimProt?: number;
 };
 type TeamGameSim = {
 	id: number;
@@ -1006,6 +1015,8 @@ class GameSim extends GameSimBase {
 	lastScorePoss: [number, number] = [0, 0];
 	momentum = 0;
 	timeoutsUsed: [number, number] = [0, 0];
+	// Mandatory timeouts (SIM_FIX_RUNS.mediaMarks): "period:mark" -> timeouts used (both teams) when the mark passed, or -1 when done
+	mediaState = new Map<string, number>();
 	// A run-stopping or rest timeout was called before the possession started (with the whole shot clock): the possession after it is a
 	// normal half-court one, not a set play with what is left of the shot clock
 	freshTimeout = false;
@@ -3247,11 +3258,70 @@ class GameSim extends GameSimBase {
 		return "timeout";
 	}
 
+	// Game flow: a mandatory timeout at the first dead ball after a mark (SIM_FIX_RUNS.mediaMarks) in a regulation period, unless a timeout
+	// was taken since the mark. No random numbers
+	maybeMediaTimeout(): PossessionOutcome | undefined {
+		const period = this.team[0].stat.ptsQtrs.length;
+		if (this.overtimes > 0 || this.elamActive || period > this.numPeriods) {
+			return;
+		}
+		const used = this.timeoutsUsed[0] + this.timeoutsUsed[1];
+		const scale = this.ga.quarterLength / 12;
+		for (const mark of SIM_FIX_RUNS.mediaMarks) {
+			if (this.t > mark * scale || this.t <= ENDGAME.noRunTimeoutSeconds) {
+				continue;
+			}
+			const key = `${period}:${mark}`;
+			const state = this.mediaState.get(key);
+			if (state === undefined) {
+				this.mediaState.set(key, used);
+				continue;
+			}
+			if (state < 0) {
+				continue;
+			}
+			if (used > state) {
+				this.mediaState.set(key, -1);
+				continue;
+			}
+			if (
+				this.prevPossessionOutcome !== "fg" &&
+				this.prevPossessionOutcome !== "ft"
+			) {
+				continue;
+			}
+			this.mediaState.set(key, -1);
+			const o = this.o;
+			this.clearRuns();
+			this.timeoutsUsed[o] += 1;
+			this.freshTimeout = true;
+			if (FLOW_DIAG.on) {
+				flowCount("mediaTimeouts");
+			}
+			this.runTimeoutNow = true;
+			this.isClockRunning = false;
+			this.timeoutBreather();
+			this.playByPlay.logEvent({
+				type: "timeout",
+				clock: this.t,
+				t: o,
+				numLeft: this.earlyTimeouts[o] + this.timeouts[o],
+				advancesBall: false,
+			});
+			return "timeout";
+		}
+		return;
+	}
+
 	// At the start of a possession: the team with the ball stops the other team's run with a timeout
 	maybeRunTimeout(): PossessionOutcome | undefined {
 		const o = this.o;
 		const quick = this.coachSys ? this.cs[o].burnTimeout : undefined;
 		if (this.flowRuns) {
+			const media = this.maybeMediaTimeout();
+			if (media) {
+				return media;
+			}
 			// Game flow: a run of 8-0 or 10-2 (by the coach), or late in a close game a breather for a tired five
 			if (this.elamActive || this.garbage) {
 				return;
@@ -4987,23 +5057,23 @@ class GameSim extends GameSimBase {
 		let best: PlayerGameSim | undefined;
 		let bestValue = -Infinity;
 		for (const q of this.playersOnCourt[this.d]) {
-			const v = q.compositeRating.defenseInterior;
+			const v = q.simRimProt ?? q.compositeRating.defenseInterior;
 			if (v > bestValue) {
 				bestValue = v;
 				best = q;
 			}
 		}
-		return defender.compositeRating.defenseInterior >=
+		return (defender.simRimProt ?? defender.compositeRating.defenseInterior) >=
 			bestValue - DEFENSE_AUDIT.protSlack
 			? defender
 			: best;
 	}
 
 	// His interior defense composite, fatigued
-	interiorFatigued(q: PlayerGameSim) {
+	interiorFatigued(q: PlayerGameSim, rim = false) {
 		const fatigue = this.fatigueLate(q.stat.energy, this.isLateGame());
 		return (
-			q.compositeRating.defenseInterior *
+			((rim ? q.simRimProt : undefined) ?? q.compositeRating.defenseInterior) *
 			(this.flowFatigue ? this.defFatigue(fatigue) : fatigue)
 		);
 	}
@@ -6818,7 +6888,9 @@ class GameSim extends GameSimBase {
 			(!this.simFixes || this.ga.threePointers) &&
 			((diff >= 3 &&
 				diff <= 10 &&
-				this.t <= 10 &&
+				// (sim audit 3 #5: End-of-Game Intelligence widens the window, so a trailing team takes the tying three earlier)
+				this.t <=
+					(this.simFixes && this.smartEndgame ? ENDGAME.down3Window : 10) &&
 				quarter >= this.numPeriods &&
 				(this.simFixes
 					? Math.random() < (1 - this.t / 60) * forceThreeShooter
@@ -6912,6 +6984,8 @@ class GameSim extends GameSimBase {
 							(p.zt ? p.zt[0]! : 1),
 						p.compositeRating,
 						selfCreated,
+						// (sim audit 3 #7: the five's lowest-usage player, a spot-up shooter)
+						this.simFixes && !selfCreated && this.usageRole(p) >= 1,
 					),
 				)
 		) {
@@ -7041,7 +7115,8 @@ class GameSim extends GameSimBase {
 					fix.mid *
 					clampMult(m1) *
 					fix.midRef *
-					(Math.max(fix.baseFloor, base1) / fix.midRef) ** fix.midPow *
+					(Math.max(fix.baseFloor, base1) / fix.midRef) **
+						(base1 < fix.midRef ? fix.midPowLow : fix.midPow) *
 					(zt ? zt[1]! : 1) *
 					this.midSelfTilt(p, selfCreated);
 				const w2 =
@@ -7260,7 +7335,11 @@ class GameSim extends GameSimBase {
 					const prot = this.rimProtectorOf(defender);
 					this.lastRimProtector = prot;
 					if (prot) {
-						const interior = this.interiorFatigued(prot);
+						const interior = this.interiorFatigued(prot, true);
+						if (FLOW_DIAG.on) {
+							flowCount("rimProtN");
+							flowCount("rimProtSum", interior);
+						}
 						matchupDelta +=
 							DEFENSE_AUDIT.rimHelp * (interior - DEFENSE_AUDIT.rimHelpCenter);
 					}
@@ -8610,6 +8689,18 @@ class GameSim extends GameSimBase {
 			creator !== p &&
 			this.playersOnCourt[this.o].includes(creator)
 		) {
+			if (
+				this.simFixes &&
+				this.creationRank(creator) === 0 &&
+				Math.random() > SIM_FIX_CREATION_RANK.leadPasserKeep
+			) {
+				return this.pickPlayer(
+					"creation",
+					this.o,
+					this.playTypes ? PLAY_TYPES.astSelfPower : 1,
+					p,
+				);
+			}
 			return creator;
 		}
 		return this.pickPlayer("creation", this.o, this.creationPower(), p);
@@ -9637,6 +9728,23 @@ class GameSim extends GameSimBase {
 				const value = array[i]!;
 				if (value > cap) {
 					array[i] = cap + DEFENSE_AUDIT.blockExcess * (value - cap);
+				}
+				total += array[i]!;
+			}
+		}
+		// Sim audit 3 #10: with Game Sim Fixes the defensive rebound pick has a soft cap too (130 20-rebound games a season vs the NBA's
+		// ~50-80); only who gets the rebound changes
+		if (
+			this.simFixes &&
+			total > 0 &&
+			(rating === "defRebounding" || (rating === "rebounding" && t === this.d))
+		) {
+			const cap = (DEFENSE_AUDIT.rebCap * total) / this.numPlayersOnCourt;
+			total = 0;
+			for (let i = 0; i < this.numPlayersOnCourt; i++) {
+				const value = array[i]!;
+				if (value > cap) {
+					array[i] = cap + DEFENSE_AUDIT.rebExcess * (value - cap);
 				}
 				total += array[i]!;
 			}
