@@ -514,5 +514,6 @@ Updated for the new rates (each says why): `technicalFouls.test.ts` (0.5-1.2 tec
 ejection wording, one of which, "gone for the night", it missed), `endgame.test.ts` (up-3 foul rates), `spacingCreation.test.ts` (FG%
 tolerance 0.02 → 0.03: assist mass moved from mid-range to threes), `shotShare.test.ts` (one unassisted kick-out allowed in a 4-kick
 sample), `userRotation.test.ts` (the 10th man's "+" is +4, he is planned for 2.5), `gameFlow.test.ts` (the top two plans can both be at
-the cap). Built app (Playwright): a new random league plays the first week; box scores show the timeouts (8 in a sampled game) and
+the cap), `coachExecAwardsViews.test.ts` (the stored Coach of the Year may be within 0.01 of the top of the race re-read after the
+playoffs: a 0.001 near tie flipped with the new sim outcomes; it re-reads end-of-season rosters and injuries). Built app (Playwright): a new random league plays the first week; box scores show the timeouts (8 in a sampled game) and
 technicals, no page errors.

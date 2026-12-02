@@ -205,7 +205,13 @@ describe("Coach & Executive of the Year", { timeout: 5 * 60 * 1000 }, () => {
 		);
 		assert.strictEqual(coyWinners.length, 1);
 		const coy = await noRandom(() => getCoyCandidates(season));
-		assert.strictEqual(coy.candidates[0]!.cid, coyWinners[0]!.cid);
+		// The top candidate, or one within a hair of him: the race read now uses end-of-season rosters and injuries (rosterWinp,
+		// injuryRate), so a near tie when the award was given can flip (a 0.001 gap did after sim audit 3's changes)
+		const coyWinner = coy.candidates.find(
+			(c: any) => c.cid === coyWinners[0]!.cid,
+		);
+		assert.isDefined(coyWinner);
+		assert.isAtMost(coy.candidates[0]!.score - coyWinner!.score, 0.01);
 
 		// Executive of the Year: on the AI GM, or on the team season for the user
 		const execs = await getExecAwardsForSeason(season);
