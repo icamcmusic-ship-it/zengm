@@ -5427,6 +5427,8 @@ class GameSim extends GameSimBase {
 			simFactor: unknown;
 			medicalFactor: unknown;
 			value: number;
+			// 2K Badges: Iron Man (centered), fixed for the game (sim audit 3 #9: worked out once, not every possession)
+			badge: number;
 		}
 	>();
 	injuryPaceRate: number | undefined;
@@ -5511,6 +5513,7 @@ class GameSim extends GameSimBase {
 								(p.traitEffects?.injuryRateMultiplier ?? 1) * // player traits (durability)
 								(simFactor ?? 1) * // Game Sim Fixes: strength and endurance
 								(medicalFactor ?? 1), // Front Office Budget: Medical
+							badge: this.badgeSim ? this.badgeInjuryMult(p) : 1,
 						};
 						this.injuryRateBase.set(p, cached);
 					}
@@ -5518,7 +5521,7 @@ class GameSim extends GameSimBase {
 					const injuryRate =
 						base *
 						// 2K Badges: Iron Man (centered)
-						(this.badgeSim ? this.badgeInjuryMult(p) : 1) *
+						cached.badge *
 						// Load, Fatigue & Venue: tired players, 3 games in 4 nights
 						(this.scheduleLoad
 							? ((p as any).loadInjuryFactor ?? 1) *

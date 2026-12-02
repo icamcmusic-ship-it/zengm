@@ -14,7 +14,7 @@ import getWinner from "../../../common/getWinner.ts";
 import { bySport } from "../../../common/sportFunctions.ts";
 import { randInt } from "../../../common/random.ts";
 import { processPlayerStats } from "../../util/processPlayerStats.ts";
-import { addAdv, mergeMatchupLog } from "../../../common/advStats.ts";
+import { addAdv, mergeMatchupLogInto } from "../../../common/advStats.ts";
 import {
 	frontOfficeEnabled,
 	getInjuryDurationFactor,
@@ -753,7 +753,7 @@ const writePlayerStats = async (
 						}
 						// ... and his defensive matchup log (defense audit): the players he guarded, kept to the top ones
 						if (p.dm) {
-							ps.dm = mergeMatchupLog(ps.dm, p.dm);
+							ps.dm = mergeMatchupLogInto(ps.dm, p.dm);
 						}
 
 						const derivedMaxValues: Record<string, number> | undefined =

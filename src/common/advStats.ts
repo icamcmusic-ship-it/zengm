@@ -549,6 +549,39 @@ export const advOfHeadline = (advH: readonly number[] | undefined) => {
 };
 export const seasonAdv = (row: { adv?: number[]; advH?: number[] }) =>
 	row.adv ?? advOfHeadline(row.advH);
+// mergeMatchupLog into a, in place (a's rows must be its own arrays, as they are in a season row built by it): the same result without
+// copying the season's log after every game (sim audit 3 #9, writePlayerStats)
+export const mergeMatchupLogInto = (
+	a: MatchupLog | undefined,
+	b: MatchupLog | undefined,
+): MatchupLog | undefined => {
+	if (!b) {
+		return a;
+	}
+	if (!a) {
+		return mergeMatchupLog(undefined, b);
+	}
+	for (const pid in b) {
+		const row = b[pid]!;
+		const prev = a[pid];
+		if (prev) {
+			for (let i = 0; i < prev.length; i++) {
+				prev[i]! += row[i] ?? 0;
+			}
+		} else {
+			a[pid] = [...row];
+		}
+	}
+	const keys = Object.keys(a);
+	if (keys.length > MATCHUP_LOG_MAX) {
+		keys.sort((x, y) => a[y as any]![0]! - a[x as any]![0]!);
+		for (const key of keys.slice(MATCHUP_LOG_KEEP)) {
+			delete a[key as any];
+		}
+	}
+	return a;
+};
+
 // Sum of season rows' headlines (a TOT row of a traded retired player)
 export const sumAdvH = (rows: readonly { advH?: number[] }[]) => {
 	let out: number[] | undefined;
