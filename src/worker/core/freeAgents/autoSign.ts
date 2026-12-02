@@ -1,4 +1,4 @@
-import { PHASE, PLAYER } from "../../../common/constants.ts";
+import { PLAYER } from "../../../common/constants.ts";
 import { player, team } from "../index.ts";
 import getBest from "./getBest.ts";
 import {
@@ -105,11 +105,9 @@ let traitFactorCache:
 	| { key: string; cache: ReturnType<typeof makeAiTraitValueFactorCache> }
 	| undefined;
 export const getDailyTraitFactorCache = () => {
-	// During the season games change ratings in place (injuries), so only the offseason, when nobody plays, keeps it
-	if (g.get("phase") <= PHASE.PLAYOFFS) {
-		traitFactorCache = undefined;
-		return makeAiTraitValueFactorCache();
-	}
+	// Kept from one day to the next in every phase (sim audit 3, second pass: in the regular season it was rebuilt every day, ~1 s of
+	// CPU a season for the daily offers). Games change ratings rows in place (injuries), so the cache's stamp checks every value of
+	// the row, not just which row it is
 	const key = `${g.get("lid")}|${g.get("season")}|${g.get("phase")}`;
 	if (traitFactorCache?.key !== key) {
 		traitFactorCache = { key, cache: makeAiTraitValueFactorCache() };

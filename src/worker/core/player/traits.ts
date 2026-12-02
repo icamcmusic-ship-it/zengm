@@ -877,6 +877,8 @@ export const makeAiTraitValueFactorCache = () => {
 		const row = last(p.ratings);
 		return [
 			row,
+			// (the row's values too: games change them in place, e.g. injuries)
+			...Object.values(row as object),
 			p.ratings.length,
 			(row as { ovr?: number }).ovr,
 			(row as { pot?: number }).pot,
