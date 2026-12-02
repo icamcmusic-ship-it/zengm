@@ -327,6 +327,8 @@ export class AdvTracker {
 	rimProtector: AdvPlayer | undefined;
 	// The last rim shot's make probability without the sim's rim protector (-1: none), his expected FG% on it
 	rimProtExp = -1;
+	// Whether the sim picks the rim protector (Game Sim Fixes with Matchup Defense)
+	rimProtSim = false;
 	// Shot Zones: set by the sim before shot() (-1: the setting is off)
 	szZone = -1;
 	szXfg = 0;
@@ -826,7 +828,9 @@ export class AdvTracker {
 					? this.rimProtector
 					: undefined;
 			let best = -Infinity;
-			if (!protector) {
+			// (sim audit 3, second pass: when the sim picks rim protectors, a rim shot it played without one (transition, an
+			// unguarded shot) is nobody's: crediting it to the best shot blocker charged the top rim protectors with easy layups)
+			if (!protector && !this.rimProtSim) {
 				for (const p of onCourtD) {
 					const v = p.compositeRating.blocking ?? 0;
 					if (v > best) {

@@ -895,7 +895,6 @@ class GameSim extends GameSimBase {
 	// Advanced Tracking (sim audit 3, second pass): how much the rim protector took off the last rim shot's make probability, so his
 	// tracked expected FG% is the shot's own (shooter, play, defense) without him rather than the zone's league average
 	lastRimProtMake = 0;
-	lastShotProb = 0;
 	// End-of-Game Intelligence (League extras, see endgame.ts): run-stopping timeouts (each team's extra timeouts and the opponent's
 	// unanswered points), offense/defense substitutions in the last minute, who gets fouled on purpose, fouling when up 3, last shots and
 	// 2-for-1s in the stock possession model. Off: nothing here is used and no extra random numbers are drawn
@@ -7832,7 +7831,17 @@ class GameSim extends GameSimBase {
 			type,
 		} = shotInfo;
 		passer = shotInfo.passer;
-		this.lastShotProb = probMake;
+		// (Advanced Tracking: the rim protector's expected FG% on this shot, read when the shot is done)
+		if (this.adv) {
+			this.adv.rimProtSim = this.simFixes && this.matchupDefense;
+			// (a missed shot that is fouled is not a field goal attempt, so the expected FG% is the make among the attempts left)
+			const pNo = clampProb(probMake + this.lastRimProtMake);
+			const attempts = pNo + (1 - pNo) * (1 - probMissAndFoul);
+			this.adv.rimProtExp =
+				this.lastRimProtector !== undefined && attempts > 0
+					? pNo / attempts
+					: -1;
+		}
 
 		// Game Sim Fixes: some drives and post-ups end in an offensive foul (a charge) instead of a shot
 		if (
@@ -8033,10 +8042,6 @@ class GameSim extends GameSimBase {
 		this.adv!.szXfg = this.szXfg;
 		this.adv!.ctLevel = this.contestLevelLast;
 		this.adv!.rimProtector = this.lastRimProtector;
-		this.adv!.rimProtExp =
-			this.lastRimProtector !== undefined
-				? clampProb(this.lastShotProb + this.lastRimProtMake)
-				: -1;
 		this.adv!.shot(
 			p,
 			passer,
