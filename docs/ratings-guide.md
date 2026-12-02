@@ -380,6 +380,10 @@ points of make probability).
   gets nearly all of them (power 10).
 - Interior defense (1.75 hgt, 1 wng, 1 stre, .25 spd, .5 jmp, 2.25 idef) contests every shot at the rim/post (half of its defense)
   and the five's best is the help's rim protection (contests and deters drives).
+- The rim protector's own make effect on drives and putbacks (Game Sim Fixes) reads mostly **idef**, not size (sim audit 3): 0.8 ×
+  (hgt .75, wng .75, jmp .5, idef 3) + 0.2 × interior defense; without expanded ratings hgt 1.25, jmp .5, diq 3. The same value
+  picks who protects the rim (the drive's own defender if he is within 0.05 of the best on the floor).
+- Blocks have a soft cap (a blocker above 4× the five's mean block weight keeps 40% of the excess), rebounds too (1.4×, 50%).
 - The rim-protection positional share gives the biggest player 1.6× weight in the team's interior defense, blocking and rebounding.
 - Di (≥ 0.595) is worth 2× Dp in defensive synergy.
 

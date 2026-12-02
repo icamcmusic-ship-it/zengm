@@ -3,7 +3,7 @@
 A fresh audit of the basketball game sim on current master (`184bbe4`), after everything the earlier audits applied
 (`docs/sim-audit.md`, `docs/audit-sim-offense.md`, `docs/audit-defense-tracking.md`, `docs/audit-coaching.md`,
 `docs/ratings-audit-2.md`, all "Applied") and after the later merges that change rosters, minutes and ratings (progression, trades,
-Realistic Free Agency with two-way contracts, retirements, awards, All-Star, coaching staff). **Audit only: no game code was changed.**
+Realistic Free Agency with two-way contracts, retirements, awards, All-Star, coaching staff). **Audit only: no game code was changed.** The recommendations have since been applied: see [Applied (2026-12)](#applied-2026-12).
 
 **NBA reference values are approximate and from memory** (2023-24 and 2024-25 regular seasons: Basketball-Reference league
 averages, NBA.com tracking and Synergy play types, Cleaning the Glass style zones). No web source was checked. Treat them as ranges
@@ -412,3 +412,107 @@ SIM_BENCH=on SIM_BENCH_SEED=1 SIM_BENCH_OUT=$S/bench.jsonl npx vitest run --proj
 
 Note: with three `simAudit` processes plus a shotDiet run on a 15 GB machine that another agent also used, one process was killed
 (SIGKILL); it was rerun alone. Keep at most three league-season harnesses running at once.
+
+## Applied (2026-12)
+
+Every recommendation was applied and calibrated jointly; several are partial (below). Code and constants: `docs/native-features.md`
+"Sim audit 3 changes (2026-12)". Each change sits behind the toggle that already held its constant; `outcomeInvariance.test.ts` passes
+with its fixtures unchanged (no fixture update was needed). The previous audits' Applied tables were not trusted: every number here
+was re-measured with the harnesses named, and every constant below was checked in the code with grep after the last commit.
+
+**How it was measured.** Before = current master `41b4dd8` (re-measured, not this audit's `184bbe4` numbers, which differ a little:
+for example 20-rebound games 94 here vs 130 above, because of the roster and awards merges since); after = this branch's last commit.
+`simAudit` seeds 2, 3, 4 × 3 seasons (per-seed salt), seasons 2-3 (6 league-seasons, ~7,400 games each side), one job at a time,
+one JSON line per season to a file. `shotDietAudit` seed 2 × 3 seasons, `defenseTracking` seed 1 × 2 seasons, `gameNoise` 15 pairs ×
+30, `isoMeasure` 60 games, each on both trees. Sampling error of a 6-season mean: about ±0.4 ORtg, ±0.5 points of 20+ share, ±0.7
+points of OT%; the season-count stats (40-point games, triple-doubles, 5-steal games) move ±15-25% between seeds.
+
+| #   | Item                     | Status      | What was done                                                                                                                                                                                                                                             |
+| --- | ------------------------ | ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| C2  | Two-way players, minutes | **Partial** | Two-way players inactive while 10+ healthy standard players (`filterTwoWayForGame`); minutes plan top five +1.5 to +2, bench −8.5, unplanned factor 0.2 → 0.08. 34+ mpg reached; starters (30.7), bench minutes, players used and 36+ mpg moved but short |
+| A1  | Efficiency               | Done        | 2026 preset 3P 1.055 → 1.05, 2P 1.015 → 1.0 (others scaled); `cornerMake` 0.04 → 0.025; `make2` −0.042 → −0.04 after the play-type deltas. Most of the 3P% drop came from the corner bonus and the stars' attention, not the preset                       |
+| C1  | Star box scores          | **Partial** | `STAR.gapK` 0.05 → 0.14; attention knee 0.36 / 0.6 → 0.30 / 0.45; the lead creator keeps half of his assist credit (`leadPasserKeep` 0.5). PER, BPM, 15-assist games in range; 40-point games and triple-doubles still high, 30-ppg scorers now too few   |
+| B1  | Blowouts / parity        | Done        | `SIM_FIX_STRENGTH_GAP.k` 0.0015 → 0.0016 (0.0019 as proposed, together with the star changes, gave win% SD .137)                                                                                                                                          |
+| B2  | Overtime                 | **Partial** | `up3Prob/Mgmt` 0.5 / 0.35 → 0.15 / 0.15, down-3 forced-three window 10 → 24 s, late iso down 3 to a three-point shooter. 3.5% → 4.1% (target ~6%)                                                                                                         |
+| D1  | Play types               | Done        | rim assisted (cut, lob, roll) +0.07 → +0.13, post +0.06 → +0.16, putback −0.10 → −0.22                                                                                                                                                                    |
+| D2  | Shot diets               | **Partial** | `threeExcessSpot` 0.5, `midPowLow` 3, `dunkAssistedBig` 0.35, `astThree` 1.7 / `astMid` 0.55. Centers' dunks and long-two assists reached; the max 3PA rate (~.71) and short-mid assists did not move                                                     |
+| E1  | Rim protection           | **Partial** | Protector picked and his rim make effect read from `simRimProt` (0.8 × idef-led composite); rim `xfgBase` +0.04. On-off DRtg now reads idef over height; the tracking rim FG% by idef quintile is still inverted (see below)                              |
+| H1  | Sim CPU                  | **Partial** | Profiled (see below). Two same-results fixes (matchup log merged in place, Iron Man factor once per game; `simBenchmark` hashes identical): ~1%. The +16% regression is not removed                                                                       |
+| C3  | Box-score shapes         | **Partial** | Technicals ×2, mandatory timeouts (7:00, 3:00, and 9:00 in the 1st/3rd), rebound soft cap 1.4 / 0.5, block cap 3 → 4, preset `turnoverFactor` 0.93 / `foulRateFactor` 1.07. Techs, timeouts, PF, TOV%, 20-rebound games reached; 5-steal games did not    |
+| —   | Offense audit "Applied"  | Done        | `docs/audit-sim-offense.md` after column re-measured at `a12214c` (ORtg 116.5, not 113.3; 40-point games 246, not 179)                                                                                                                                    |
+| —   | `defenseTracking` script | Done        | College rows (`tid` −7, `PLAYER.DOES_NOT_EXIST`) no longer counted as missing box scores: `noBox` 172-176 → 0 a season                                                                                                                                    |
+
+**Measured before / after** (`simAudit`, seeds 2-4, seasons 2-3; bold = in the target range after):
+
+| stat                                      | before                   | after                    | target                        |
+| ----------------------------------------- | ------------------------ | ------------------------ | ----------------------------- |
+| ORtg / pts / pace                         | 116.5 / 115.7 / 98.9     | **115.0** / 114.6 / 99.2 | 114.5-115.5 / ~114            |
+| TS% / 2P% / 3P%                           | 59.0 / 55.5 / 37.4       | 58.4 / **55.4 / 36.6**   | 57.5-58 / 54-55 / ~36.3       |
+| corner 3P% / above the break / C&S 3P%    | 41.7 / 36.0 / 39.1       | 40.3 / 35.3 / 38.3       | ~39 / ~35-35.5 / ~37.5-38     |
+| FTA per FGA / PF / TOV%                   | .264 / 20.1 / 12.1       | .256 / **19.5 / 12.5**   | .24-.25 / 18.5-19.5 / 12.5-13 |
+| 3PA rate / AST per FGM                    | 41.3 / 65.8              | **41.5** / 65.6          | 40-42 / 62-65                 |
+| players at 36+ / 34+ mpg                  | 2.5 / 18.5               | 5.8 / **32.7**           | 8-12 / 30-40                  |
+| starters' mpg / bench min / players used  | 29.8 / 90.9 / 11.8       | 30.7 / 86.7 / 11.0       | 31-32 / 80-85 / 10-10.5       |
+| minutes by rank 1-5                       | 37.2 34.3 31.4 28.4 25.2 | 38.0 35.4 32.7 29.6 25.9 | ~36 34 32 30 27               |
+| 45+ minute games a season                 | 60                       | 94                       | 40-60 (**regressed**)         |
+| 40 / 50-point games a season              | 229 / 19.3               | 175 / 16.7               | 110-140 / 10-15               |
+| PER leader / players at PER 30+           | 34.7 / 4.2               | **31.4 / 1.5**           | ~31-32 / 1-3                  |
+| BPM leader / players at BPM 8+            | 15.9 / 20.5              | **12.2 / 9.0**           | ~12-13.5 / 6-10               |
+| players at 30+ ppg                        | 1.7                      | 0.3                      | 3-7 (**worse**)               |
+| triple-doubles / 15-assist games          | 190 / 101                | 164 / 66                 | 120-150 / 35-60               |
+| 20-rebound / 5-steal / 5-block games      | 94 / 103 / 69            | **75** / 135 / 88        | 50-80 / 50-70 / 100-150       |
+| technicals / timeouts a game              | 0.42 / 6.8               | **0.83 / 11.4**          | 0.8-1.0 / 11-12               |
+| mean margin / 20+ / 30+                   | 13.2 / 22.6% / 8.1%      | **12.4 / 19.9% / 5.6%**  | 12-12.5 / 18-20% / 5-6%       |
+| win% SD / MOV SD                          | .165 / 6.4               | **.148** / 5.4           | .15-.17 / 6-7                 |
+| playoff sweeps / 7-game series            | 41% / 13%                | 33% / **19%**            | 25-30% / 15-25%               |
+| overtime games / 2+ OT                    | 3.5% / 0.34%             | 4.1% / 0.49%             | ~6% / ~0.8%                   |
+| home win% / foul-outs a season            | 55.2 / 101               | **54.9 / 102**           | 54-55 / 80-120                |
+| playoff starters' mpg / injuries per team | 32.6 / 31.6              | 32.3 / 31.6              | ~34-35 / unchanged            |
+
+Play types (share / PPP): putback 4.8% / 1.243 → 4.8% / **1.093** (1.05-1.12); post-up 3.7% / 0.876 → 3.8% / **0.967** (0.95-1.0); cut
+7.7% / 1.185 → 7.9% / 1.230 (1.25-1.32, close); roll man 1.157 → 1.171; spot-up share 26.5% → 26.8% (20-23%: unchanged, the
+classifier item was not done). Assisted share of makes rim / short mid / long two / three: 66.1 / 68.4 / 59.6 / 69.8 → 70.2 / 68.0 /
+**44.0** / 73.3 (NBA ~60-65 / 45-50 / 40-45 / 80-85): the long twos moved, the short mid-range (floaters and bigs' short shots, which
+are mostly drawn as rim-type creation) did not, and the rim share went up with the lob/roll make bonus.
+
+**Shot diets** (`shotDietAudit`, seed 2 × 3 seasons, 280-285 players with 300+ FGA): invariants 0 violations, diet / zones / C&S /
+assisted sums all 0 off. 3PA/FGA p95 .62 → .64, best .66-.75 → .69-.71 (target .75-.85: **not reached**; the spot-up knee for the five's
+lowest-usage player rarely binds because the specialists are not the lowest-usage player when a non-shooting big is on the floor).
+Mid-range p5 .108 → .091; the five most rim-heavy bigs' mid-range share .11-.26 → .05-.22 (target 2-8%: partial). Centers' dunks
+16.7% → **23.0%** of FGA (rim-runners 25-40%), centers' assisted FGM 76.5% → 77.7% (80-90%: partial), assisted threes C 84.6 → 88.7%.
+
+**Defense** (`defenseTracking`, seed 1 × 2 seasons, before / after): `noBox` 172 / 176 → 0 / 0 (script fix). `pdef` quintile DFG% vs
+expected +2.1 / −2.5 and +2.1 / −3.2 → +3.0 / −3.1 and +3.4 / −3.1 (spread 4.6-5.3 → 6.1-6.5). Rim xFG − FG by height quintile
+(top / bottom) −3.7 / −9.1 and −1.6 / −10.3 → +0.8 / −6.3 and +2.2 / −3.9: the xFG re-centering took ~4 points of bias out. r(idef,
+on-off DRtg) −.30 / −.24 → −.32 / −.38 while r(height, on-off DRtg) −.19 / −.25 → −.11 / −.17: a player's measured defensive impact
+now follows idef more than height. **But** the tracking rim FG% allowed by idef quintile (league − FG, + = better) is still inverted and
+more so: +0.6 / −0.3 and +0.6 / +0.8 → −0.8 / +2.9 and −0.4 / +4.4. The best idef players now protect the rim on more help plays (a
+driver who beat his man), so the quintile measure is dominated by which shots each player is credited with; not resolved.
+Steals leader 1.9-2.2 → 2.2-2.6, blocks leader 2.35-2.6 → 2.7-2.8, 2nd 2.0-2.1 → 2.0-2.3.
+
+**Game noise** (`gameNoise`, defaults, 15 pairs × 30, neutral): margin noise SD 12.32 → 12.27, team points 10.88 → 11.19: unchanged.
+**Isolation** (`isoMeasure`, 60 games): 6.2% → 5.9% of shots; by creator level 1.7 / 4.3 / 7.2 / 7.4 / 15.2% → 1.2 / 4.3 / 8.9 / 11.9 /
+13.7%: the gradient holds. Made-FG text lines reading as isolation 6.1% → 7.9%.
+
+**Performance** (`simBenchmark`, `SIM_BENCH=on`, seed 1, regular season CPU = day 1 + week 1 + rest; the machine's load changed between
+runs, so compare runs next to each other): `75a3681` 36.4 s; master 42.0 / 45.0 / 51.4 s; this branch 41.5 / 46.0 / 48.0 s. CPU profiles of
+one regular season (`SIM_BENCH_PROF_FROM=toRegularSeason`, `SIM_BENCH_PROF_TO=restOfRegularSeason`) at master vs `75a3681`: +6.6 s, of
+which the possession loop +1.9 s (`getPossessionOutcomeRealistic`, `doShot`, the substitution and injury checks: new per-shot features),
+daily AI free-agent offers +1.0 s (`makeOffers` → `sortFreeAgentsForTeam`, the trait factor of every free agent for every team every
+day; new with Realistic Free Agency), the per-game matchup log merge 0.5 s, `writePlayerStats` +0.7 s, garbage collection +0.8 s and
+`structuredClone` +0.4 s (bigger stored rows). Fixed here with identical results (`simBenchmark` hashes equal before and after):
+`mergeMatchupLogInto` (in place) and the Iron Man factor cached with the injury base rate, ~1% of the regular season. The free-agent
+pass (cache the trait-adjusted ranking per team context and day) and the per-shot tracking are the remaining candidates; not done.
+
+**Regressions to know about:** 45+ minute games 60 → 94 a season (the higher minutes plan; a lower in-game cap, `MINUTES_CAP` 41 / 39,
+brought it to 83 but cut the 36+ mpg players to 4.0, so it was not kept); 30-ppg scorers 1.7 → 0.3 a season and 5-steal games 103 →
+135 (the steal cap was tried at 1.25 and 1.1 with no measurable effect and left at 1.4). `gameNoise`'s margin SD (~12.3) is above the
+earlier audits' 11.6 on both trees (different pair draw on current master), so it is not a change of this branch.
+
+**Tests:** `npx tsc --build` clean. GameSim.basketball folder, `freeAgents`, `game`, awards (`awards`, `awardVote`, award views): pass.
+Updated for the new rates (each says why): `technicalFouls.test.ts` (0.5-1.2 technicals a game; the ejection text check accepts every
+ejection wording, one of which, "gone for the night", it missed), `endgame.test.ts` (up-3 foul rates), `spacingCreation.test.ts` (FG%
+tolerance 0.02 → 0.03: assist mass moved from mid-range to threes), `shotShare.test.ts` (one unassisted kick-out allowed in a 4-kick
+sample), `userRotation.test.ts` (the 10th man's "+" is +4, he is planned for 2.5), `gameFlow.test.ts` (the top two plans can both be at
+the cap). Built app (Playwright): a new random league plays the first week; box scores show the timeouts (8 in a sampled game) and
+technicals, no page errors.

@@ -343,7 +343,7 @@ const TIMEOUTS_STOP_CLOCK = 2; // [minutes]
 const TIP_IN_ONLY_LIMIT = 0.2; // [seconds] - only tip-ins from an inbound with less than this much time
 
 // Technical and flagrant fouls (the technicalFouls setting). Rates are per chance: a tech can follow any dead ball, a flagrant can happen
-// on any half-court possession. Tuned so a game has about 0.4 technicals, 0.08 flagrant 1s and 0.005 flagrant 2s (see technicalFouls.test.ts,
+// on any half-court possession. Tuned so a game has about 0.8 technicals (0.4 before sim audit 3), 0.08 flagrant 1s and 0.005 flagrant 2s (see technicalFouls.test.ts,
 // which also changes them to test rare cases)
 export const TECHNICAL_FOUL_RATES = {
 	// (sim audit 3 #10: 0.0029 -> 0.0058, technicals were 0.4-0.5 a game vs the NBA's ~0.8-1.0)

@@ -222,20 +222,25 @@ Applied together with the defense/tracking audit (`docs/audit-defense-tracking.m
 | 9   | Done        | `simBounds.test.ts` `checkInvariants`: player sums = team totals (14 stats), quarter sums, no negatives, made ≤ attempted, zone counts = FGA; 11 edge cases (short rosters, foul-out 1/2/0, threes off, Elam, short clock and quarters, 2 halves, 1-min OT)                         | passes                                                                                                                                                                |
 | 10  | Done / doc  | Threes off (Game Sim Fixes): recorded as mid-range attempts, not `tpa`/`tp`, and in the long-two sub-zone. Elam: minutes are untimed (251-298 team minutes), documented; the invariant test skips minutes there. 7-foul fallback: kept (NBA rule, no technical charged), documented | `simBounds` threes-off case: tpa 0 and the points identity holds. (`simEdgeAudit` runs without Game Sim Fixes, so it still shows the stock threes-off identity break) |
 
-**League before / after** (`simAudit.script.test.ts`, seeds 2-4 × 3 seasons, seasons 2-3, per-seed salt; before = `75a3681`):
+**League before / after** (`simAudit.script.test.ts`, seeds 2-4 × 3 seasons, seasons 2-3, per-seed salt; before = `75a3681`).
+**Corrected 2026-12 (sim audit 3):** the "after" column first published here (ORtg 113.3, TS% 57.3, 40-point games 179, ...) did not
+reproduce; it was probably measured on an intermediate state of the branch. The column below is the merged commit `a12214c` re-run
+with the same harness (its own `simAudit` at that commit, `git archive` into a scratch folder), seeds 2-4 × 3 seasons, seasons 2-3.
+"Originally reported" keeps the old numbers for reference.
 
-| stat                            | before               | after                | target                        |
-| ------------------------------- | -------------------- | -------------------- | ----------------------------- |
-| pace / ORtg / pts               | 98.3 / 113.9 / 112.5 | 98.1 / 113.3 / 111.6 | 98.5-99.5 / 114-115 / 113-114 |
-| FG% / eFG% / TS%                | 47.2 / 54.3 / 57.6   | 47.0 / 54.2 / 57.3   | 46.5-47.5 / 54-55 / 57.5-58   |
-| 2P% / 3P% / 3PA rate            | 54.1 / 36.5 / 39.3   | 53.9 / 36.5 / 39.8   | 54-55 / ~36.3 / 39.5-42       |
-| FTA / TOV% / ORB%               | 23.0 / 12.3 / 25.9   | 22.1 / 12.5 / 25.9   | 21.5-22 / 12.5-13 / 24-26     |
-| AST/FGM                         | 68.5                 | 66.2                 | 61-64                         |
-| rim / mid share, rim FG%        | 30.4 / 27.0, 67.4    | 29.7 / 27.2, 67.5    | 65-66 (rim FG%)               |
-| dunk share / FG%, corner of 3PA | 5.6 / 85.5, 26.5     | 6.2 / 85.7, 25.0     | ~90 FG%, 24-26                |
-| foul-outs per season            | 112                  | 110                  | 80-120                        |
-| OT / mean margin / home win%    | 3.7 / 12.6 / 54.5    | 3.8 / 12.7 / 55.3    | ~6 / ~12 / 54-55              |
-| PER leader / 40-pt games        | 34.9 / 244           | 34.4 / 179           | ~31 / 110-140                 |
+| stat                            | before               | after (`a12214c`, re-measured) | originally reported  | target                        |
+| ------------------------------- | -------------------- | ------------------------------ | -------------------- | ----------------------------- |
+| pace / ORtg / pts               | 98.3 / 113.9 / 112.5 | 98.5 / **116.5 / 115.2**       | 98.1 / 113.3 / 111.6 | 98.5-99.5 / 114-115 / 113-114 |
+| FG% / eFG% / TS%                | 47.2 / 54.3 / 57.6   | 48.0 / 55.9 / **58.9**         | 47.0 / 54.2 / 57.3   | 46.5-47.5 / 54-55 / 57.5-58   |
+| 2P% / 3P% / 3PA rate            | 54.1 / 36.5 / 39.3   | 55.4 / **37.7** / 41.9         | 53.9 / 36.5 / 39.8   | 54-55 / ~36.3 / 39.5-42       |
+| FTA / TOV% / ORB%               | 23.0 / 12.3 / 25.9   | 22.2 / 12.2 / 25.9             | 22.1 / 12.5 / 25.9   | 21.5-22 / 12.5-13 / 24-26     |
+| AST/FGM                         | 68.5                 | 65.9                           | 66.2                 | 61-64                         |
+| rim / mid share, rim FG%        | 30.4 / 27.0, 67.4    | 29.5 / 25.4, 68.6              | 29.7 / 27.2, 67.5    | 65-66 (rim FG%)               |
+| dunk share / FG%, corner of 3PA | 5.6 / 85.5, 26.5     | 6.3 / 86.2, 24.5               | 6.2 / 85.7, 25.0     | ~90 FG%, 24-26                |
+| foul-outs per season            | 112                  | 117                            | 110                  | 80-120                        |
+| OT / mean margin / home win%    | 3.7 / 12.6 / 54.5    | 3.6 / 12.9 / 55.0              | 3.8 / 12.7 / 55.3    | ~6 / ~12 / 54-55              |
+| PER leader / 40-pt games        | 34.9 / 244           | 32.7 / 246                     | 34.4 / 179           | ~31 / 110-140                 |
 
-ORtg and TS% are 0.6 and 0.3 below the old calibration (inside the seed noise of one season, but consistently low); not re-fit further.
+The merge raised league efficiency ~2.5 points per 100 (ORtg 116.5, TS% 58.9, 3P% 37.7: above the NBA), mostly through shot selection
+(the shots moved to the players who make them) with no re-centering of the make levels; `docs/sim-audit-3.md` (A1, Applied) re-fit it.
 `simBenchmark` (stock new-league settings, seed 1, two runs): regular season 28.7 s → 29.9 s (+4%).
