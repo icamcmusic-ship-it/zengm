@@ -273,6 +273,8 @@ const summarizeGames = (games: any[]) => {
 	let fiveFouls = 0;
 	let min40 = 0;
 	let min45 = 0;
+	const tdSum = [0, 0, 0, 0, 0]; // pts, reb, ast, TDs without 10 reb, without 10 ast
+	let min45Reg = 0; // (in games without overtime)
 	let tfs = 0;
 	let ffs = 0;
 	let reb20 = 0;
@@ -300,12 +302,20 @@ const summarizeGames = (games: any[]) => {
 				const tens = [p.pts, p.trb, p.ast, p.stl, p.blk].filter(
 					(x) => x >= 10,
 				).length;
-				if (tens >= 3) td += 1;
+				if (tens >= 3) {
+					td += 1;
+					tdSum[0] += p.pts;
+					tdSum[1] += p.trb;
+					tdSum[2] += p.ast;
+					if (p.trb < 10) tdSum[3] += 1;
+					if (p.ast < 10) tdSum[4] += 1;
+				}
 				if (tens >= 2) dd += 1;
 				if (p.pf >= 6) foulOuts += 1;
 				if (p.pf >= 5) fiveFouls += 1;
 				if (p.min >= 40) min40 += 1;
 				if (p.min >= 45) min45 += 1;
+				if (p.min >= 45 && !gm.ot) min45Reg += 1;
 				if (p.trb >= 20) reb20 += 1;
 				if (p.ast >= 15) ast15 += 1;
 				if (p.blk >= 5) blk5 += 1;
@@ -423,6 +433,8 @@ const summarizeGames = (games: any[]) => {
 			fiveFoulPerTeamGame: r(fiveFouls / teamGames, 3),
 			min40PerTeamGame: r(min40 / teamGames, 3),
 			min45PerSeason: r((min45 / n) * 1230, 1),
+			min45RegPerSeason: r((min45Reg / n) * 1230, 1),
+			tdMean: tdSum.map((x) => r(x / Math.max(1, td), 2)),
 			reb20PerSeason: r((reb20 / n) * 1230, 1),
 			ast15PerSeason: r((ast15 / n) * 1230, 1),
 			blk5PerSeason: r((blk5 / n) * 1230, 1),

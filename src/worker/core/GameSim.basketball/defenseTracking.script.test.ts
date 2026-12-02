@@ -490,11 +490,21 @@ test.skipIf(!env.DT)(
 							top: {
 								idef: avg(rimFilt.slice(0, qi), "idef"),
 								rimVs: avg(rimFilt.slice(0, qi), "rimVs"),
+								// (sim audit 3, second pass: vs the shot's expected FG% without him, + = better)
+								rimVsX: avg(
+									rimFilt.slice(0, qi).filter((d) => Number.isFinite(d.rimVsX)),
+									"rimVsX",
+								),
 								blk36: avg(rimFilt.slice(0, qi), "blk36"),
 							},
 							bot: {
 								idef: avg(rimFilt.slice(-qi), "idef"),
 								rimVs: avg(rimFilt.slice(-qi), "rimVs"),
+								// (sim audit 3, second pass: vs the shot's expected FG% without him, + = better)
+								rimVsX: avg(
+									rimFilt.slice(-qi).filter((d) => Number.isFinite(d.rimVsX)),
+									"rimVsX",
+								),
 								blk36: avg(rimFilt.slice(-qi), "blk36"),
 							},
 							n: rimFilt.length,
