@@ -8,7 +8,8 @@ import type { LocalStateUI } from "../../common/types.ts";
 // names (components/SuspensionIcon.tsx). Sent on league load and after every day of games, from the cache (no extra db reads)
 export const getSuspensions = async () => {
 	const suspensions: LocalStateUI["suspensions"] = {};
-	if (!g.get("technicalFouls")) {
+	// Basketball only: the setting is not in the other sports' game attributes
+	if (__SPORT !== "basketball" || !g.get("technicalFouls")) {
 		return suspensions;
 	}
 	const season = g.get("season");
