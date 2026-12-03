@@ -52,6 +52,9 @@ const KNOWN_OK = new Set([
 	"src/worker/core/college/index.ts -> src/worker/core/index.ts",
 	"src/worker/core/ownerOffice/index.ts -> src/worker/core/commercial/index.ts",
 	"src/worker/core/leagueEras/index.ts -> src/worker/core/index.ts",
+	// (bug sweep: draft/workouts.ts reaches it mid-cycle; it has no namespace object and uses both only inside functions)
+	"src/worker/core/draftOutlets/index.ts -> src/worker/core/draftCombine/index.ts",
+	"src/worker/core/draftOutlets/index.ts -> src/worker/core/scoutingReports/input.ts",
 ]);
 
 test("worker core namespaces evaluate after all their imports", () => {

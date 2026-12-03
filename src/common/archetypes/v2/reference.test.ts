@@ -18,7 +18,9 @@ const RETIRED = new Set(HONEST_ROLES.flatMap((h) => h.names));
 // reading 29 32: his labels predate the twelve new skills, which name some of them by a skill his label doesn't say)
 // (archaudit 2059: 0.29, one player lower: the audit's two-skill rule for low-ovr players names a second skill the older
 // reference labels leave out, Hunter Edwards and Michael McCoy)
-const FLOOR = 0.29;
+// (bug sweep: reading 32 names everyone by his best skill at its tier, a deliberate rework that moved the share to 24 of
+// 99; the floor guards against a later change losing many more at once)
+const FLOOR = 0.22;
 
 // (archfam: a label's skills as reading 28 says them: one per family (shooting, creation, perimeter D), and his defense
 // as one, whether a defensive word, the old defensive tag or 2-Way says it)
