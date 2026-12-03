@@ -96,9 +96,11 @@ test("every AI pick has a truthful, short Why; the news carries it", async () =>
 		}
 	}
 	assert.isTrue(events.some((e) => e.text?.includes(" Why: ")));
-	// The best player by value goes first, and says so
+	// One of the best players by value goes first, and says so if he is the best (since the AI draft fog of war, each team drafts
+	// on its own scouted read, with the largest error at the top of the class: seed 1's first pick is the 4th by true value,
+	// 1.6 value points below the 1st)
 	const first = drafted[0]!;
-	assert.isAtMost(first.rank, 3);
+	assert.isAtMost(first.rank, 6);
 	if (first.rank === 1 && first.p.draft.tid !== userTid) {
 		assert.include(first.p.draft.why!, BEST_AVAILABLE_REASON);
 	}

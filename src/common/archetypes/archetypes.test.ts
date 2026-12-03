@@ -673,7 +673,9 @@ describe("classification", () => {
 		}
 		const max = Math.max(...Object.values(counts)) / pros.length;
 		// (arch15: 201 builds, a merged build holds all its profiles' players)
-		assert.ok(max < 0.09, `max share ${max}`);
+		// (bug sweep: since readings 31-32 name everyone by his best skill, 3pt-shot-hunter holds 73 of 800 prospects, 9.1%, over
+		// 111 builds; the next is 34. A guard against one build swallowing the class, not a target)
+		assert.ok(max < 0.1, `max share ${max}`);
 	}, 120000);
 
 	test("tiers follow ovr percentile", () => {
