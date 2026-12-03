@@ -17,11 +17,11 @@ const logLotteryWinners = (
 		let txt;
 
 		if (expectedPick > pick) {
-			txt = logLotteryTxt(tm, "movedup", pick);
+			txt = logLotteryTxt(tm, "movedup", pick, origTm);
 		} else if (expectedPick < pick) {
-			txt = logLotteryTxt(tm, "moveddown", pick);
+			txt = logLotteryTxt(tm, "moveddown", pick, origTm);
 		} else {
-			txt = logLotteryTxt(tm, "normal", pick);
+			txt = logLotteryTxt(tm, "normal", pick, origTm);
 		}
 
 		let score = 0;

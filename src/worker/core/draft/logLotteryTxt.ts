@@ -4,6 +4,9 @@ const logLotteryTxt = (
 	tid: number,
 	type: "chance" | "moveddown" | "movedup" | "normal",
 	number: number,
+	// The team the pick came from, when another team owns it: without it, a team holding two lottery picks with tied odds got two
+	// identical news lines
+	originalTid?: number,
 ) => {
 	let txt = `The <a href="${helpers.leagueUrl([
 		"roster",
@@ -29,6 +32,13 @@ const logLotteryTxt = (
 		txt += ` will select ${helpers.ordinal(number)} overall in the ${g.get(
 			"season",
 		)} draft.`;
+	}
+
+	if (originalTid !== undefined && originalTid !== tid) {
+		const original = g.get("teamInfoCache")[originalTid];
+		if (original) {
+			txt = `${txt.slice(0, -1)} with the ${original.region} ${original.name}' pick.`;
+		}
 	}
 
 	return txt;

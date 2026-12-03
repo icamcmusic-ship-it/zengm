@@ -19,7 +19,7 @@ const logLotteryChances = (
 
 			if (dp) {
 				const tid = dp.tid;
-				const txt = logLotteryTxt(tid, "chance", chance);
+				const txt = logLotteryTxt(tid, "chance", chance, originalTid);
 				logAction(tid, txt, 0, conditions);
 			}
 		}
