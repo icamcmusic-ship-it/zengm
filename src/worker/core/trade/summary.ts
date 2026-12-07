@@ -343,7 +343,8 @@ const summary = async (teams: TradeTeams): Promise<TradeSummary> => {
 				await idb.cache.players.indexGetAll("playersByTid", tids[j])
 			).length;
 			// (rights to stashed players abroad aren't on the roster, before or after)
-			const rosterAfter = playersAfter[j].length;
+			// (two-way players don't take a roster spot)
+			const rosterAfter = playersAfter[j].filter((p) => !p.twoWay).length;
 			if (!inSeason || rosterAfter <= maxRosterSize) {
 				continue;
 			}

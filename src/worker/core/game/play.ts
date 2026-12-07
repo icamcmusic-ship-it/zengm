@@ -92,6 +92,7 @@ import { pruneOldPbp } from "./pruneOldPbp.ts";
 import { afterDay as staffDepthAfterDay } from "../staffDepth/index.ts";
 import { getDayTicks, scheduleDaysSpread } from "../season/scheduleDayScale.ts";
 import { grantDisabledPlayerExceptions } from "../contract/capExceptions.ts";
+import { trimAiRosters } from "../team/checkRosterSizes.ts";
 
 const FLUSH_COALESCE_MS = 5000;
 
@@ -546,6 +547,14 @@ const play = async (
 				} catch (error) {
 					console.error(error);
 				}
+			}
+			if (
+				dayTick &&
+				(phase === PHASE.REGULAR_SEASON || phase === PHASE.AFTER_TRADE_DEADLINE)
+			) {
+				// The day's signings (an upgrade over the worst player) and trades can leave an AI team above the maximum roster size.
+				// Cut down now, so it is never over the limit between game days either
+				await trimAiRosters();
 			}
 
 			// Rumors (League extras): read-only, on its own random stream. After the day's trades and signings

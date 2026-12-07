@@ -42,15 +42,17 @@ export const rosterLimitProblem = ({
 	}
 };
 
-// Players on the active roster (rights to stashed players abroad are not on it)
+// Players on the active roster (rights to stashed players abroad are not on it, two-way players don't take a roster spot)
 export const getRosterCount = async (tid: number) =>
-	(await idb.cache.players.indexGetAll("playersByTid", tid)).length;
+	(await idb.cache.players.indexGetAll("playersByTid", tid)).filter(
+		(p) => !p.twoWay,
+	).length;
 
 const countOnRoster = async (pids: number[]) => {
 	let count = 0;
 	for (const pid of pids) {
 		const p = await idb.cache.players.get(pid);
-		if (p && p.tid !== PLAYER.STASHED) {
+		if (p && p.tid !== PLAYER.STASHED && !p.twoWay) {
 			count += 1;
 		}
 	}

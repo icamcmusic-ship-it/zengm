@@ -75,6 +75,15 @@ const isUntradable = (
 			};
 		}
 
+		// Realistic Free Agency: a two-way contract stays with the team that signed it (traded, he was left on the new team's roster
+		// with the old team's two-way spot, counted neither against its 15 nor its two-way spots)
+		if (p.twoWay) {
+			return {
+				untradable: true,
+				untradableMsg: "Cannot trade a two-way contract",
+			};
+		}
+
 		if (p.gamesUntilTradable > 0) {
 			// Can't trade players who recently were signed or traded
 			return {
