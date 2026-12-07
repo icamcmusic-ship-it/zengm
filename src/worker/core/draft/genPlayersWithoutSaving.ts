@@ -30,6 +30,8 @@ import {
 	steerArchetypeLabels,
 	steerArchetypeMix,
 	labelSteerOptions,
+	kneeProspectSkills,
+	prospectSkillKneeOptions,
 } from "../player/prospectVariety.ts";
 import { fuzzedArchetypeLabel } from "../player/archetype.ts";
 import { DEFAULT_NORMS } from "../../../common/archetypes/index.ts";
@@ -443,6 +445,17 @@ const genPlayersWithoutSaving = async (
 		count: players.length,
 	}));
 	console.table(table);*/
+
+	// Prospect skill knee: skill ratings above a knee softly compressed, ovr kept (prospectVariety.ts, docs/audit-prospects.md). After every
+	// class step (bonus, steering, the scrub nerf), so none of them pushes a skill back past it; before the sub-ratings, drawn from it. Only
+	// new prospects: nothing in an existing league is rewritten (the class shape, applied later, knees the prospects it reshapes again)
+	if (__SPORT === "basketball" && prospectSkillKneeOptions.enabled) {
+		for (const p of enteringDraft) {
+			if (genVarOf(p) && kneeProspectSkills(p.ratings.at(-1))) {
+				await player.develop(p, 0);
+			}
+		}
+	}
 
 	// Sub-ratings: each prospect's shape, now that his age at the draft and his origin are known (with the class caps)
 	assignClassSubs(enteringDraft);

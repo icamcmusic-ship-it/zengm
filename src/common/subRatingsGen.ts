@@ -1241,3 +1241,51 @@ export const syncRowSubs = (r: RatingsLike) => {
 	}
 	return false;
 };
+
+// Prospect skill knee (docs/audit-prospects.md): a generated draft prospect's shape is drawn with a veteran's spread (the largest offset
+// from its base averages +13, the same as at 25-30), so a prospect whose handle or passing base is in the high 50s or 60s showed a skill
+// sub-rating of 75+ about 3x as often as his base ratings had one (13% of drafted prospects and rookies vs 4-5%; 27% of top-3 picks).
+// Real rookies are rarely elite at a skill: a few top picks have one standout. So a prospect's skill subs (not the athletic ones: speed
+// and leaping subs are his body, not a polished skill) are softly compressed above a knee, his best skill sub (his standout) above a
+// higher one. Only the shape moves: the fit keeps every base, so ovr, pot and draft value are exactly unchanged. Development grows the
+// subs from there (the shape's mean reversion and the role leans keep a veteran's spread), so it only changes who looks finished young.
+export const PROSPECT_SUB_KNEE = {
+	knee: 64,
+	standoutKnee: 72,
+	slope: 0.4,
+	// Bases whose subs are athletic tools, left as drawn
+	athletic: ["spd", "jmp"] as readonly string[],
+};
+export const prospectSubKneeOptions = { enabled: true };
+const kneeOf = (v: number, k: number) =>
+	v <= k ? v : k + PROSPECT_SUB_KNEE.slope * (v - k);
+export const applyProspectSubKnee = (
+	sub: readonly number[],
+	r: RatingsLike,
+): number[] => {
+	const skill = SUB_DEFS.map((_, i) => i).filter(
+		(i) => !PROSPECT_SUB_KNEE.athletic.includes(SUB_DEFS[i]!.base),
+	);
+	let standout = skill[0]!;
+	for (const i of skill) {
+		if (sub[i]! > sub[standout]!) {
+			standout = i;
+		}
+	}
+	const x = [...sub];
+	let changed = false;
+	for (const i of skill) {
+		const k =
+			i === standout ? PROSPECT_SUB_KNEE.standoutKnee : PROSPECT_SUB_KNEE.knee;
+		if (x[i]! > k) {
+			x[i] = kneeOf(x[i]!, k);
+			changed = true;
+		}
+	}
+	if (!changed) {
+		return [...sub];
+	}
+	// The knee'd subs move little in the fit, their siblings take up the rest (each base stays exactly what it is)
+	const flex = SUB_DEFS.map((_, i) => (x[i] !== sub[i] ? 0.25 : 1));
+	return anchorAndFit(x, r, flex);
+};

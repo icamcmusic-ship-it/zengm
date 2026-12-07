@@ -1,3 +1,7 @@
+import {
+	kneeProspectSkills,
+	prospectSkillKneeOptions,
+} from "../player/prospectVariety.ts";
 import { assignClassSubs } from "../player/subRatings.ts";
 import {
 	DRAFT_CLASS_SHAPES,
@@ -254,6 +258,14 @@ export const applyPendingShape = async (
 			}
 		} else if (expanded) {
 			ratings.bsc = clampRating(ballSecurityBase(ratings) + bscResidual);
+		}
+		// The prospect skill knee again for a reshaped prospect (his ovr kept), so a nudge doesn't push a skill back past it
+		if (
+			(c.nudges || c.ovr !== 0) &&
+			p.genVar &&
+			prospectSkillKneeOptions.enabled
+		) {
+			kneeProspectSkills(ratings);
 		}
 		if (expanded) {
 			syncExpandedToCompat(ratings);
