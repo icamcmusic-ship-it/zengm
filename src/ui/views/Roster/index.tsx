@@ -160,7 +160,7 @@ const Roster = ({
 	faceStrip,
 	gmInfo,
 	luxuryTaxAmount,
-	maxRosterSize,
+	openRosterSpots,
 	minPayrollAmount,
 	numPlayersOnCourt,
 	payroll,
@@ -572,7 +572,7 @@ const Roster = ({
 				gmInfo={gmInfo}
 				luxuryTaxAmount={luxuryTaxAmount}
 				minPayrollAmount={minPayrollAmount}
-				openRosterSpots={maxRosterSize - players.length}
+				openRosterSpots={openRosterSpots}
 				players={players}
 				playoffsByConf={playoffsByConf}
 				season={season}

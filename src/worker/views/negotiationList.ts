@@ -5,6 +5,7 @@ import { g } from "../util/index.ts";
 import addFirstNameShort from "../util/addFirstNameShort.ts";
 import { addMood, freeAgentStats } from "./freeAgents.ts";
 import { defineView } from "../util/defineView.ts";
+import { getRosterCount } from "../core/team/rosterCount.ts";
 
 export const getNegotiationPids = async (tid: number) => {
 	const negotiations = await idb.cache.negotiations.getAll();
@@ -84,7 +85,9 @@ export default defineView({
 		return {
 			capSpace,
 			draftPickAutoContract: g.get("draftPickAutoContract"),
-			numRosterSpots: g.get("maxRosterSize") - userPlayersAll.length,
+			// (two-way players don't take a roster spot)
+			numRosterSpots:
+				g.get("maxRosterSize") - getRosterCount(userPlayersAll, userTid),
 			payroll: payroll / 1000,
 			players,
 			stats,

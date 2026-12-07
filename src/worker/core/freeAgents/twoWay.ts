@@ -210,7 +210,22 @@ export const twoWayPass = async () => {
 			continue;
 		}
 		const all = await idb.cache.players.indexGetAll("playersByTid", t.tid);
-		const twoWays = all.filter((p) => isTwoWay(p, t.tid));
+		// A two-way player who came over in a trade (before two-way contracts were untradable, or in God Mode) still had the old team's
+		// tid on his two-way deal: he now belongs to this team's two-way spots. Over the limit, the worst ones are released
+		let twoWays = all.filter((p) => p.twoWay);
+		for (const p of twoWays) {
+			if (p.twoWay!.tid !== t.tid) {
+				p.twoWay = { ...p.twoWay!, tid: t.tid };
+				await idb.cache.players.put(p);
+			}
+		}
+		if (twoWays.length > slots) {
+			const sorted = orderBy(twoWays, "value", "desc");
+			for (const p of sorted.slice(slots)) {
+				await player.release(p, false);
+			}
+			twoWays = sorted.slice(0, slots);
+		}
 		const roster = all.filter((p) => !p.twoWay);
 
 		// Convert: a spot opened up and a two-way player is better than the worst roster player

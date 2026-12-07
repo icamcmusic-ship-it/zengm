@@ -3,6 +3,7 @@ import { g } from "../util/index.ts";
 import { defineView } from "../util/defineView.ts";
 import { validateSeasonOnly } from "../util/processInputs.ts";
 import { team } from "../core/index.ts";
+import { getRosterCount } from "../core/team/rosterCount.ts";
 
 export default defineView({
 	id: "leagueFinances",
@@ -40,9 +41,9 @@ export default defineView({
 					season: inputs.season,
 				})
 			).map((t) => {
+				// (two-way players and an AI team's hardship signings don't take a roster spot)
 				const rosterSpots =
-					g.get("maxRosterSize") -
-					players.filter((p) => p.tid === t.tid).length;
+					g.get("maxRosterSize") - getRosterCount(players, t.tid);
 
 				return {
 					...t,

@@ -1,4 +1,5 @@
 import { isRepeaterTaxTeam } from "../core/contract/capExceptions.ts";
+import { getRosterCount } from "../core/team/rosterCount.ts";
 import { PHASE, POSITIONS } from "../../common/constants.ts";
 import { finances, player, season, team } from "../core/index.ts";
 import { idb } from "../db/index.ts";
@@ -560,6 +561,13 @@ export default defineView({
 				gmInfo,
 				stash,
 				maxRosterSize: g.get("maxRosterSize"),
+				// Open spots against the maximum, as checkRosterSizes counts them (two-way players and an AI team's hardship signings
+				// don't take one). Past seasons: the season's roster size
+				openRosterSpots:
+					g.get("maxRosterSize") -
+					(rawPlayers.length > 0
+						? getRosterCount(rawPlayers, inputs.tid)
+						: players.length),
 				numPlayersOnCourt: g.get("numPlayersOnCourt"),
 				luxuryTaxAmount,
 				minPayrollAmount,

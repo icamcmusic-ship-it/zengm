@@ -15,9 +15,10 @@ import {
 	rosterBalanceOn,
 	sortByNeed,
 } from "../freeAgents/rosterBalance.ts";
-import { hardshipMoves, isHardshipPlayer } from "../freeAgents/hardship.ts";
+import { hardshipMoves } from "../freeAgents/hardship.ts";
 import { userRunsTeam } from "../../util/userRunsTeam.ts";
 import { convertTwoWay, getTwoWayPlayers } from "../freeAgents/twoWay.ts";
+import { countsTowardRoster } from "./rosterCount.ts";
 
 const dropPlayers = async (players: Player[], numToDrop: number) => {
 	// Automatically drop lowest value players until we reach g.get("maxRosterSize")
@@ -163,7 +164,7 @@ const checkRosterSizes = async (
 		// Realistic Free Agency: two-way players don't count against the roster limits either (freeAgents/twoWay.ts)
 		const players = (
 			await idb.cache.players.indexGetAll("playersByTid", tid)
-		).filter((p) => (!hardshipOn || !isHardshipPlayer(p, tid)) && !p.twoWay);
+		).filter((p) => countsTowardRoster(p, tid, userTeamAndActive));
 		let numPlayersOnRoster = players.length;
 
 		if (numPlayersOnRoster > g.get("maxRosterSize")) {
@@ -311,6 +312,33 @@ const checkRosterSizes = async (
 	}
 
 	return userTeamSizeError;
+};
+
+// AI teams over the maximum roster size cut their worst players right away, not only before the next game day, so an AI roster never
+// sits above the maximum during the season (called after the day's signings and trades, game/play.ts). Teams under the minimum are
+// left to checkRosterSizes before the next game
+export const trimAiRosters = async () => {
+	const releasedPIDs: number[] = [];
+	for (const t of await idb.cache.teams.getAll()) {
+		if (t.disabled || userRunsTeam(t.tid)) {
+			continue;
+		}
+		const players = (
+			await idb.cache.players.indexGetAll("playersByTid", t.tid)
+		).filter((p) => countsTowardRoster(p, t.tid, false));
+		const excess = players.length - g.get("maxRosterSize");
+		if (excess > 0) {
+			releasedPIDs.push(...(await dropPlayers(players, excess)));
+			await rosterAutoSort(t.tid);
+		}
+	}
+	if (releasedPIDs.length > 0) {
+		await freeAgents.normalizeContractDemands({
+			type: "dummyExpiringContracts",
+			pids: releasedPIDs,
+		});
+	}
+	return releasedPIDs;
 };
 
 export default checkRosterSizes;
