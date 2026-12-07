@@ -21,8 +21,6 @@ export type GenVariety = {
 	// Growth multiplier on all his development rates (polished seniors: a lower ceiling)
 	c?: number;
 	pre?: number[];
-	// 1 once his skill ratings went through the prospect skill knee (worker prospectVariety.ts kneeProspectSkills), so it is applied once
-	k?: number;
 };
 
 export type RatingGroup = "ath" | "shoot" | "skill" | "ins";

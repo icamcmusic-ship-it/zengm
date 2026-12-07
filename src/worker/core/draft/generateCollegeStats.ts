@@ -1,11 +1,7 @@
-import { assignClassSubs, subRatingsOn } from "../player/subRatings.ts";
+import { subRatingsOn } from "../player/subRatings.ts";
 import { isValidSubArray, subOffsets } from "../../../common/subRatings.ts";
 import { applyPendingShape } from "./classShape.ts";
-import {
-	applyPreDraftTrajectory,
-	kneeProspectSkills,
-	prospectSkillKneeOptions,
-} from "../player/prospectVariety.ts";
+import { applyPreDraftTrajectory } from "../player/prospectVariety.ts";
 import { player } from "../index.ts";
 import { PLAYER } from "../../../common/constants.ts";
 import {
@@ -398,33 +394,6 @@ export const removeCollegeStats = async (draftYear: number) => {
 };
 
 /**
- * Prospect skill knee (docs/audit-prospects.md): each generated prospect's skill ratings, once, after everything that shapes a new class
- * (the class steps, his pre-draft trajectory, the class shape) and before his college stats, which read them. His ovr is kept (pot and
- * value follow from the same ovr and age), and his sub-ratings are drawn again from the new bases (same seed, same build).
- */
-const kneeNewProspects = async (years: number[]) => {
-	if (!prospectSkillKneeOptions.enabled) {
-		return;
-	}
-	const prospects = (
-		await idb.cache.players.indexGetAll("playersByTid", PLAYER.UNDRAFTED)
-	).filter((p) => p.genVar && !p.genVar.k && years.includes(p.draft.year));
-	const changed = [];
-	for (const p of prospects) {
-		p.genVar!.k = 1;
-		if (kneeProspectSkills(p.ratings.at(-1))) {
-			await player.develop(p, 0);
-			await player.updateValues(p);
-			changed.push(p);
-		}
-	}
-	assignClassSubs(changed);
-	for (const p of prospects) {
-		await idb.cache.players.put(p);
-	}
-};
-
-/**
  * What happens to a newly created draft class (each season's new class, all classes at league creation, imported or topped off classes), in this order since stats depend on ratings:
  * 0. "Draft Class Shapes": a class generated from scratch (marked pending when it was made) gets its shape, once
  * 1. "Re-randomize ratings when a new draft class is created": prospects never regenerated get rebuilt with the league's saved regenerator settings
@@ -469,7 +438,6 @@ export const processNewDraftClasses = async (
 	for (const draftYear of years) {
 		await applyPendingShape(draftYear);
 	}
-	await kneeNewProspects(years);
 
 	const rerandomize =
 		g.get("rerandomizeDraftClassRatings") && options?.rerandomize !== false;
