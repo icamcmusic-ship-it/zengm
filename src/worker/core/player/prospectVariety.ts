@@ -5,6 +5,8 @@ import { agingCurveDelta } from "../../../common/playerTraits/development.ts";
 import { ovrRaw } from "./ovr.basketball.ts";
 import {
 	expandedRatingsApply,
+	setReboundSplit,
+	setShootingSplit,
 	syncExpandedToCompat,
 } from "./expandedRatings.ts";
 import { ballSecurityBase } from "../../../common/expandedRatings.ts";
@@ -369,5 +371,60 @@ export const applyPreDraftTrajectory = (p: {
 		syncExpandedToCompat(ratings);
 		ratings.bsc = clampRating(ballSecurityBase(ratings) + bscResidual);
 	}
+	return true;
+};
+
+// Prospect skill knee (docs/audit-prospects.md): a draft prospect's skill ratings (not his body: height, strength, speed, leaping,
+// endurance) are softly compressed above a knee, his single best skill (his standout) above a higher one, and his ovr (before rounding)
+// is put back by shifting his other ratings, so his ovr, pot and draft value stay where they were. The generator's type factors (a point
+// guard's passing and handle 1.5x) times the soft group cap (1.45x) could give a 19-year-old an 80+ passing or handle, and the
+// sub-rating shape put a skill sub at 75+ on one drafted prospect in eight; real rookies are rarely elite at a skill, a few top picks
+// have one standout. Deterministic (no random numbers).
+export const PROSPECT_SKILL_KNEE = {
+	keys: ["ins", "dnk", "ft", "fg", "tp", "oiq", "diq", "drb", "pss", "reb"],
+	knee: 62,
+	standoutKnee: 68,
+	slope: 0.5,
+};
+export const prospectSkillKneeOptions = { enabled: true };
+export const kneeProspectSkills = (ratings: any): boolean => {
+	const { keys, knee, standoutKnee, slope } = PROSPECT_SKILL_KNEE;
+	let standout = keys[0]!;
+	for (const key of keys) {
+		if (ratings[key] > ratings[standout]) {
+			standout = key;
+		}
+	}
+	const target = ovrRaw(ratings);
+	const compressed = new Set<string>();
+	// Expanded ratings: the catch-and-shoot / off-the-dribble and offensive / defensive rebounding splits (their sums are fg + tp and twice
+	// reb) narrowed so the higher side is under the knee too (the shooting and rebounding sub-ratings are anchored to them)
+	if (expandedRatingsApply(ratings)) {
+		for (const [a, b, set] of [
+			["csh", "dsh", setShootingSplit],
+			["oreb", "dreb", setReboundSplit],
+		] as const) {
+			const hi = Math.max(ratings[a], ratings[b]);
+			const sum = ratings[a] + ratings[b];
+			if (hi > knee && sum / 2 < hi) {
+				const newHi = Math.max(sum / 2, knee + slope * (hi - knee));
+				const sign = ratings[a] >= ratings[b] ? 1 : -1;
+				set(ratings, Math.round(sign * (2 * newHi - sum)));
+				compressed.add(a);
+			}
+		}
+	}
+	for (const key of keys) {
+		const k = key === standout ? standoutKnee : knee;
+		if (ratings[key] > k) {
+			ratings[key] = Math.round(k + slope * (ratings[key] - k));
+			compressed.add(key);
+		}
+	}
+	if (compressed.size === 0) {
+		return false;
+	}
+	// (the split pairs aren't shift keys: the shift moves fg, tp and reb, and the pairs follow with their new splits)
+	shiftToRawOvr(ratings, target, compressed);
 	return true;
 };

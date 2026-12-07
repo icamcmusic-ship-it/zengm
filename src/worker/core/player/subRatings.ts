@@ -40,7 +40,11 @@ import { trajectoryLatenessOf } from "./trajectory.ts";
 import { applyFuzz, getFuzz } from "./fuzzRating.ts";
 import { FOCUSES, tiltSubKeys } from "../../../common/staffDepth/devPlans.ts";
 import type { FocusKey } from "../../../common/staffDepth/types.ts";
-import { anchorAndFit } from "../../../common/subRatingsGen.ts";
+import {
+	anchorAndFit,
+	applyProspectSubKnee,
+	prospectSubKneeOptions,
+} from "../../../common/subRatingsGen.ts";
 import { expandedFromSubs } from "../../../common/subRatings.ts";
 
 // League salt option: vary real players' shapes a little (off = exact real data)
@@ -125,7 +129,11 @@ const generateFor = (p: PlayerLike, damp = 1) => {
 		},
 		damp,
 	);
-	r.sub = sub;
+	// A draft prospect's skill subs softly compressed (bases unchanged): rookies are rarely elite at a skill (docs/audit-prospects.md)
+	r.sub =
+		p.tid === PLAYER.UNDRAFTED && prospectSubKneeOptions.enabled
+			? applyProspectSubKnee(sub, r)
+			: sub;
 	// The generated shape can leave an anchored sub just outside ANCHOR_TOLERANCE of its expanded rating (a side whose other sub is
 	// clamped at 0 or 100); syncing now makes it what ensureSubs keeps on load, so the prospect round-trips through a league file
 	syncRowSubs(r);
