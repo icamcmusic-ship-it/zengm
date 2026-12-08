@@ -78,22 +78,29 @@ const Ranking = ({ r }: { r: PlayerRankingRow }) => {
 	);
 };
 
-export const Rankings = ({
-	rankings,
+const GROUPS = [
+	{ scope: "league", title: "All-time" },
+	{ scope: "franchise", title: "Franchise" },
+	{ scope: "season", title: "Single season" },
+] as const;
+
+// Best (lowest) rank first; Array.sort is stable, so ties keep the worker's order
+const byRank = (a: PlayerRankingRow, b: PlayerRankingRow) =>
+	a.rank - b.rank || Number(a.tied) - Number(b.tied);
+
+const RankingGroup = ({
+	title,
+	rows,
 }: {
-	rankings: PlayerRankingRow[] | undefined;
+	title: string;
+	rows: PlayerRankingRow[];
 }) => {
 	const [all, setAll] = useState(false);
-	if (!rankings || rankings.length === 0) {
-		return null;
-	}
-	const shown = all ? rankings : rankings.slice(0, SHOW);
+	const shown = all ? rows : rows.slice(0, SHOW);
 	return (
-		<HideableSection
-			title="Rankings"
-			description="All-time and franchise rankings of his career totals, and his top seasons"
-		>
-			<ul className="list-unstyled mb-3">
+		<div className="mb-3">
+			<h3 className="mb-2">{title}</h3>
+			<ul className="list-unstyled mb-2">
 				{shown.map((r) => (
 					<Ranking
 						key={`${r.scope}|${r.tid ?? ""}|${r.season ?? ""}|${r.stat}|${r.playoffs}`}
@@ -101,16 +108,39 @@ export const Rankings = ({
 					/>
 				))}
 			</ul>
-			{rankings.length > SHOW ? (
+			{rows.length > SHOW ? (
 				<button
-					className="btn btn-light-bordered btn-sm mb-3"
+					className="btn btn-light-bordered btn-sm"
 					onClick={() => {
 						setAll(!all);
 					}}
 				>
-					{all ? "Show fewer" : `Show all ${rankings.length}`}
+					{all ? "Show fewer" : `Show all ${rows.length}`}
 				</button>
 			) : null}
+		</div>
+	);
+};
+
+export const Rankings = ({
+	rankings,
+}: {
+	rankings: PlayerRankingRow[] | undefined;
+}) => {
+	if (!rankings || rankings.length === 0) {
+		return null;
+	}
+	return (
+		<HideableSection
+			title="Rankings"
+			description="All-time and franchise rankings of his career totals, and his top seasons"
+		>
+			{GROUPS.map(({ scope, title }) => {
+				const rows = rankings.filter((r) => r.scope === scope).sort(byRank);
+				return rows.length > 0 ? (
+					<RankingGroup key={scope} title={title} rows={rows} />
+				) : null;
+			})}
 		</HideableSection>
 	);
 };
