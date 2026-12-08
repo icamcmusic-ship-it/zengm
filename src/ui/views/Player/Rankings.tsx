@@ -25,6 +25,11 @@ export const rankingSentence = (r: PlayerRankingRow) => {
 			? `${r.tied ? "Tied for f" : "F"}ranchise leader in ${what} for the ${r.teamName}`
 			: `${rankText(r)} in ${r.teamName} history in ${what}`;
 	}
+	if (r.scope === "frSeason") {
+		return r.rank === 1
+			? `${r.tied ? "Tied for the " : ""}${r.teamName} single-season record for ${what}`
+			: `${rankText(r)}-most ${what} in a season in ${r.teamName} history`;
+	}
 	return r.rank === 1
 		? `${r.tied ? "Tied for the s" : "S"}ingle-season record for ${what}`
 		: `${rankText(r)}-most ${what} in a season`;
@@ -33,10 +38,11 @@ export const rankingSentence = (r: PlayerRankingRow) => {
 const statsUrl = (r: PlayerRankingRow) =>
 	helpers.leagueUrl([
 		"player_stats",
-		r.scope === "franchise" && r.abbrev !== undefined
+		(r.scope === "franchise" || r.scope === "frSeason") &&
+		r.abbrev !== undefined
 			? `${r.abbrev}_${r.tid}`
 			: "all",
-		r.scope === "season" ? r.season! : "career",
+		r.scope === "season" || r.scope === "frSeason" ? r.season! : "career",
 		"totals",
 		r.playoffs ? "playoffs" : "regularSeason",
 	]);
@@ -55,7 +61,7 @@ const Ranking = ({ r }: { r: PlayerRankingRow }) => {
 				#{r.rank}
 			</span>
 			<a href={statsUrl(r)}>{sentence}</a> ({fmt(r.v, r.d)}
-			{r.scope === "season" ? `, ${r.season}` : null})
+			{r.scope === "season" || r.scope === "frSeason" ? `, ${r.season}` : null})
 			{r.scope === "franchise" && r.abbrev !== undefined ? (
 				<>
 					{" "}
@@ -83,7 +89,7 @@ type Line = { r: PlayerRankingRow; fr: PlayerRankingRow[] };
 
 const franchisePart = (f: PlayerRankingRow) =>
 	f.rank === 1
-		? `${f.tied ? "tied for " : ""}${f.teamName} franchise leader`
+		? `${f.tied ? "tied for " : ""}${f.teamName} ${f.scope === "frSeason" ? "record" : "franchise leader"}`
 		: `${rankText(f)} in ${f.teamName} history`;
 
 const CombinedRanking = ({ line }: { line: Line }) => {
@@ -106,7 +112,8 @@ const CombinedRanking = ({ line }: { line: Line }) => {
 					<a href={statsUrl(f)}>{franchisePart(f)}</a>
 				</span>
 			))}{" "}
-			({fmt(r.v, r.d)})
+			({fmt(r.v, r.d)}
+			{r.scope === "season" ? `, ${r.season}` : null})
 			{r.above && r.aboveName !== undefined ? (
 				<span className="text-body-secondary">
 					{" "}
@@ -185,7 +192,33 @@ export const Rankings = ({
 	const franchise = rankings
 		.filter((r) => r.scope === "franchise" && !used.has(r))
 		.sort(byRank);
-	const seasons = rankings.filter((r) => r.scope === "season").sort(byRank);
+	// Single seasons: a league-wide top season with its franchise rank on one line, then franchise-only top seasons
+	const usedFs = new Set<PlayerRankingRow>();
+	const seasonLines: Line[] = rankings
+		.filter((r) => r.scope === "season")
+		.sort(byRank)
+		.map((r) => {
+			// A season row has no tid: match the franchise rows of that stat and season
+			const fr = rankings
+				.filter(
+					(f) =>
+						f.scope === "frSeason" &&
+						f.stat === r.stat &&
+						f.season === r.season,
+				)
+				.sort(byRank);
+			for (const f of fr) {
+				usedFs.add(f);
+			}
+			return { r, fr };
+		});
+	const frSeasonOnly = rankings
+		.filter((r) => r.scope === "frSeason" && !usedFs.has(r))
+		.sort(byRank);
+	const seasons: Line[] = [
+		...seasonLines,
+		...frSeasonOnly.map((r) => ({ r, fr: [] })),
+	];
 
 	return (
 		<HideableSection
@@ -212,7 +245,13 @@ export const Rankings = ({
 				<RankingGroup
 					title="Single season"
 					items={seasons}
-					render={(r) => <Ranking key={rowKey(r)} r={r} />}
+					render={(line) =>
+						line.fr.length > 0 ? (
+							<CombinedRanking key={rowKey(line.r)} line={line} />
+						) : (
+							<Ranking key={rowKey(line.r)} r={line.r} />
+						)
+					}
 				/>
 			) : null}
 		</HideableSection>

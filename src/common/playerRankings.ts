@@ -55,7 +55,8 @@ export const PR_INFO: Record<
 // Kept list lengths: the largest thresholds below
 export const PR_LEAGUE_K = 50;
 export const PR_FRANCHISE_K = 10;
-export const PR_SEASON_K = 10;
+export const PR_SEASON_K = 50;
+export const PR_FR_SEASON_K = 10;
 
 export type PRTotals = Record<PRStat, number>;
 
@@ -129,6 +130,8 @@ export type PRCareer = {
 	fr: [Map<number, PRTotals>, Map<number, PRTotals>];
 	// Regular season totals by season (all teams)
 	seasons: Map<number, PRTotals>;
+	// Regular season totals by franchise and season
+	frSeasons: Map<number, Map<number, PRTotals>>;
 	minSeason: number;
 	// Earliest season with each franchise
 	frMin: Map<number, number>;
@@ -139,6 +142,7 @@ export const prCareer = (rows: readonly PRRow[]): PRCareer => {
 		all: [undefined, undefined],
 		fr: [new Map(), new Map()],
 		seasons: new Map(),
+		frSeasons: new Map(),
 		minSeason: Infinity,
 		frMin: new Map(),
 	};
@@ -159,6 +163,17 @@ export const prCareer = (rows: readonly PRRow[]): PRCareer => {
 				out.seasons.set(r.season, s);
 			}
 			add(s, r);
+			let byS = out.frSeasons.get(r.tid);
+			if (!byS) {
+				byS = new Map();
+				out.frSeasons.set(r.tid, byS);
+			}
+			let fs = byS.get(r.season);
+			if (!fs) {
+				fs = zero();
+				byS.set(r.season, fs);
+			}
+			add(fs, r);
 		}
 		out.minSeason = Math.min(out.minSeason, r.season);
 		out.frMin.set(r.tid, Math.min(out.frMin.get(r.tid) ?? Infinity, r.season));
@@ -173,19 +188,22 @@ export const keyLeague = (k: PRStat, po: 0 | 1) => `L|${k}|${po}`;
 export const keyFranchise = (tid: number, k: PRStat, po: 0 | 1) =>
 	`F|${tid}|${k}|${po}`;
 export const keySeason = (k: PRSeasonStat) => `S|${k}`;
+export const keyFrSeason = (tid: number, k: PRSeasonStat) => `FS|${tid}|${k}`;
 
 const kOfKey = (key: string) =>
 	key.startsWith("L|")
 		? PR_LEAGUE_K
 		: key.startsWith("F|")
 			? PR_FRANCHISE_K
-			: PR_SEASON_K;
+			: key.startsWith("FS|")
+				? PR_FR_SEASON_K
+				: PR_SEASON_K;
 
 const cmpEntry = (a: PREntry, b: PREntry) =>
 	b[1] - a[1] || a[0] - b[0] || (a[2] ?? 0) - (b[2] ?? 0);
 
 export type PRState = {
-	v: 1;
+	v: 2;
 	// Players who retired in this season or earlier are in the lists
 	through: number;
 	// Players in the lists (with any pro stats), by franchise too: they scale the thresholds
@@ -198,7 +216,7 @@ export type PRState = {
 };
 
 export const prEmpty = (through: number): PRState => ({
-	v: 1,
+	v: 2,
 	through,
 	n: 0,
 	nFr: {},
@@ -233,6 +251,15 @@ const entriesOf = (pid: number, c: PRCareer) => {
 		for (const k of PR_SEASON_STATS) {
 			if (t[k] > 0) {
 				out.push([keySeason(k), [pid, t[k], season]]);
+			}
+		}
+	}
+	for (const [tid, byS] of c.frSeasons) {
+		for (const [season, t] of byS) {
+			for (const k of PR_SEASON_STATS) {
+				if (t[k] > 0) {
+					out.push([keyFrSeason(tid, k), [pid, t[k], season]]);
+				}
 			}
 		}
 	}
@@ -369,7 +396,9 @@ export const prThresholds = (
 	return {
 		league,
 		franchise,
-		season: Math.min(PR_SEASON_K, league),
+		// Single seasons: at least a top 10 once the league has history
+		season: league > 0 ? Math.min(PR_SEASON_K, Math.max(10, league)) : 0,
+		frSeason: Math.min(PR_FR_SEASON_K, franchise),
 	};
 };
 
@@ -417,7 +446,7 @@ export const prRankIn = (
 };
 
 export type PRRanking = {
-	scope: "league" | "franchise" | "season";
+	scope: "league" | "franchise" | "season" | "frSeason";
 	stat: PRStat;
 	playoffs: boolean;
 	// Franchise rankings
@@ -433,7 +462,7 @@ export type PRRanking = {
 	score: number;
 };
 
-const SCOPE_W = { league: 1, franchise: 0.75, season: 0.7 };
+const SCOPE_W = { league: 1, franchise: 0.75, season: 0.7, frSeason: 0.55 };
 
 export const prScore = (
 	scope: PRRanking["scope"],
@@ -530,6 +559,38 @@ export const prPlayerRankings = (
 						season: s,
 						v: t[k],
 						of: th.season,
+					},
+				);
+			}
+		}
+	}
+	for (const [tid, byS] of c.frSeasons) {
+		const of = prThresholds(board, season, tid).frSeason;
+		if (of === 0) {
+			continue;
+		}
+		for (const k of PR_SEASON_STATS) {
+			for (const [s, t] of byS) {
+				// Half a franchise career's games in the season (a short stint isn't a franchise season)
+				if (t.gp < minFrGames[0] / 2) {
+					continue;
+				}
+				push(
+					prRankIn(
+						board.lists.get(keyFrSeason(tid, k)) ?? [],
+						pid,
+						t[k],
+						PR_FR_SEASON_K,
+						s,
+					),
+					{
+						scope: "frSeason",
+						stat: k,
+						playoffs: false,
+						tid,
+						season: s,
+						v: t[k],
+						of,
 					},
 				);
 			}

@@ -34,7 +34,7 @@ export const playerRankingsOn = () =>
 
 const getState = (): PRState | undefined => {
 	const s = Object.hasOwn(g, KEY) ? (g.get(KEY as any) as PRState) : undefined;
-	return s && s.v === 1 ? s : undefined;
+	return s && s.v === 2 ? s : undefined;
 };
 
 const saveState = async (state: PRState | undefined) => {
@@ -248,7 +248,7 @@ export const getPlayerRankings = async (
 			teamName: t ? `${t.region} ${t.name}`.trim() : undefined,
 		};
 		// The chase is for active players' career totals
-		if (!active || r.scope === "season" || !r.above) {
+		if (!active || r.scope === "season" || r.scope === "frSeason" || !r.above) {
 			delete row.above;
 		} else {
 			row.aboveName = await nameOf(r.above.pid);

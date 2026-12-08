@@ -233,7 +233,11 @@ test("single seasons: his seasons are ranked, summed over teams", () => {
 	).filter((x) => x.scope === "season" && x.stat === "pts");
 	assert.deepEqual(
 		r.map((x) => [x.season, x.rank, x.v]),
-		[[2049, 2, 2300]],
+		[
+			[2049, 2, 2300],
+			// Single-season lists run 50 deep in a league with history
+			[2050, 14, 100],
+		],
 	);
 });
 
@@ -251,4 +255,22 @@ test("sorted by significance: a league top 5 before a deep franchise rank", () =
 	assert.strictEqual(r[0]!.stat, "pts");
 	assert.strictEqual(r[0]!.rank, 5);
 	assert.deepEqual(r[0]!.above, { pid: 103, v: 9700, rank: 4 });
+});
+
+test("franchise single seasons: his best seasons with a franchise are ranked in its history", () => {
+	const state = prEmpty(2049);
+	prAddRetired(state, 1, rows(row(1990, 0, 2500)));
+	prAddRetired(state, 2, rows(row(1991, 5, 2600)));
+	const mine = rows(row(2048, 5, 2000), row(2049, 0, 2400));
+	const board = deepBoard(prBuildBoard(state, [{ pid: 3, rows: mine }]));
+	const r = prPlayerRankings(board, 3, mine, 2050).filter(
+		(x) => x.scope === "frSeason" && x.stat === "pts",
+	);
+	assert.deepEqual(
+		r.map((x) => [x.tid, x.season, x.rank]).sort((a, b) => a[0]! - b[0]!),
+		[
+			[0, 2049, 2],
+			[5, 2048, 2],
+		],
+	);
 });
