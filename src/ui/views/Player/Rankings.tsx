@@ -1,6 +1,6 @@
 // Player page "Rankings" (League extras, a Records Book option, see common/playerRankings.ts): where his career
 // totals rank all-time and in each franchise, and his top single seasons
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import HideableSection from "../../components/HideableSection.tsx";
 import { helpers } from "../../util/helpers.ts";
 import type { PlayerRankingRow } from "../../../worker/util/playerRankingsData.ts";
@@ -78,49 +78,81 @@ const Ranking = ({ r }: { r: PlayerRankingRow }) => {
 	);
 };
 
-const GROUPS = [
-	{ scope: "league", title: "All-time" },
-	{ scope: "franchise", title: "Franchise" },
-	{ scope: "season", title: "Single season" },
-] as const;
+// An all-time ranking with his ranks in the same stat for each franchise he's ranked with, on one line
+type Line = { r: PlayerRankingRow; fr: PlayerRankingRow[] };
+
+const franchisePart = (f: PlayerRankingRow) =>
+	f.rank === 1
+		? `${f.tied ? "tied for " : ""}${f.teamName} franchise leader`
+		: `${rankText(f)} in ${f.teamName} history`;
+
+const CombinedRanking = ({ line }: { line: Line }) => {
+	const { r, fr } = line;
+	return (
+		<li className="mb-1">
+			<span
+				className={`badge rounded-pill me-2 ${
+					r.rank === 1 ? "bg-warning text-dark" : "bg-secondary"
+				}`}
+				style={{ minWidth: 42 }}
+				title={`Top ${r.of} shown`}
+			>
+				#{r.rank}
+			</span>
+			<a href={statsUrl(r)}>{rankingSentence(r)}</a>
+			{fr.map((f, i) => (
+				<span key={f.tid}>
+					{i === 0 ? " and " : i === fr.length - 1 ? " and " : ", "}
+					<a href={statsUrl(f)}>{franchisePart(f)}</a>
+				</span>
+			))}{" "}
+			({fmt(r.v, r.d)})
+			{r.above && r.aboveName !== undefined ? (
+				<span className="text-body-secondary">
+					{" "}
+					&middot; {fmt(r.above.v - r.v, r.d)} behind #{r.above.rank}{" "}
+					<a href={helpers.leagueUrl(["player", r.above.pid])}>{r.aboveName}</a>
+				</span>
+			) : null}
+		</li>
+	);
+};
 
 // Best (lowest) rank first; Array.sort is stable, so ties keep the worker's order
 const byRank = (a: PlayerRankingRow, b: PlayerRankingRow) =>
 	a.rank - b.rank || Number(a.tied) - Number(b.tied);
 
-const RankingGroup = ({
+const RankingGroup = <T,>({
 	title,
-	rows,
+	items,
+	render,
 }: {
 	title: string;
-	rows: PlayerRankingRow[];
+	items: T[];
+	render: (item: T) => ReactNode;
 }) => {
 	const [all, setAll] = useState(false);
-	const shown = all ? rows : rows.slice(0, SHOW);
+	const shown = all ? items : items.slice(0, SHOW);
 	return (
 		<div className="mb-3">
 			<h3 className="mb-2">{title}</h3>
-			<ul className="list-unstyled mb-2">
-				{shown.map((r) => (
-					<Ranking
-						key={`${r.scope}|${r.tid ?? ""}|${r.season ?? ""}|${r.stat}|${r.playoffs}`}
-						r={r}
-					/>
-				))}
-			</ul>
-			{rows.length > SHOW ? (
+			<ul className="list-unstyled mb-2">{shown.map(render)}</ul>
+			{items.length > SHOW ? (
 				<button
 					className="btn btn-light-bordered btn-sm"
 					onClick={() => {
 						setAll(!all);
 					}}
 				>
-					{all ? "Show fewer" : `Show all ${rows.length}`}
+					{all ? "Show fewer" : `Show all ${items.length}`}
 				</button>
 			) : null}
 		</div>
 	);
 };
+
+const rowKey = (r: PlayerRankingRow) =>
+	`${r.scope}|${r.tid ?? ""}|${r.season ?? ""}|${r.stat}|${r.playoffs}`;
 
 export const Rankings = ({
 	rankings,
@@ -130,17 +162,59 @@ export const Rankings = ({
 	if (!rankings || rankings.length === 0) {
 		return null;
 	}
+
+	const statKey = (r: PlayerRankingRow) => `${r.stat}|${r.playoffs}`;
+	const franchiseByStat = new Map<string, PlayerRankingRow[]>();
+	for (const r of rankings) {
+		if (r.scope === "franchise") {
+			const k = statKey(r);
+			franchiseByStat.set(k, [...(franchiseByStat.get(k) ?? []), r]);
+		}
+	}
+	const used = new Set<PlayerRankingRow>();
+	const lines: Line[] = rankings
+		.filter((r) => r.scope === "league")
+		.sort(byRank)
+		.map((r) => {
+			const fr = (franchiseByStat.get(statKey(r)) ?? []).sort(byRank);
+			for (const f of fr) {
+				used.add(f);
+			}
+			return { r, fr };
+		});
+	const franchise = rankings
+		.filter((r) => r.scope === "franchise" && !used.has(r))
+		.sort(byRank);
+	const seasons = rankings.filter((r) => r.scope === "season").sort(byRank);
+
 	return (
 		<HideableSection
 			title="Rankings"
 			description="All-time and franchise rankings of his career totals, and his top seasons"
 		>
-			{GROUPS.map(({ scope, title }) => {
-				const rows = rankings.filter((r) => r.scope === scope).sort(byRank);
-				return rows.length > 0 ? (
-					<RankingGroup key={scope} title={title} rows={rows} />
-				) : null;
-			})}
+			{lines.length > 0 ? (
+				<RankingGroup
+					title="All-time"
+					items={lines}
+					render={(line) => (
+						<CombinedRanking key={rowKey(line.r)} line={line} />
+					)}
+				/>
+			) : null}
+			{franchise.length > 0 ? (
+				<RankingGroup
+					title="Franchise"
+					items={franchise}
+					render={(r) => <Ranking key={rowKey(r)} r={r} />}
+				/>
+			) : null}
+			{seasons.length > 0 ? (
+				<RankingGroup
+					title="Single season"
+					items={seasons}
+					render={(r) => <Ranking key={rowKey(r)} r={r} />}
+				/>
+			) : null}
 		</HideableSection>
 	);
 };

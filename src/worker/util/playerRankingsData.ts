@@ -216,7 +216,27 @@ export const getPlayerRankings = async (
 		return names.get(pid);
 	};
 	const out: PlayerRankingRow[] = [];
-	for (const r of rankings.slice(0, 40)) {
+	// Keep up to MAX rows: all-time rows first, then franchise rows that pair with one (the page shows them on the same
+	// line), then the rest, each in significance order
+	const MAX = 120;
+	const leagueKeys = new Set(
+		rankings
+			.filter((r) => r.scope === "league")
+			.map((r) => `${r.stat}|${r.playoffs}`),
+	);
+	const tier = (r: PRRanking) =>
+		r.scope === "league"
+			? 0
+			: r.scope === "franchise" && leagueKeys.has(`${r.stat}|${r.playoffs}`)
+				? 1
+				: 2;
+	const kept = rankings
+		.map((r, i) => ({ r, i }))
+		.sort((a, b) => tier(a.r) - tier(b.r) || a.i - b.i)
+		.slice(0, MAX)
+		.sort((a, b) => a.i - b.i)
+		.map((x) => x.r);
+	for (const r of kept) {
 		const info = PR_INFO[r.stat as PRStat];
 		const t = r.tid !== undefined ? teamInfoCache[r.tid] : undefined;
 		const row: PlayerRankingRow = {
