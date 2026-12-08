@@ -861,6 +861,13 @@ export const wordsFit = (
 	if (/\bFive\b/.test(name) && pos !== "FC" && pos !== "C") {
 		return false;
 	}
+	// (review 2050: a position word in a name agrees with his position: no "Do-It-All Wing" on a big, no "Two Guard" on a PG)
+	if (
+		(/\bWing\b/.test(name) && BIG_POS.has(pos)) ||
+		(/\bTwo Guard\b/.test(name) && pos === "PG")
+	) {
+		return false;
+	}
 	for (const [re, key, min] of TRAIT_WORDS) {
 		if (re.test(name) && (traits?.[key] ?? 0) < min) {
 			return false;
@@ -1552,6 +1559,7 @@ export const TWO_WAY_PCT2 = 0.88;
 export const TWO_WAY_LAT_PCT = 0.5;
 export const TWO_WAY_VALUE = 65;
 export const TWO_WAY_OVR_PCT = 0.6;
+export const TWO_WAY_RATING = 70;
 export const TWO_WAY_OFFENSE: readonly NounKey[] = [
 	"three",
 	"mid",
@@ -1572,6 +1580,10 @@ export const twoWayBy = (
 	return (
 		pct(d) >= TWO_WAY_PCT2 &&
 		(nounValue(d, r) ?? 0) >= TWO_WAY_VALUE &&
+		// (review 2050: and the rating itself, pdef 70+ on a guard or wing, idef 70+ on a big: the standings alone gave 2-Way on
+		// pdef 66-68)
+		(group === "big" ? (r.idef ?? r.diq) : (r.pdef ?? r.diq)) >=
+			TWO_WAY_RATING &&
 		Math.max(...TWO_WAY_OFFENSE.map((n) => pct(n))) >= TWO_WAY_PCT2 &&
 		(ovrPct === undefined || ovrPct > TWO_WAY_OVR_PCT)
 	);
@@ -2646,7 +2658,8 @@ function REVIEW_2082_SPECIALS(): {
 		},
 		{
 			key: "s6DoItAllWing",
-			positions: ["GF", "SF", "F", "PF"],
+			// (review 2050: a wing only; a big star is a Do-It-All Big, REVIEW_2050_SPECIALS)
+			positions: ["GF", "SF", "F"],
 			nouns: ["three", "finish", "handle"],
 			anyBest: true,
 			star: true,
@@ -2654,6 +2667,99 @@ function REVIEW_2082_SPECIALS(): {
 		},
 	];
 }
+// review 2050 (ExportPlayers2): the names the review's best fits needed that the catalog had no name for (grammar.ts registers
+// them). Standings are the averaged league/position standings; every word's premise is still re-tested (baseWordProblems:
+// "Two-Way" is the 2-Way test, "Jet" the speed word, "Anchor" the rim word, "Four" the position).
+function REVIEW_2050_SPECIALS(): {
+	key: string;
+	positions: readonly Pos[];
+	nouns: NounKey[];
+	gap?: true;
+	anyBest?: true;
+	star?: true;
+	test: (c: SpecialCtx) => boolean;
+}[] {
+	const GUARDS: Pos[] = ["PG", "G", "SG"];
+	const BIGS: Pos[] = ["PF", "FC", "C"];
+	const G_W: Pos[] = [...GUARDS, "GF", "SF", "F"];
+	const offFams = (c: SpecialCtx, min: number) =>
+		[
+			Math.max(c.pct.three, c.pct.mid),
+			c.pct.post,
+			c.pct.finish,
+			Math.max(c.pct.handle, c.pct.creator),
+			c.pct.pass,
+		].filter((p) => p >= min).length;
+	return [
+		// (the star name for a big: "Do-It-All Big", not "Wing", for a 6'10" PF)
+		{
+			key: "s7DoItAllBig",
+			positions: BIGS,
+			nouns: ["three", "post", "finish"],
+			anyBest: true,
+			star: true,
+			test: (c) => (c.ovrPct ?? 0) >= STAR_OVR_PCT && offFams(c, 0.9) >= 4,
+		},
+		// (Shot Creation and Handle at the 80th, speed at the 85th: the Jet word's own test reads speed 80+ at the 92nd)
+		{
+			key: "s7JetShotCreator",
+			positions: G_W,
+			nouns: ["creator", "speed"],
+			gap: true,
+			test: (c) =>
+				c.pct.creator >= 0.8 && c.pct.handle >= 0.8 && c.pct.speed >= 0.85,
+		},
+		// (a guard 6'6"+ who passes and handles at the 80th)
+		{
+			key: "s7JumboPlaymaker",
+			positions: GUARDS,
+			nouns: ["pass", "handle"],
+			gap: true,
+			test: (c) =>
+				c.r.hgt >= JUMBO_GUARD_HGT && c.pct.pass >= 0.8 && c.pct.handle >= 0.8,
+		},
+		{
+			key: "s7TwoWayPostPlaymaker",
+			positions: BIGS,
+			nouns: ["post", "pass"],
+			gap: true,
+			test: (c) =>
+				c.pct.post >= 0.8 &&
+				c.pct.pass >= 0.8 &&
+				Math.max(c.pct.steal, c.pct.rimD) >= 0.8,
+		},
+		// (Contact leads Finesse, dnk 70+, and a three: tp 70+ or the catch-and-shoot three 80+)
+		{
+			key: "s7PowerStretchFour",
+			positions: ["F", "PF"],
+			nouns: ["three", "finish"],
+			gap: true,
+			test: (c) =>
+				leadSub(c.r, ["con", "fns"]) === "con" &&
+				c.r.dnk >= 70 &&
+				(c.r.tp >= 70 || s0(c, "tcs") >= 80) &&
+				c.pct.three >= 0.7,
+		},
+		{
+			key: "s7TwoWayStretchAnchor",
+			positions: BIGS,
+			nouns: ["three", "rimD"],
+			gap: true,
+			test: (c) => great(c, "three") && c.pct.rimD >= 0.85,
+		},
+		// (elite rebounding and rim protection, and no offensive family at the 85th)
+		{
+			key: "s7GlassRimAnchor",
+			positions: BIGS,
+			nouns: ["reb", "rimD"],
+			gap: true,
+			test: (c) =>
+				c.pct.reb >= 0.9 && c.pct.rimD >= 0.9 && offFams(c, 0.85) === 0,
+		},
+	];
+}
+// review 2050: a jumbo guard: 6'6"+ (the hgt rating's inches, hgtToInches)
+export const JUMBO_GUARD_HGT = 44;
 // archetype review 2082: a star: ovr in the league's top 5%
 export const STAR_OVR_PCT = 0.95;
 function SKILL_SPECIALS(): {
@@ -2668,6 +2774,7 @@ function SKILL_SPECIALS(): {
 	return [
 		...AUDIT_L1_SPECIALS(),
 		...REVIEW_2082_SPECIALS(),
+		...REVIEW_2050_SPECIALS(),
 		{
 			key: "s4Pterodactyl",
 			positions: ["GF", "SF", "F", "PF", "FC", "C"],
@@ -3556,6 +3663,10 @@ export const slowVet = (c: {
 // A stopper's feet: lateral quickness at this standing (Point-of-Attack Stopper, Wing Stopper); under it, a Positional
 // Defender
 export const STOPPER_LAT_PCT = 0.6;
+// review 2050: "Ball Handler" names a handle or shot creation at the Good tier (BALL_HANDLER_PCT)
+export const BALL_HANDLER_PCT = 0.7;
+const ballHandlerOk = (c: SkillNounCtx) =>
+	Math.max(c.pct.handle, c.pct.creator) >= BALL_HANDLER_PCT;
 const greatSkill = (c: SkillNounCtx, k: NounKey) =>
 	c.pct[k] >= GREAT_PCT && (nounValue(k, c.r, c.traits) ?? 0) >= GREAT_MIN;
 const lead = (c: SkillNounCtx, keys: string[]) => leadSub(c.r, keys);
@@ -3769,7 +3880,9 @@ export const SKILL_NOUNS: Partial<Record<NounKey, SkillNoun[]>> = {
 	handle: [
 		{ key: "kShiftyHandler", ok: (c) => lead(c, ["hnd", "sec"]) === "hnd" },
 		{ key: "kSteadyHandler", ok: (c) => lead(c, ["hnd", "sec"]) === "sec" },
-		{ key: "kBallHandler" },
+		// (review 2050: 17 of 18 Ball Handlers stood under the 70th in both handle and shot creation: the plain noun names a handle
+		// at the Good tier)
+		{ key: "kBallHandler", ok: (c) => ballHandlerOk(c) },
 	],
 	creator: [
 		{
@@ -3785,7 +3898,7 @@ export const SKILL_NOUNS: Partial<Record<NounKey, SkillNoun[]>> = {
 		},
 		{ key: "kShiftyHandler", ok: (c) => lead(c, ["hnd", "sec"]) === "hnd" },
 		{ key: "kSteadyHandler", ok: (c) => lead(c, ["hnd", "sec"]) === "sec" },
-		{ key: "kBallHandler" },
+		{ key: "kBallHandler", ok: (c) => ballHandlerOk(c) },
 	],
 	secure: [{ key: "kMistakeFree" }],
 	pass: [
@@ -4791,6 +4904,9 @@ export const FINISH_WORDS_RE =
 	/Finish|Finesse|Acrobatic|Dunk|Slash|Rim Runner|Rim-Running|Rim Running|Lob|\bRoll\b|Rolling|Roll-|-Roll|Backdoor|Cutter|Cutting|Rim Rocker|Rim-Rocking|Rim-Wreck|Highlight|High Flyer|And-One|Above-the-Rim|Rim Attacker|Downhill|Drive & Rise|Bulldozer|Vertical Spacer|Transition Weapon|Rim-Attacking/;
 export const FINISH_BASE_MIN = 60;
 export const FINISH_BASE_PCT = 0.65;
+// (review 2050: the words that say he dunks or plays above the rim: they read dnk itself)
+export const DUNK_WORDS_RE =
+	/Dunk|Rim Rocker|Rim-Rocking|Rim-Wreck|Highlight|High Flyer|High-Flying|Above-the-Rim|\bLob\b|Vertical Spacer|Drive & Rise|Poster|Slam/;
 // Scorer and creation end words need a handle and shot creation
 export const CREATE_WORDS_RE =
 	/Walking-Bucket|Bucket Getter|\bIso\b|Triple-Threat|Shot Creator|Shot-Creating|Shot Hunter|Off-Bounce/;
@@ -4819,6 +4935,18 @@ const ATH_WORDS: [RegExp, (r: ArchetypeRatings) => number, NounKey][] = [
 	],
 	[/Bruising|Bruiser/, (r) => r.stre, "strength"],
 ];
+// review 2050: the words that say he moves (switch, roam, stop, hawk, cut, attack, run the floor)
+export const MOBILITY_WORDS_RE =
+	/Switch|Roaming|Roamer|Stopper|Attacker|Attacking|Ball Hawk|Ball-Hawk|Cutter|Cutting|Rim Runner|Rim-Running/;
+export const MOBILITY_PCT = 0.4;
+// review 2050: a steals word names a steals rating (the Steals sub, or diq without sub-ratings) of STEAL_WORD_MIN+, and a
+// defensive word on a guard or wing a pdef of DEF_WORD_PDEF+ (the speed in the old values made Ball Hawks of Steals 46-66)
+export const STEAL_WORDS_RE =
+	/Ball Hawk|Ball-Hawk|Interceptor|Pick-Pocket|Pickpocket|Pest|Havoc|Defensive Playmaker/;
+export const STEAL_WORD_MIN = 65;
+export const PERIM_DEF_WORDS_RE =
+	/Stopper|Lockdown|Perimeter Defender|Positional Defender|3 & D|3-and-D|Point-of-Attack|Defensive|Switchable|Switch-Defending|Switch Defender|1-through-4|Wing Warden|Perimeter Lock|Pest|Ball Hawk|Ball-Hawk|Interceptor/;
+export const DEF_WORD_PDEF = 60;
 // archetype review 2082: every word carries its premise, checked every season (a kept label too): the tool words test the
 // tool, by his league standing in it. Point-of-Attack and Wing Stopper need lateral quickness at the 60th; the words that
 // say he gets somewhere fast or high (Downhill, Cutter, Roll, Lob, Rim Runner, Rim Rocker, Vertical, Relocation, Movement)
@@ -4839,6 +4967,9 @@ export const TOOL_PREMISES: [RegExp, NounKey[], number, string][] = [
 		0.4,
 		"quickness",
 	],
+	// (review 2050: every mobility word re-tests its tool each season, mobility = the better of lateral quickness and
+	// straight-line speed at the 40th: all four Veteran Stoppers had Lateral 1-31, two Switch Bigs Lateral 17 and 23)
+	[MOBILITY_WORDS_RE, ["lateral", "burst"], MOBILITY_PCT, "mobility"],
 ];
 // archetype review 2082: the tool premise of a rim word: shots are blocked in the sim by size and leaping as much as by the
 // blocks rating (gateScale.ts blockingValue), so a rim word also needs the blocking composite at this league standing
@@ -4855,8 +4986,16 @@ export const baseWordProblems = (name: string, c: CoverCtx): string[] => {
 	const out: string[] = [];
 	const lg = (k: string, v: number) => pctOf(k, v, c.rq);
 	if (FINISH_WORDS_RE.test(name)) {
-		if (r.dnk < FINISH_BASE_MIN || lg("dnk", r.dnk) < FINISH_BASE_PCT) {
-			out.push("finishing word: dnk below 60 or the 65th percentile");
+		// (review 2050: a finishing word reads the finishing skill, mean(dnk, Contact, Finesse), as the finishing value does;
+		// only the dunking and leaping words read dnk itself. On dnk alone, 24 bigs and many guards whose best skill is
+		// finishing through contact or with finesse got another family's name, or the unchecked "Ball Handler")
+		const fin = DUNK_WORDS_RE.test(name)
+			? r.dnk
+			: Math.max(r.dnk, nounValue("finish", r) ?? r.dnk);
+		if (fin < FINISH_BASE_MIN || lg("dnk", fin) < FINISH_BASE_PCT) {
+			out.push(
+				"finishing word: finishing (dnk for a dunking word) below 60 or the 65th percentile",
+			);
 		}
 	}
 	if (CREATE_WORDS_RE.test(name)) {
@@ -4912,6 +5051,17 @@ export const baseWordProblems = (name: string, c: CoverCtx): string[] => {
 	}
 	if (STOPPER_WORDS_RE.test(name) && pdefPct < STOPPER_PDEF_PCT) {
 		out.push("stopper word: the perimeter-D rating below the 55th");
+	}
+	// (review 2050: the ratings the defensive words name, not the standings speed carried)
+	if (STEAL_WORDS_RE.test(name) && (sub(r, "stl") ?? r.diq) < STEAL_WORD_MIN) {
+		out.push(`steals word: steals below ${STEAL_WORD_MIN}`);
+	}
+	if (
+		group !== "big" &&
+		PERIM_DEF_WORDS_RE.test(name) &&
+		(r.pdef ?? r.diq) < DEF_WORD_PDEF
+	) {
+		out.push(`defensive word on a guard or wing: pdef below ${DEF_WORD_PDEF}`);
 	}
 	if (
 		/Point-of-Attack|Wing Stopper/.test(name) &&

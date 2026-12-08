@@ -496,7 +496,8 @@ describe("archv2 grammar", () => {
 			const c = read({ tp: 72 }, { ovr: 44, age: 27, pot: 44 });
 			assert.notInclude(c.tags, "honest");
 			// (archaudit 2059: Floor Spacer is the non-elite shooter's name)
-			assert.match(c.name, /Shooter|Floor Spacer/);
+			// (review 2050: with the position groups of the new positions, tp 72 stands at the Great tier: "Sharpshooter")
+			assert.match(c.name, /Shooter|Sharpshooter|Floor Spacer/);
 			assert.notMatch(c.name, /Specialist|One-Trick|Gunner/);
 		});
 

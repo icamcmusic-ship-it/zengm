@@ -85,7 +85,11 @@ const POS_SIZE: Record<string, ArchetypeGroup> = {
 // position; every player named by his best skill at its tier, no position-only or unchecked names; sub-ratings choose the
 // noun at every tier; 2-Way by the numbers; tool premises re-tested every season; stickiness on the family; age words;
 // confidence from tier and gap; elite words per word; the review's 24 new names)
-export const ARCHETYPE_READING_VERSION = 32;
+// review 2050 (ExportPlayers2): 33 (names say his best families in order; mobility, steals and pdef tests on defensive words;
+// 2-Way needs pdef or idef 70+; catalog names first; generic names only for generalists; Ball Handler at the Good tier and
+// Rebounder only as his best family; finishing words read the finishing skill; position words agree with his position; the
+// shown name checked too; 7 new names)
+export const ARCHETYPE_READING_VERSION = 33;
 
 export const toStored = (
 	season: number,

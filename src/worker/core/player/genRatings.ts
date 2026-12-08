@@ -170,7 +170,8 @@ const genRatings = (
 	}
 	ratings.fuzz *= factor;
 
-	ratings.pos = pos(ratings);
+	// (posaudit: his listed height for the position's height gates)
+	ratings.pos = pos(ratings, undefined, { listedInches: heightInInches });
 
 	return {
 		heightInInches,

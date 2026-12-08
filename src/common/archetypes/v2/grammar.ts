@@ -2865,6 +2865,49 @@ for (const [key, name, desc, family] of [
 		"A star wing who does everything on offense.",
 		"allAround",
 	],
+	// review 2050 (ExportPlayers2): the names its best fits needed (nouns.ts REVIEW_2050_SPECIALS)
+	[
+		"s7DoItAllBig",
+		"Do-It-All Big",
+		"A star big who does everything on offense.",
+		"allAround",
+	],
+	[
+		"s7JetShotCreator",
+		"Jet Shot Creator",
+		"A blur with the ball who creates his own shot.",
+		"scorer",
+	],
+	[
+		"s7JumboPlaymaker",
+		"Jumbo Playmaker",
+		"A big guard who handles and runs the offense.",
+		"playmaker",
+	],
+	[
+		"s7TwoWayPostPlaymaker",
+		"Two-Way Post Playmaker",
+		"A big who scores and passes from the post and defends.",
+		"postBig",
+	],
+	[
+		"s7PowerStretchFour",
+		"Power Stretch Four",
+		"A strong four who finishes through contact and spaces the floor.",
+		"stretchBig",
+	],
+	[
+		"s7TwoWayStretchAnchor",
+		"Two-Way Stretch Anchor",
+		"A big who shoots the three and protects the rim.",
+		"stretchBig",
+	],
+	[
+		"s7GlassRimAnchor",
+		"Glass-Cleaning Rim Anchor",
+		"A big who owns the glass and the rim.",
+		"rimProtector",
+	],
 	[
 		"s4Pterodactyl",
 		"Pterodactyl",

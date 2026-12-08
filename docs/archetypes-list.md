@@ -1,4 +1,4 @@
-# Archetypes (reading 32)
+# Archetypes (reading 33)
 
 Generated from the code (`RUN_ARCH_LIST=1 npx vitest --run --project basketball src/common/archetypes/v2/archetypeList.script.test.ts`). ★ marks an elite name: an elite word needs the elite tier (rating 85+ at the 95th percentile) of the skill it names (archetype review 2082); ovr plays no part. Standings are the average of the league and position-group percentiles, read against rotation players (the 10 best by ovr on each roster); skill values read skill ratings only, tools (speed, lateral quickness, leaping, strength, length, size) add a word at most. Every player is named by his best skill at its tier (Elite, Great, Good, Role, Raw); no name is a position word alone. A label is one name: there is no defensive tag. A two-way player's name takes the prefix 2-Way when, by position, a guard or wing has perimeter D (a big rim protection) at the 88th percentile with a value of 65+, a core offensive skill is at the 88th, his ovr is above the league's 60th percentile, and the tool premise holds (lateral quickness at the 50th; a big's blocking composite at the 60th); 2-Way covers all his defensive skills.
 
@@ -129,7 +129,7 @@ A name's promises come from its own skill list (a special name's skills, a noun 
 - **2-Way**: a prefix any noun name or user's own name may take (the catalog's builds have their own 2-Way forms) by the numbers (archetype review 2082): a guard or wing perimeter D, a big rim protection, at the 88th percentile with 65+, a core offensive skill at the 88th, ovr above the league's 60th percentile, and the tool premise (lateral quickness at the 50th; a big's blocking composite at the 60th). It covers all his defensive skills and counts as one skill named.
 - **3-Level**: one word for shooting and finishing, when 3PT, mid-range and finishing are all at the 78th percentile.
 
-## Special names: the user's own (155)
+## Special names: the user's own (162)
 
 - **Swimming Mid-Range Stopper** [PG/G/SG/GF/SF/F] (perimeter D, mid-range): A slippery, mobile perimeter stopper who also hits from mid-range.
 - ★ **Paint Scoring Sniper** [PG/G/SG/GF/SF/F] (3PT, inside): An elite shooter who also scores in the paint with touch.
@@ -261,7 +261,14 @@ A name's promises come from its own skill list (a special name's skills, a noun 
 - **Veteran Point Forward** [GF/SF/F/PF] (passing, handle): A veteran forward who handles and passes.
 - **Professional Shooter** [PG/G/SG/GF/SF/F] (3PT): A veteran shooter with discipline and a steady stroke.
 - ★ **Offensive Engine** [PG/G/SG/FC/C] (passing, shot creation): A star the offense runs through: he shoots, creates and passes.
-- ★ **Do-It-All Wing** [GF/SF/F/PF] (3PT, finishing, handle): A star wing who does everything on offense.
+- ★ **Do-It-All Wing** [GF/SF/F] (3PT, finishing, handle): A star wing who does everything on offense.
+- ★ **Do-It-All Big** [PF/FC/C] (3PT, inside, finishing): A star big who does everything on offense.
+- ★ **Jet Shot Creator** [PG/G/SG/GF/SF/F] (shot creation, speed): A blur with the ball who creates his own shot.
+- **Jumbo Playmaker** [PG/G/SG] (passing, handle): A big guard who handles and runs the offense.
+- **Two-Way Post Playmaker** [PF/FC/C] (inside, passing): A big who scores and passes from the post and defends.
+- **Power Stretch Four** [F/PF] (3PT, finishing): A strong four who finishes through contact and spaces the floor.
+- **Two-Way Stretch Anchor** [PF/FC/C] (3PT, rim protection): A big who shoots the three and protects the rim.
+- **Glass-Cleaning Rim Anchor** [PF/FC/C] (rebounding, rim protection): A big who owns the glass and the rim.
 - **Pterodactyl** [GF/SF/F/PF/FC/C] (length, rim protection): Extraordinary length that blocks and bothers everything near the rim.
 - **Transition Weapon** [PG/G/SG/GF/SF/F] (transition, finishing): Gets out on the break and finishes in the open floor.
 - **Open-Court Blur** [PG/G/SG] (transition, handle): A blur with the ball in the open floor.

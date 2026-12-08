@@ -20,7 +20,9 @@ const RETIRED = new Set(HONEST_ROLES.flatMap((h) => h.names));
 // reference labels leave out, Hunter Edwards and Michael McCoy)
 // (bug sweep: reading 32 names everyone by his best skill at its tier, a deliberate rework that moved the share to 24 of
 // 99; the floor guards against a later change losing many more at once)
-const FLOOR = 0.22;
+// (review 2050, reading 33: names say his best families in order and the defensive words test their ratings, which moved the
+// share to 20 of 99)
+const FLOOR = 0.19;
 
 // (archfam: a label's skills as reading 28 says them: one per family (shooting, creation, perimeter D), and his defense
 // as one, whether a defensive word, the old defensive tag or 2-Way says it)

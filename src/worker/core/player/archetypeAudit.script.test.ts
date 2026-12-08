@@ -32,6 +32,7 @@ import {
 import { archetypeById } from "../../../common/archetypes/index.ts";
 import { labelContradictions } from "../../../common/archetypes/v2/lint.ts";
 import { currentEntry } from "../../../common/archetypes/helpers.ts";
+import { sub } from "../../../common/archetypes/v2/nouns.ts";
 
 const OUT = process.env.RUN_ARCH_AUDIT;
 const SEEDS = (process.env.ARCH_AUDIT_SEEDS ?? "1,2,3").split(",").map(Number);
@@ -177,8 +178,23 @@ test.skipIf(!OUT)(
 					sniperLowTp: 0,
 					staleAthletic: 0,
 					twoWayLowPdef: 0,
+					// the ExportPlayers2 (2050) review's checks
+					rebounder: 0,
+					generic: 0,
+					barePoint: 0,
+					mobilityLowFeet: 0,
+					hawkLowStl: 0,
+					hawks: 0,
+					defLowPdef: 0,
+					twoWayLowRating: 0,
+					wingOnBig: 0,
+					twoGuardOnPG: 0,
+					catalog: 0,
+					vetStopper: 0,
+					posCounts: {},
 				};
 				const bad = [];
+				const ex = {};
 				for (const p of players) {
 					storeArchetype(p, norms);
 					const e = currentEntry(p.archetypes);
@@ -213,7 +229,11 @@ test.skipIf(!OUT)(
 						});
 					if (/2-Way|Two-Way/.test(name)) st.twoWay++;
 					if (POS_ONLY.test(name)) st.posOnly++;
-					if (name === "Ball Handler") st.ballHandler++;
+					if (name === "Ball Handler")
+						(st.ballHandler++,
+							(ex.ballHandler ??= []).push(
+								`${row.pos} ${row.ovr} ${JSON.stringify(e.why?.skills)} ${JSON.stringify(e.why?.pct)} ${e.why?.runnerUp?.name}`,
+							));
 					if (/ (Guard|Wing|Forward|Big)$/.test(name)) st.posEnd++;
 					const rr = ratingsForArchetype(p);
 					const pdef = rr.pdef ?? rr.diq;
@@ -222,6 +242,57 @@ test.skipIf(!OUT)(
 						if (pdef < 60) st.stopperLowPdef++;
 					}
 					if (/Sniper/.test(name) && rr.tp < 85) st.sniperLowTp++;
+					st.posCounts[row.pos] = (st.posCounts[row.pos] ?? 0) + 1;
+					if (name === "Rebounder")
+						(st.rebounder++,
+							(ex.rebounder ??= []).push(
+								`${row.pos} ${row.ovr} ${JSON.stringify(e.why?.skills)} ${JSON.stringify(e.why?.pct)} ${e.why?.runnerUp?.name}`,
+							));
+					if (
+						/Swiss-Army|Glue Forward|Glue Big|Jack-Of-All|Raw Athlete/.test(
+							name,
+						)
+					)
+						st.generic++;
+					if (name === "Point") st.barePoint++;
+					if (name === "Veteran Stopper") st.vetStopper++;
+					const feet = Math.max(
+						sub(rr, "lat") ?? rr.spd,
+						sub(rr, "sls") ?? rr.spd,
+					);
+					if (
+						/Switch|Roaming|Roamer|Stopper|Hawk|Cutter|Attacker|Rim-Running|Rim Runner/.test(
+							name,
+						) &&
+						feet < 40
+					)
+						st.mobilityLowFeet++;
+					if (/Hawk|Interceptor|Pick-Pocket/.test(name)) {
+						st.hawks++;
+						if ((sub(rr, "stl") ?? rr.diq) < 65) st.hawkLowStl++;
+					}
+					if (
+						GROUP[row.pos] !== "big" &&
+						/(?<!Post-|Help |Post )Defend|Defensive|Stopper|Lockdown|3 & D|3-and-D|Switchable|Pest|Hawk/.test(
+							name,
+						) &&
+						pdef < 60
+					)
+						(st.defLowPdef++,
+							(ex.defLowPdef ??= []).push(`${name} ${row.pos} pdef ${pdef}`));
+					if (
+						/2-Way|Two-Way/.test(name) &&
+						(GROUP[row.pos] === "big" ? (rr.idef ?? rr.diq) : pdef) < 70
+					)
+						st.twoWayLowRating++;
+					if (/\bWing\b/.test(name) && GROUP[row.pos] === "big") st.wingOnBig++;
+					if (/Two Guard/.test(name) && row.pos === "PG") st.twoGuardOnPG++;
+					if (
+						/^(Limitless Sniper|Complete Shooter|Table Setter|Two-Way Post Anchor|Board Eater)$/.test(
+							name,
+						)
+					)
+						st.catalog++;
 					if (
 						/Downhill|Cutter|\bRoll|Lob|Rim Rocker|Rim-Rocking|Rim Runner|Rim-Running|Relocation|Movement/.test(
 							name,
@@ -273,6 +344,7 @@ test.skipIf(!OUT)(
 					distinct: Object.keys(counts).length,
 					lint: bad.length,
 					lintEx: bad.slice(0, 20),
+					ex,
 					top,
 					counts,
 				});

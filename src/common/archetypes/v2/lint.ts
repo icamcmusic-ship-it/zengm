@@ -10,6 +10,9 @@
 //  - a word that says he gets somewhere fast or high (Downhill, Cutter, Roll, Lob, Rim Runner, Relocation, ...) sits on speed
 //    and leaping both below the league's 40th;
 //  - "Sniper" sits on a 3PT rating below 85 (an elite word names its own skill's elite tier).
+// review 2050 (ExportPlayers2): a steals word on Steals under 60, a perimeter-defense word on a guard or wing with pdef under 55,
+// 2-Way with pdef (idef for a big) under 65, a mobility word on lateral and straight-line speed both under the 30th, "Wing" on
+// a big, "Two Guard" on a PG, a bare position word.
 // Run by archetypeLint.test.ts on generated leagues, and at every preseason (archetype.ts updateArchetypesForPreseason),
 // where it only logs.
 import type { ArchetypeRatings, Pos } from "../types.ts";
@@ -46,6 +49,20 @@ const TRAIT_WORDS_LINT: [RegExp, string][] = [
 	[/Versatile/, "defensiveVersatility"],
 ];
 const WING_POS: ReadonlySet<Pos> = new Set(["GF", "SF", "F"]);
+const BIG_POS: ReadonlySet<Pos> = new Set(["PF", "FC", "C"]);
+// review 2050 (ExportPlayers2): a steals word on a Steals rating (sub, or diq) under 60; a perimeter-defense word on a guard or
+// wing with pdef under 55; 2-Way with pdef (guards, wings) or idef (bigs) under 65; a mobility word (switch, roam, stop, hawk,
+// cut, attack, run) on lateral quickness and straight-line speed both under the league's 30th (of spd); "Wing" on a big; "Two
+// Guard" on a PG; a bare position word
+const LINT_STEAL_RE = /Ball Hawk|Ball-Hawk|Interceptor|Pick-Pocket|Pickpocket/;
+export const LINT_STEAL_MIN = 60;
+const LINT_PERIM_DEF_RE =
+	/Stopper|Lockdown|Perimeter Defender|Positional Defender|3 & D|3-and-D|Point-of-Attack|Ball Hawk|Ball-Hawk/;
+export const LINT_DEF_PDEF = 55;
+export const LINT_TWO_WAY_MIN = 65;
+const LINT_MOBILITY_RE =
+	/Switch|Roaming|Roamer|Stopper|Attacker|Ball Hawk|Ball-Hawk|Cutter|Rim Runner|Rim-Running/;
+export const LINT_MOBILITY_PCT = 0.3;
 
 export type LintInput = {
 	name: string;
@@ -106,6 +123,43 @@ export const labelContradictions = (x: LintInput): string[] => {
 	}
 	if (/\bFour\b/.test(name) && pos !== "F" && pos !== "PF") {
 		out.push(`"Four" on a ${pos}`);
+	}
+	// review 2050 (ExportPlayers2)
+	if (LINT_STEAL_RE.test(name)) {
+		const stl = subOf(r, "stl") ?? r.diq;
+		if (stl < LINT_STEAL_MIN) {
+			out.push(`steals word on steals ${stl}`);
+		}
+	}
+	if (
+		LINT_PERIM_DEF_RE.test(name) &&
+		!BIG_POS.has(pos) &&
+		(r.pdef ?? r.diq) < LINT_DEF_PDEF
+	) {
+		out.push(`defensive word on a ${pos} with pdef ${r.pdef ?? r.diq}`);
+	}
+	if (/2-Way|Two-Way/.test(name)) {
+		const d = BIG_POS.has(pos) ? (r.idef ?? r.diq) : (r.pdef ?? r.diq);
+		if (d < LINT_TWO_WAY_MIN) {
+			out.push(
+				`2-Way on a ${pos} with ${BIG_POS.has(pos) ? "idef" : "pdef"} ${d}`,
+			);
+		}
+	}
+	if (LINT_MOBILITY_RE.test(name) && rq.spd) {
+		const feet = Math.max(subOf(r, "lat") ?? r.spd, subOf(r, "sls") ?? r.spd);
+		if (percentileIn(rq.spd, feet) < LINT_MOBILITY_PCT) {
+			out.push(`mobility word on lateral/straight-line ${feet}`);
+		}
+	}
+	if (/\bWing\b/.test(name) && BIG_POS.has(pos)) {
+		out.push(`"Wing" on a ${pos}`);
+	}
+	if (/\bTwo Guard\b/.test(name) && pos === "PG") {
+		out.push(`"Two Guard" on a PG`);
+	}
+	if (/^(Point|Guard|Wing|Forward|Big|Center)$/.test(name)) {
+		out.push(`a bare position word`);
 	}
 	for (const [re, k] of TRAIT_WORDS_LINT) {
 		if (re.test(name) && x.shownTraits?.[k] === undefined) {

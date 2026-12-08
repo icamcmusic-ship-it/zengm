@@ -129,6 +129,9 @@ const level = (r: PosRatings) =>
 // Share of the wingspan-minus-height gap that counts as length, and of the build
 const WINGSPAN_K = 0.264;
 const BUILD_K = 0.834;
+// posaudit (archetype and position review, ExportPlayers2 2050): the wingspan's part of his length is capped at this many
+// inches either way (it took up to 1.9" off a short-armed 6'7" player, making him a 6'5" guard)
+export const WINGSPAN_CAP_INCHES = 0.5;
 // Share of his overall level taken out of ball skills and playmaking (a star is good at everything)
 const LEVEL_K = 0.464;
 
@@ -142,16 +145,21 @@ export const positionRaw = (r: PosRatings) => {
 			: r.reb;
 	const idef = r.idef ?? r.diq;
 	const pdef = r.pdef ?? r.diq;
+	// (posaudit: speed and perimeter D are no longer part of his build: speed is not size, and they took about 0.9" off a
+	// low-rated player faster than his own average; they are read on the ball-skills side)
 	const build =
 		0.1 * (r.stre - lvl) +
 		0.15 * (reb - lvl) +
 		0.1 * (idef - lvl) +
-		0.05 * (r.ins - lvl) -
-		0.05 * (r.spd - lvl) -
-		0.05 * (pdef - lvl);
+		0.05 * (r.ins - lvl);
+	const wingCap = WINGSPAN_CAP_INCHES / 0.27;
+	const wingPart = Math.max(
+		-wingCap,
+		Math.min(wingCap, WINGSPAN_K * (wng - r.hgt)),
+	);
 	return {
 		inches: hgtToInches(r.hgt),
-		length: hgtToInches(r.hgt + WINGSPAN_K * (wng - r.hgt) + BUILD_K * build),
+		length: hgtToInches(r.hgt + wingPart + BUILD_K * build),
 		ballSkills:
 			(1.2 * r.pss +
 				1 * r.drb +
@@ -243,8 +251,13 @@ export const positionAxes = (
 	stats?: PositionStats,
 	// League quantiles of the playmaking stat (playStatKnots); the real NBA's without
 	statKnots?: number[],
+	// posaudit: his listed height in inches (p.hgt), for the height gates; without it, his hgt rating's inches
+	listedInches?: number,
 ): PositionAxes => {
-	return axesFromRaw(positionRaw(r), stats, statKnots);
+	const a = axesFromRaw(positionRaw(r), stats, statKnots);
+	return listedInches !== undefined && Number.isFinite(listedInches)
+		? { ...a, inches: listedInches }
+		: a;
 };
 
 // positionAxes from his raw readings (positionRaw)
@@ -317,27 +330,71 @@ export const BAND_POSITIONS: Record<SizeBand, Pos[]> = {
 const GUARD_MAX = 77.33;
 const WING_MAX = 82.311;
 const BAND_PLAY_K = 5.17;
-// Hard limits, in inches of height: never a big under 6'4", never a guard at 7'0"
-const BIG_MIN_INCHES = 76;
+// Hard limits, in inches of height: never a guard at 7'0"
 const GUARD_MAX_INCHES = 84;
+// posaudit (archetype and position review, ExportPlayers2 2050: 22% of guards were 6'6"+, most of them with neither a pass
+// nor a handle; shooting guards averaged 6'5.2" against about 6'4" in the NBA). Gates on his listed height, before anything
+// else:
+// - a non-playmaker's guard ceiling is lower: GUARD_MAX falls by up to GUARD_NONPLAY_DROP inches as his playmaking goes from
+//   the median to nothing (the playmaker shift stays, so a 6'7" passer can still be a point guard);
+// - a guard at 6'6"-6'7" (GUARD_TALL_INCHES) needs ball skills: playmaking (passing and dribbling, or his assist and usage
+//   rates) at GUARD_TALL_PLAY; at 6'8"+ (GUARD_JUMBO_INCHES) at GUARD_JUMBO_PLAY (a Magic Johnson or Ben Simmons);
+// - never a big under 6'7" (BIG_MIN_INCHES; was 6'4");
+// - a wing at 7'0"+ (WING_MAX_INCHES) without playmaking at WING_TALL_PLAY is a big.
+export const GUARD_NONPLAY_DROP = 0.8;
+export const GUARD_TALL_INCHES = 78;
+export const GUARD_TALL_PLAY = 0.75;
+export const GUARD_JUMBO_INCHES = 80;
+export const GUARD_JUMBO_PLAY = 0.9;
+const BIG_MIN_INCHES = 79;
+export const WING_MAX_INCHES = 84;
+export const WING_TALL_PLAY = 0.65;
+
+// The band his length alone gives (with the playmaker shift and the non-playmaker's lower guard ceiling), before the gates
+const lengthBand = (a: PositionAxes): SizeBand => {
+	const x = a.length - BAND_PLAY_K * (a.play - 0.5);
+	const guardMax =
+		GUARD_MAX -
+		GUARD_NONPLAY_DROP * Math.max(0, Math.min(1, (0.5 - a.play) / 0.5));
+	return x < guardMax ? "guard" : x < WING_MAX ? "wing" : "big";
+};
+
+// (the height gates a guard fails: too tall for a guard with his playmaking)
+const guardGateFails = (a: PositionAxes) =>
+	a.inches >= GUARD_MAX_INCHES ||
+	(a.inches >= GUARD_JUMBO_INCHES && a.play < GUARD_JUMBO_PLAY) ||
+	(a.inches >= GUARD_TALL_INCHES && a.play < GUARD_TALL_PLAY);
 
 export const sizeBand = (a: PositionAxes): SizeBand => {
-	const x = a.length - BAND_PLAY_K * (a.play - 0.5);
-	const band = x < GUARD_MAX ? "guard" : x < WING_MAX ? "wing" : "big";
-	if (band === "big" && a.inches < BIG_MIN_INCHES) {
-		return "wing";
+	let band = lengthBand(a);
+	if (band === "guard" && guardGateFails(a)) {
+		band = "wing";
 	}
-	if (band === "guard" && a.inches >= GUARD_MAX_INCHES) {
-		return "wing";
+	if (
+		band === "wing" &&
+		a.inches >= WING_MAX_INCHES &&
+		a.play < WING_TALL_PLAY
+	) {
+		band = "big";
+	}
+	if (band === "big" && a.inches < BIG_MIN_INCHES) {
+		band = "wing";
 	}
 	return band;
+};
+
+// The positions his band allows: a player too tall for a guard with his playmaking (the height gates) is never an SG through
+// the wing band either (posaudit: the gated 6'6"-6'7" non-handlers kept reading as SG there)
+export const bandPositions = (a: PositionAxes): Pos[] => {
+	const ps = BAND_POSITIONS[sizeBand(a)];
+	return guardGateFails(a) ? ps.filter((p) => p !== "SG") : ps;
 };
 
 // [length in inches, playmaking, ball skills]
 export const POSITION_CENTROIDS: Record<Pos, [number, number, number]> = {
 	PG: [75.19, 0.933, 0.65],
 	G: [75.39, 0.66, 0.68],
-	SG: [76.98, 0.327, 0.61],
+	SG: [76.4, 0.327, 0.61],
 	GF: [78.19, 0.49, 0.51],
 	SF: [79.3, 0.43, 0.46],
 	F: [80.34, 0.37, 0.35],
@@ -361,8 +418,8 @@ export const POSITION_CENTROIDS: Record<Pos, [number, number, number]> = {
 export const POSITION_BIAS: Record<Pos, number> = {
 	PG: -0.29,
 	G: -0.23,
-	SG: 0,
-	GF: 1.02,
+	SG: 0.6,
+	GF: 0.7,
 	SF: -0.1,
 	F: -0.81,
 	// (the user: "forwards still run a bit low in leagues": PF +0.2 and FC -0.2, which moves the PF / FC line only; wings unchanged)
@@ -402,7 +459,7 @@ const posDistance = (a: PositionAxes, pos: Pos) => {
 const nearestPosition = (a: PositionAxes): Pos => {
 	let best: Pos = "F";
 	let bestD = Infinity;
-	for (const pos of BAND_POSITIONS[sizeBand(a)]) {
+	for (const pos of bandPositions(a)) {
 		const d = posDistance(a, pos);
 		if (d < bestD) {
 			bestD = d;
@@ -429,7 +486,13 @@ export const improvedPosition = (
 	margin = POSITION_STICKINESS,
 ): Pos => {
 	const best = nearestPosition(axes);
-	if (isPos(previous) && previous !== best) {
+	// (posaudit: stickiness keeps a position only inside his band: a guard who has outgrown the guard band, or fails its
+	// height gates, moves the next time positions are read, instead of staying a guard for his whole career)
+	if (
+		isPos(previous) &&
+		previous !== best &&
+		bandPositions(axes).includes(previous)
+	) {
 		for (const a of previousAxes
 			? [axes, averageAxes(axes, previousAxes)]
 			: [axes]) {
@@ -451,6 +514,8 @@ export type PositionContext = {
 	previousRatings?: PosRatings & { season?: number };
 	// The league's quantiles of the playmaking stat (playStatKnots), when known
 	statKnots?: number[];
+	// posaudit: his listed height in inches (p.hgt), for the height gates
+	listedInches?: number;
 };
 
 // Position for ratings: the improved model when on (sticky to `previous`), else BBGM's formula
@@ -470,6 +535,7 @@ export const positionFor = (
 		ratings,
 		season === undefined ? undefined : positionStats(context?.stats, season),
 		context?.statKnots,
+		context?.listedInches,
 	);
 	const prev = context?.previousRatings;
 	const prevAxes =
@@ -480,6 +546,7 @@ export const positionFor = (
 						? undefined
 						: positionStats(context?.stats, prev.season),
 					context?.statKnots,
+					context?.listedInches,
 				)
 			: undefined;
 	return improvedPosition(axes, previous, prevAxes);

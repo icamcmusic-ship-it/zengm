@@ -1224,7 +1224,7 @@ const PINNED: [string, number, string][] = [
 	["korveky01", 2021, "crafty-stretch"], // Kyle Korver (archuser2k; before: crafty-sharpshooter) (sgdrift: GF, was SF with deep-range-sniper)
 	["westbru01", 2025, "mid-range-slashing-cleaner"], // Russell Westbrook (arch16: a mid-range name needs a jumper; sgdrift: PG, his listed position, was G with slashing-playmaker)
 	["wembavi01", 2025, "paint-protecting-riser"], // Victor Wembanyama (archuser2k)
-	["doncilu01", 2025, "diming-3-level-scorer"], // Luka Dončić (arch13: his three fixed, 53 -> 71)
+	["doncilu01", 2025, "playmaking-3pt-slasher"], // Luka Dončić (arch13: his three fixed, 53 -> 71) (posaudit: PG, a 6'8" guard who runs the offense, his listed position; was GF with diming-3-level-scorer)
 	["bridgmi01", 2025, "crafty-mid-post-scorer"], // Mikal Bridges
 	["adamsst01", 2025, "physical-board-enforcer"], // Steven Adams
 	["allento01", 2018, "2-way-post-bully"], // Tony Allen (ratings audit R7: the mid dimension reads the mid-range make, not fg - oiq; his 2K archetype is 2-Way Bulldozer; was ball-hawking-mid-paint-scorer)

@@ -40,10 +40,12 @@ describe("basketball positions and the Improved positions setting", () => {
 			const p = generate(-1, 19, 2025, false, DEFAULT_LEVEL);
 			await develop(p as any, 2, true);
 			const r = p.ratings.at(-1) as any;
-			assert.strictEqual(r.pos, positionFor(r, true));
+			// (posaudit: with his listed height, as develop reads him)
+			const listed = { listedInches: (p as any).hgt };
+			assert.strictEqual(r.pos, positionFor(r, true, undefined, listed));
 			// Developing 0 seasons with unchanged ratings never moves him, whatever position he had
 			r.pos = "PG";
-			const sticky = positionFor(r, true, "PG");
+			const sticky = positionFor(r, true, "PG", listed);
 			await develop(p as any, 0);
 			assert.strictEqual(r.pos, sticky);
 		}

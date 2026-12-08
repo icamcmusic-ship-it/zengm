@@ -184,8 +184,11 @@ export const realPlayer = (
 		r.sub = sub;
 	}
 	// (as the game reads him at the preseason: the stats of the seasons before, no earlier position)
+	// (posaudit: and his listed height, as a real-players league stores it in p.hgt)
+	const listed = d.bios[row.slug]?.height;
 	const pos = positionFor({ ...r, season: row.season }, true, undefined, {
 		stats: (st.stats[row.slug] ?? []).filter((x) => x.season < row.season),
+		...(typeof listed === "number" ? { listedInches: listed } : {}),
 	});
 	const born = d.bios[row.slug]?.bornYear;
 	return {

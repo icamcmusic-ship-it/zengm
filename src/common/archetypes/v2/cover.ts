@@ -174,6 +174,30 @@ export const THREE_LEVEL_BAR = 0.78;
 // first) named together gets PAIR_EDGE; a top-15% player (TOP_OVR_PCT) gets TOP_PAIR_EDGE for any name of two skills or more
 // over a one-skill noun; a star (ovr at STAR_OVR_PCT with STAR_FAMS families at STAR_FAM_PCT) pays STAR_ONE_PEN for a
 // one-skill name
+// review 2050: a name says his best families in order (listOk): no named family with an unnamed one SKIP_EDGE above it, and
+// none under MOD_MIN while a better one goes unnamed
+export const SKIP_EDGE = 0.1;
+export const MOD_MIN = 0.7;
+// review 2050: the catalog names that go first when he qualifies (unless a 2-Way name wins): his name is the catalog's
+export const CATALOG_FIRST: ReadonlySet<string> = new Set([
+	"s5LimitlessSniper",
+	"s5CompleteShooter",
+	"s5TableSetter",
+	"s5TwoWayPostAnchor",
+	"s5BoardEater",
+]);
+// review 2050: a generic name (Swiss-Army-Knife, Glue Forward, Glue Big, Jack-Of-All-Trades) only for a real generalist:
+// GENERIC_FAMS families at GENERIC_FAM_PCT with no family leading the next by GENERIC_LEAD
+export const GENERIC_KEYS: ReadonlySet<string> = new Set([
+	"sSwissArmy",
+	"s3SwissArmyThreat",
+	"sGlueForward",
+	"sGlueBig",
+	"sJack",
+]);
+export const GENERIC_FAMS = 4;
+export const GENERIC_FAM_PCT = 0.85;
+export const GENERIC_LEAD = 0.1;
 export const PAIR_SECOND = 0.8;
 export const PAIR_WITHIN = 0.15;
 export const PAIR_EDGE = 0.1;
@@ -308,13 +332,22 @@ const pickCoverTies = (x0: NounInput): NounPick => {
 	// (archetype review 2082: stickiness is on the family, not the words: last season's label is kept only while the family it
 	// led with is still among his two best; otherwise it is rebuilt, the near ties still going to its families)
 	const lead = x0.prev?.id === undefined ? undefined : prevLeadFamily(x0);
-	const x: NounInput =
-		lead !== undefined && !topFamilies(x0).slice(0, 2).includes(lead)
-			? {
-					...x0,
-					prev: { nouns: [...(tieFavored(x0) ?? [])] },
-				}
-			: x0;
+	const rebuild =
+		lead !== undefined && !topFamilies(x0).slice(0, 2).includes(lead);
+	if (rebuild) {
+		// (review 2050: a name his ratings alone still give, a gap name led by a lesser family included, is this season's pick:
+		// the rebuild's near ties never move him off it)
+		const plain = pickCoverOnce({ ...x0, prev: undefined, tie: false });
+		if (pickIdOf(plain, x0.pos) === x0.prev?.id) {
+			return plain;
+		}
+	}
+	const x: NounInput = rebuild
+		? {
+				...x0,
+				prev: { nouns: [...(tieFavored(x0) ?? [])] },
+			}
+		: x0;
 	const a = pickCoverOnce(x);
 	const prevId = x.prev?.id;
 	if (x.tie === false || prevId === undefined) {
@@ -507,6 +540,12 @@ const pickCoverOnce = (x: NounInput): NounPick => {
 		(famPct.get(pf1) ?? 0) - (famPct.get(pf2) ?? 0) <= PAIR_WITHIN
 			? [pf1, pf2]
 			: undefined;
+	// (review 2050: a real generalist, for the generic names: GENERIC_FAMS families at GENERIC_FAM_PCT, none leading the next
+	// by GENERIC_LEAD)
+	const generalist =
+		realFams.filter((f) => (famPct.get(f) ?? 0) >= GENERIC_FAM_PCT).length >=
+			GENERIC_FAMS &&
+		(famPct.get(pf1!) ?? 0) - (famPct.get(pf2!) ?? 0) < GENERIC_LEAD;
 	// (a Veteran word: 30+, veteran savvy 65+ (as his scouts see it) and oiq 70+)
 	const veteranOk =
 		(x.age ?? 0) >= 30 && (x.traits?.veteranSavvy ?? 0) >= 65 && r.oiq >= 70;
@@ -655,6 +694,26 @@ const pickCoverOnce = (x: NounInput): NounPick => {
 					return false;
 				}
 			}
+			// (review 2050: the name says his best families in order: no family it names has an unnamed family of his standing
+			// SKIP_EDGE above it, and none below MOD_MIN while any better one goes unnamed: "Glass-Cleaning" on rebounding at the
+			// 59th next to unnamed defense at the 75th is a lesser skill named)
+			if (!opts.anyBest) {
+				const cov = coveredFams(skillN, !!opts.tw);
+				for (const f of cov) {
+					if (f === "crafty") {
+						continue;
+					}
+					const pf = famPct.get(f) ?? fp(f);
+					const edge = (pf < MOD_MIN ? 0 : SKIP_EDGE) + tol;
+					if (
+						realFams.some(
+							(g) => !cov.has(g) && (famPct.get(g) ?? 0) > pf + edge,
+						)
+					) {
+						return false;
+					}
+				}
+			}
 			if (!opts.anyBest && bestFam !== undefined) {
 				const cov = coveredFams(skillN, !!opts.tw);
 				if (
@@ -703,6 +762,7 @@ const pickCoverOnce = (x: NounInput): NounPick => {
 	};
 	// archetype review 2082: confidence from the named skill's tier (its lowest named skill) and its lead over the next family
 	// not named, never from a bar; tentative (TENTATIVE_CONF) for a Raw tier or two families within TENTATIVE_GAP
+	const famOkMemo = new Map<NounKey, boolean>();
 	const confFor = (main: readonly NounKey[]) => {
 		const named = main.filter((n) => !ATH_KEYS.has(n));
 		if (named.length === 0) {
@@ -711,9 +771,12 @@ const pickCoverOnce = (x: NounInput): NounPick => {
 		const low = named.reduce((a, b) => (famAll(b) < famAll(a) ? b : a));
 		const lowP = famAll(low);
 		const namedFams = new Set(named.map(familyOf));
+		// (review 2050: the next family he could be named by: one whose words all fail their rating tests is no rival)
 		const next =
-			allFams.find((f) => !namedFams.has(f.head) && f.head !== "crafty")?.p ??
-			0;
+			allFams.find(
+				(f) =>
+					!namedFams.has(f.head) && f.head !== "crafty" && baseFamOk(f.head),
+			)?.p ?? 0;
 		const tier = skillTier(low, Math.max(pct[low], lowP), r, x.traits);
 		const gap = lowP - next;
 		let conf =
@@ -817,6 +880,9 @@ const pickCoverOnce = (x: NounInput): NounPick => {
 		if (!c.positions.includes(pos) || !c.test(ctxFor(c))) {
 			return false;
 		}
+		if (GENERIC_KEYS.has(c.key) && !generalist) {
+			return false;
+		}
 		const name = customName(c, tw);
 		if (THREE_LEVEL_RE.test(name) && !threeLevel) {
 			return false;
@@ -907,6 +973,7 @@ const pickCoverOnce = (x: NounInput): NounPick => {
 
 	// Jack-Of-All-Trades: JACK_CLEARED skills (families) or more, his JACK_CLEARED-th at JACK_FLAT, few elite ones
 	const jackOk = () =>
+		generalist &&
 		nBroad >= JACK_CLEARED &&
 		manyOk(false) &&
 		(famPct.get(broadFams[JACK_CLEARED - 1]!) ?? 0) >= JACK_FLAT &&
@@ -952,9 +1019,16 @@ const pickCoverOnce = (x: NounInput): NounPick => {
 				return false;
 			}
 		}
+		// (review 2050: and the catalog's own name, which is what the label shows: "Pressure Cooker" at SF is stored as
+		// "Point-of-Attack Pest")
+		const canon = archetypeNameOf(sp.id);
 		return (
 			wordsFit(sp.name, pos, x.traits, pct.handle) &&
-			okName(sp.name, main, specialTw(sp))
+			okName(sp.name, main, specialTw(sp)) &&
+			(canon === undefined ||
+				canon === sp.name ||
+				(wordsFit(canon, pos, x.traits, pct.handle) &&
+					baseWordProblems(canon, ctx).length === 0))
 		);
 	};
 	const pushSpecial = (sp: Special) =>
@@ -1176,6 +1250,29 @@ const pickCoverOnce = (x: NounInput): NounPick => {
 			GROUP_OF[pos],
 			pick,
 		);
+	// (review 2050: the name as shown keeps its words' promises too, a pair name such as "Switch Big" its mobility, and is never
+	// a bare position word such as "Point")
+	const shownOk = (
+		role: string,
+		descs: string[],
+		pick: Record<string, string>,
+		full: string,
+	): boolean => {
+		const shown = displayName(
+			ROLE_BY_KEY.get(role)!,
+			descs.map((k) => DESC_BY_KEY.get(k)!),
+			GROUP_OF[pos],
+			pick,
+		);
+		if (BARE_POSITION_RE.test(shown)) {
+			return false;
+		}
+		return (
+			shown === full ||
+			(wordsFit(shown, pos, x.traits, pct.handle) &&
+				baseWordProblems(shown, ctx).length === 0)
+		);
+	};
 	const pushComposed = (
 		role: string,
 		descs: string[],
@@ -1219,7 +1316,8 @@ const pickCoverOnce = (x: NounInput): NounPick => {
 		if (
 			!wordsFit(name, pos, x.traits, pct.handle) ||
 			!okName(name, main, cn.tw) ||
-			(skillNoun && stemRepeat(name))
+			(skillNoun && stemRepeat(name)) ||
+			!shownOk(role, descs, pick, name)
 		) {
 			return false;
 		}
@@ -1400,14 +1498,24 @@ const pickCoverOnce = (x: NounInput): NounPick => {
 		return c.pick;
 	};
 	// audit L1 2061: the base rating test of a family's word (nouns.ts baseWordProblems), for the skill pick
-	const baseFamOk = (h: NounKey): boolean => {
-		const probe: Partial<Record<NounKey, string>> = {
-			finish: "Finisher",
-			rimD: "Rim Protector",
+	// (review 2050: and the perimeter-D family's, whose words now test pdef, steals and mobility: a family none of whose
+	// words he can have is not his name, and not the "next family" his confidence is measured against)
+	function baseFamOk(h: NounKey): boolean {
+		const probe: Partial<Record<NounKey, string[]>> = {
+			finish: ["Finisher"],
+			rimD: ["Rim Protector"],
+			perimD: ["Perimeter Defender", "Ball Hawk"],
 		};
-		const n = probe[h];
-		return n === undefined || baseWordProblems(n, ctx).length === 0;
-	};
+		const ns = probe[h];
+		let ok = famOkMemo.get(h);
+		if (ok === undefined) {
+			ok =
+				ns === undefined ||
+				ns.some((n) => baseWordProblems(n, ctx).length === 0);
+			famOkMemo.set(h, ok);
+		}
+		return ok;
+	}
 	// archetype review 2082: always name the best skill. His families best first (each his position allows and whose word passes
 	// its base test), each said by its own word; the pair when his second may be named and adds more than it costs, else his
 	// best with a tool word at the word bar, else each family alone, best first; each with the noun its tier, sub-ratings,
@@ -1441,6 +1549,14 @@ const pickCoverOnce = (x: NounInput): NounPick => {
 				}
 				return { rep, p: f.p };
 			});
+		// (review 2050: "Rebounder" was the catch-all of the low end, 55 players, a third of them with another best skill: his
+		// rebounding is named only when it is his best family, or when no other family's word passes its test)
+		if (allFams[0]?.head !== "reb") {
+			const i = fams.findIndex((f) => familyOf(f.rep) === "reb");
+			if (i >= 0) {
+				fams.push(...fams.splice(i, 1));
+			}
+		}
 		const w = (p: number) => skillWeight(p) + p / 100;
 		const [f1, f2] = fams;
 		// (a second skill only when it may be named: its bar, SKILL_BAR, "two modest skills")
@@ -1485,7 +1601,8 @@ const pickCoverOnce = (x: NounInput): NounPick => {
 				nameProblem(name) !== undefined ||
 				stemRepeat(name) ||
 				!wordsFit(name, pos, x.traits, pct.handle) ||
-				coverPromises(name, main, ctx, true).length > 0
+				coverPromises(name, main, ctx, true).length > 0 ||
+				!shownOk(role, descs, {}, name)
 			) {
 				return undefined;
 			}
@@ -1517,9 +1634,13 @@ const pickCoverOnce = (x: NounInput): NounPick => {
 			}
 			pres.push([]);
 			// (the noun his skill takes, else its plain noun)
+			// (review 2050: the plain noun keeps its own test too: "Ball Handler" was the unchecked fallback)
+			const plainNoun = SKILL_NOUNS[t.head]?.at(-1);
 			for (const role of new Set([
 				skillNounOf(t.head, skillCtx),
-				SKILL_NOUNS[t.head]?.at(-1)?.key,
+				plainNoun && (plainNoun.ok?.(skillCtx) ?? true)
+					? plainNoun.key
+					: undefined,
 			])) {
 				for (const pre of pres) {
 					const p = role ? build(t, role, pre) : undefined;
@@ -1638,6 +1759,12 @@ const pickCoverOnce = (x: NounInput): NounPick => {
 			}
 		}
 		const c = bestOf(cands);
+		// (review 2050: a catalog name he qualifies for goes first, unless a 2-Way name wins: Limitless Sniper, Complete
+		// Shooter, Table Setter, Two-Way Post Anchor and Board Eater had 0-2 holders while players qualified)
+		const cat = bestOf(cands.filter(isCatalogFirst));
+		if (c && cat && !c.twoWay) {
+			return cat.pick;
+		}
 		return c ? c.pick : skillPick();
 	})();
 
@@ -1681,6 +1808,8 @@ const pickCoverOnce = (x: NounInput): NounPick => {
 	const kept = cands.length > before ? cands.at(-1) : undefined;
 	if (
 		kept &&
+		// (review 2050: a catalog name he now qualifies for is not given up for last season's label)
+		!(freshCand && isCatalogFirst(freshCand) && !isCatalogFirst(kept)) &&
 		(kept.top2 || skillPicked) &&
 		freshCand &&
 		kept.score >= freshCand.score - STICK_COVER &&
@@ -1794,6 +1923,11 @@ let finalHook: ((p: NounPick) => void) | undefined;
 export const setCoverFinal = (f: ((p: NounPick) => void) | undefined) => {
 	finalHook = f;
 };
+// review 2050: a name that is only a position word ("Point" was the last of them)
+const BARE_POSITION_RE =
+	/^(Point|Guard|Two Guard|Combo Guard|Wing|Forward|Four|Big|Center|Five)$/;
+const isCatalogFirst = (c: Cand) =>
+	c.pick.kind === "trait" && CATALOG_FIRST.has(c.pick.key);
 const bestOf = (cs: readonly Cand[]): Cand | undefined => {
 	let out: Cand | undefined;
 	for (const c of cs) {

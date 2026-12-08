@@ -373,7 +373,10 @@ const augmentPartialPlayer = async (
 			if (p.pos !== undefined && typeof p.pos === "string") {
 				r.pos = p.pos;
 			} else {
-				r.pos = pos(r, undefined, { stats: p.stats });
+				r.pos = pos(r, undefined, {
+					stats: p.stats,
+					...(typeof p.hgt === "number" ? { listedInches: p.hgt } : {}),
+				});
 			}
 		}
 

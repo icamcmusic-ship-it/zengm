@@ -434,12 +434,18 @@ const develop = async (
 					Array.isArray(p.stats) && p.stats.length > 0
 						? await leaguePlayStatKnots(ratings.season)
 						: undefined;
+				// (posaudit: and his listed height, for the height gates)
+				const listedInches =
+					typeof (p as { hgt?: unknown }).hgt === "number"
+						? ((p as { hgt?: unknown }).hgt as number)
+						: undefined;
 				ratings.pos = newPlayer
-					? pos(ratings, undefined, { stats: p.stats, statKnots })
+					? pos(ratings, undefined, { stats: p.stats, statKnots, listedInches })
 					: pos(ratings, ratings.pos, {
 							stats: p.stats,
 							previousRatings: p.ratings.at(-2) as any,
 							statKnots,
+							listedInches,
 						});
 			}
 		} else {
