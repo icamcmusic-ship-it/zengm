@@ -1,6 +1,7 @@
 // Test-only: real players (data/real-player-data.basketball.json and real-player-stats.basketball.json) as a real-players
-// league reads them at the preseason: that season's ratings, the position the game shows and the previous regular
-// season's stats
+// league reads them at the preseason: that season's ratings, the position the improved-positions model gives him and the
+// previous regular season's stats (realpg: a real-players league itself shows his listed position, bios.pos, which real
+// players keep as p.pos)
 // @ts-expect-error node types are not in the web tsconfig, but tests run in node
 import { readFileSync } from "node:fs";
 import { RATING_KEYS } from "../ratingsBuilds/solver.ts";

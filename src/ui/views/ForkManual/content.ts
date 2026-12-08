@@ -1366,6 +1366,7 @@ export const MANUAL_SECTIONS: ManualSection[] = [
 				how: [
 					"Among guards, PG, G and SG follow who sets up the others, not who has the ball most: his assists beyond what his own usage brings (passing and handle against his scoring tools before he has minutes). A lead playmaker is a PG, a high-usage scorer who is not the one running the offense an SG, and a guard in between a G.",
 					"A player keeps his position unless his ratings clearly move him to another one; positions change only when players develop (preseason) or are created, and a player who has outgrown his size band moves. Height gates on his listed height: a 6'6\"-6'7\" guard must be a real playmaker, a 6'8\"+ guard an elite one, a 7'0\"+ wing needs playmaking (else he is a big), under 6'7\" is never a big and 7'0\" or taller never a guard; wingspan moves length by at most half an inch.",
+					"Real players (real-players leagues and real draft classes) keep their listed NBA position for their whole careers; this model places generated players.",
 				],
 			},
 			{

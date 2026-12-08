@@ -7,7 +7,7 @@
 //   SGPOS_DUMP=real.json npx vitest --run --project basketball src/common/archetypes/sgposDump.script.test.ts
 import { writeFileSync } from "node:fs";
 import { test } from "vitest";
-import { positionRaw, positionStats } from "./position.ts";
+import { positionAxes, positionRaw, positionStats } from "./position.ts";
 import { realData, realPlayer } from "./real.testutil.ts";
 const OUT = process.env.SGPOS_DUMP;
 test.skipIf(!OUT)(
@@ -38,6 +38,13 @@ test.skipIf(!OUT)(
 				r: p.ratings,
 				pos: p.pos,
 				raw: positionRaw(p.ratings),
+				// realpg: the axes the game reads him on (playmaking and lead as percentiles, from his ratings and these stats)
+				axes: positionAxes(
+					p.ratings,
+					st,
+					undefined,
+					data.d.bios[row.slug]?.height,
+				),
 				st,
 				cur,
 				curRow: curRows[0],
