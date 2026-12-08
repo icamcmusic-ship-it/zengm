@@ -21,11 +21,19 @@ import { draft, freeAgents, game, league, phase, season } from "../index.ts";
 import { getDefaultSettings } from "../../views/newLeague.ts";
 import { g, helpers } from "../../util/index.ts";
 import { processAwards } from "../awards/processAwards.ts";
+import {
+	positionFor,
+	positionStats,
+} from "../../../common/archetypes/position.ts";
+import { leagueLeadStatKnots, leaguePlayStatKnots } from "./playStatKnots.ts";
 
 const OUT = process.env.RUN_POS_AUDIT;
 const SEED = Number(process.env.POS_AUDIT_SEED ?? 1);
 const SEASONS = Number(process.env.POS_AUDIT_SEASONS ?? 4);
 const MIN_MIN = Number(process.env.POS_AUDIT_MIN ?? 500);
+// sgpos: POS_AUDIT_DUMP=file also writes every rostered player's position inputs (this season's ratings, listed height, last
+// season's assist and usage rates as the preseason read them) and this season's role stats, for offline fits
+const DUMP = process.env.POS_AUDIT_DUMP;
 const POS = ["PG", "G", "SG", "GF", "SF", "F", "PF", "FC", "C"];
 const GUARDS = new Set(["PG", "G", "SG"]);
 const BIGS = new Set(["PF", "FC", "C"]);
@@ -76,6 +84,12 @@ test.skipIf(!OUT)(
 			while ((await season.getDaysLeftSchedule()) > 0) {
 				await game.play(await season.getDaysLeftSchedule(), {});
 			}
+			if (DUMP) {
+				appendFileSync(
+					DUMP,
+					`${JSON.stringify({ seed: SEED, season: s, knots: await leaguePlayStatKnots(s), leadKnots: await leagueLeadStatKnots(s) })}\n`,
+				);
+			}
 			const rows = [];
 			let changed = 0;
 			let returning = 0;
@@ -113,6 +127,76 @@ test.skipIf(!OUT)(
 					astp: wavg("astp"),
 					usgp: wavg("usgp"),
 				});
+				if (DUMP) {
+					const keys = [
+						"hgt",
+						"stre",
+						"spd",
+						"jmp",
+						"endu",
+						"ins",
+						"dnk",
+						"ft",
+						"fg",
+						"tp",
+						"oiq",
+						"diq",
+						"drb",
+						"pss",
+						"reb",
+						"wng",
+						"pdef",
+						"idef",
+						"oreb",
+						"dreb",
+						"bsc",
+					];
+					const prevRt = p.ratings.findLast((r) => r.season === s - 1);
+					appendFileSync(
+						DUMP,
+						`${JSON.stringify({
+							seed: SEED,
+							season: s,
+							pid: p.pid,
+							pos: rt.pos,
+							prevPos: prevRt?.pos,
+							listed: p.hgt,
+							r: Object.fromEntries(keys.map((k) => [k, rt[k]])),
+							pr: prevRt
+								? Object.fromEntries(keys.map((k) => [k, prevRt[k]]))
+								: undefined,
+							st: positionStats(
+								p.stats.filter((x) => x.season < s),
+								s,
+							),
+							pst: positionStats(
+								p.stats.filter((x) => x.season < s - 1),
+								s - 1,
+							),
+							min,
+							gp: sum("gp"),
+							pts: sum("fg") * 2 + sum("tp") + sum("ft"),
+							ast: sum("ast"),
+							tpa: sum("tpa"),
+							astp: wavg("astp"),
+							usgp: wavg("usgp"),
+							// this season's ratings rows' positions (more than one: re-developed in season, an injury), and the
+							// position the preseason would give him as the game reads it
+							rowsPos: p.ratings
+								.filter((r) => r.season === s)
+								.map((r) => r.pos),
+							game: prevRt
+								? positionFor(rt, true, prevRt.pos, {
+										stats: p.stats.filter((x) => x.season < s),
+										previousRatings: prevRt,
+										statKnots: await leaguePlayStatKnots(s),
+										leadKnots: await leagueLeadStatKnots(s),
+										listedInches: p.hgt,
+									})
+								: undefined,
+						})}\n`,
+					);
+				}
 			}
 			for (const p of await idb.cache.players.getAll()) {
 				const rt = last(p.ratings);

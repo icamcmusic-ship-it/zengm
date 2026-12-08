@@ -1,4 +1,4 @@
-import { leaguePlayStatKnots } from "./playStatKnots.ts";
+import { leagueLeadStatKnots, leaguePlayStatKnots } from "./playStatKnots.ts";
 import {
 	NOT_REAL_POSITIONS,
 	PLAYER,
@@ -429,22 +429,31 @@ const develop = async (
 			} else {
 				// A developing player sticks to his current position (improved positions only); a new one gets a fresh one
 				// (his assist and usage rates and last season's ratings: the two-season comparison)
-				// (playmaking stats ranked within the league: leaguePlayStatKnots)
-				const statKnots =
-					Array.isArray(p.stats) && p.stats.length > 0
-						? await leaguePlayStatKnots(ratings.season)
-						: undefined;
+				// (playmaking stats ranked within the league: leaguePlayStatKnots; sgpos: lead playmaking too)
+				const hasStats = Array.isArray(p.stats) && p.stats.length > 0;
+				const statKnots = hasStats
+					? await leaguePlayStatKnots(ratings.season)
+					: undefined;
+				const leadKnots = hasStats
+					? await leagueLeadStatKnots(ratings.season)
+					: undefined;
 				// (posaudit: and his listed height, for the height gates)
 				const listedInches =
 					typeof (p as { hgt?: unknown }).hgt === "number"
 						? ((p as { hgt?: unknown }).hgt as number)
 						: undefined;
 				ratings.pos = newPlayer
-					? pos(ratings, undefined, { stats: p.stats, statKnots, listedInches })
+					? pos(ratings, undefined, {
+							stats: p.stats,
+							statKnots,
+							leadKnots,
+							listedInches,
+						})
 					: pos(ratings, ratings.pos, {
 							stats: p.stats,
 							previousRatings: p.ratings.at(-2) as any,
 							statKnots,
+							leadKnots,
 							listedInches,
 						});
 			}

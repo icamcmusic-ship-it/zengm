@@ -328,14 +328,52 @@ describe("improved positions", () => {
 	});
 
 	test("arch13: read from ratings alone, a borderline point guard is a combo guard; his stats decide", () => {
-		const axes = { inches: 75, length: 75, skill: 0.65, play: 0.8 };
+		// (sgpos: the guards' roles read lead playmaking)
+		const axes = { inches: 75, length: 75, skill: 0.65, play: 0.8, lead: 0.88 };
 		assert.strictEqual(improvedPosition({ ...axes, fromStats: 1 }), "PG");
 		assert.strictEqual(improvedPosition({ ...axes, fromStats: 0 }), "G");
 		// (a clear point guard is one either way)
 		assert.strictEqual(
-			improvedPosition({ ...axes, play: 0.97, length: 73.5, fromStats: 0 }),
+			improvedPosition({
+				...axes,
+				play: 0.97,
+				lead: 0.97,
+				length: 73.5,
+				fromStats: 0,
+			}),
 			"PG",
 		);
+	});
+
+	test("sgpos: a guard's role is his lead playmaking, not his usage", () => {
+		// Same ball dominance (playmaking) and size: the scorer who does not set others up is a shooting guard, the one
+		// who does a point guard
+		const guard = {
+			inches: 76,
+			length: 76,
+			skill: 0.7,
+			play: 0.85,
+			fromStats: 1,
+		};
+		assert.strictEqual(improvedPosition({ ...guard, lead: 0.35 }), "SG");
+		assert.strictEqual(improvedPosition({ ...guard, lead: 0.75 }), "G");
+		assert.strictEqual(improvedPosition({ ...guard, lead: 0.97 }), "PG");
+		// From stats: a 32% usage scorer with a 22% assist rate against a 22% usage passer with a 35% assist rate
+		const r = { ...FIXTURES[7]!.ratings, season: 2025 };
+		const row = (astp: number, usgp: number) => ({
+			season: 2024,
+			playoffs: false,
+			min: 2500,
+			astp,
+			usgp,
+		});
+		const scorer = positionAxes(r, positionStats([row(22, 32)], 2025));
+		const passer = positionAxes(r, positionStats([row(35, 22)], 2025));
+		assert.isAbove(scorer.play, 0.6);
+		assert.isBelow(scorer.lead!, passer.lead!);
+		assert.strictEqual(sizeBand(scorer), "guard");
+		assert.strictEqual(improvedPosition(scorer), "SG");
+		assert.strictEqual(improvedPosition(passer), "PG");
 	});
 
 	test("tall playmakers are not centers, small bigs are not centers", () => {
@@ -389,6 +427,8 @@ describe("improved positions on real NBA players", () => {
 			}
 		}
 		// (pos2: 43.4% exact, 82.7% exact or adjacent; the two-axis model before it 37.0% / 74.3%, BBGM's formula 36.8% / 79.3%)
+		// (sgpos, guards' roles on lead playmaking: seasons 2016-2025 41.8% / 82.1%, before 41.9% / 82.0%; with the 2026-2027
+		// rows counted here 41.1% / 81.9%, before 41.3% / 82.0%)
 		assert.isAbove(n, 7000);
 		assert.isAtLeast(adj / n, 0.8, `adjacent ${adj / n}`);
 		assert.isAtLeast(exact / n, 0.4, `exact ${exact / n}`);
@@ -404,7 +444,16 @@ describe("improved positions on real NBA players", () => {
 			jamesle01: ["SF", "F"],
 			duranke01: ["SF", "F"],
 			jokicni01: ["C", "FC"],
-			curryst01: ["PG"],
+			// (sgpos: a 25% assist rate on 31% usage in 2024 reads as a combo guard on lead playmaking)
+			curryst01: ["PG", "G"],
+			// sgpos: scoring guards are shooting or combo guards, lead playmakers point guards
+			bookede01: ["SG", "G"],
+			mitchdo01: ["SG", "G"],
+			edwaran01: ["SG", "G"],
+			bealbr01: ["SG", "G"],
+			herroty01: ["SG", "G"],
+			paulch01: ["PG"],
+			youngtr01: ["PG"],
 			antetgi01: ["F", "PF", "FC"],
 			greendr01: ["PF", "F"],
 			halibty01: ["PG"],

@@ -428,7 +428,7 @@ export const MANUAL_SECTIONS: ManualSection[] = [
 				],
 				how: [
 					"Default formulas: MVP goes to the best player by the advanced numbers (PER-based wins added, VORP, win shares, box plus/minus), with team record a modest extra; DPOY and All-Defensive are a defense composite (defensive box plus/minus, defensive win shares per minute, steals and blocks, and with tracking stats the tracking defense score, each capped so no single stat decides it, scaled by minutes), minus a little for heavy offensive usage so the MVP isn't automatically the best defender; Rookie of the Year weighs win shares and box plus/minus more and scoring volume less; Most Improved Player rewards better play (BPM, WS/48, PER, VORP), with more minutes alone counting half.",
-					"All-League teams are picked by value with a light position rule (Balanced): 1 to 3 guards (PG, SG, G) and 1 to 3 bigs (FC, C) per team, so no four-guard or big-less team. Award Settings also offers Positionless (the NBA's current rule), One guard and Guards, forwards, center. Pure shooting guards are rare on them because the best guards are usually labeled PG or G. Ties go to the better team record, then win shares. Coach and Executive of the Year are regular-season awards: their default formulas no longer count playoff rounds.",
+					"All-League teams are picked by value with a light position rule (Balanced): 1 to 3 guards (PG, SG, G) and 1 to 3 bigs (FC, C) per team, so no four-guard or big-less team. Award Settings also offers Positionless (the NBA's current rule), One guard and Guards, forwards, center. Shooting guards are the scoring guards (positions read who sets up the others), so they make All-League teams about as often as point and combo guards. Ties go to the better team record, then win shares. Coach and Executive of the Year are regular-season awards: their default formulas no longer count playoff rounds.",
 					"Older leagues whose awards still have the old default formulas use the new ones automatically; edited formulas are kept.",
 				],
 			},
@@ -1364,6 +1364,7 @@ export const MANUAL_SECTIONS: ManualSection[] = [
 					"Positions (PG, G, SG, GF, SF, F, PF, FC, C) are decided by size first, then role, using length (height plus part of the wingspan gap, nudged by build) and playmaking, so strong guards stay guards and tall playmakers become forwards rather than centers.",
 				],
 				how: [
+					"Among guards, PG, G and SG follow who sets up the others, not who has the ball most: his assists beyond what his own usage brings (passing and handle against his scoring tools before he has minutes). A lead playmaker is a PG, a high-usage scorer who is not the one running the offense an SG, and a guard in between a G.",
 					"A player keeps his position unless his ratings clearly move him to another one; positions change only when players develop (preseason) or are created, and a player who has outgrown his size band moves. Height gates on his listed height: a 6'6\"-6'7\" guard must be a real playmaker, a 6'8\"+ guard an elite one, a 7'0\"+ wing needs playmaking (else he is a big), under 6'7\" is never a big and 7'0\" or taller never a guard; wingspan moves length by at most half an inch.",
 				],
 			},

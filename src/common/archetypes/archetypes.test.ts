@@ -1209,7 +1209,7 @@ const GOLD_LISTED_FLOOR = 0.4;
 // (arch15: re-pinned with sub-ratings, merged builds and the fitted model: LeBron, Giannis, Durant, Draymond, Klay, Capela,
 // Korver, Westbrook and Luka changed)
 const PINNED: [string, number, string][] = [
-	["curryst01", 2025, "deep-range-sniper"], // Stephen Curry
+	["curryst01", 2025, "from-the-logo"], // Stephen Curry (sgpos: G on lead playmaking, his 2024 assist rate 25% on 31% usage; was PG with deep-range-sniper)
 	["jamesle01", 2025, "mid-paint-playmaker"], // LeBron James (archuser2k: his 2K archetype exactly)
 	["jokicni01", 2025, "post-dimming-board-enforcer"], // Nikola Jokić
 	["goberru01", 2025, "backline-power-finisher"], // Rudy Gobert
@@ -1222,9 +1222,9 @@ const PINNED: [string, number, string][] = [
 	["lopezbr01", 2025, "shot-erasing-stretch"], // Brook Lopez (archuser2k)
 	["capelca01", 2025, "physical-defensive-rebounder"], // Clint Capela
 	["korveky01", 2021, "crafty-stretch"], // Kyle Korver (archuser2k; before: crafty-sharpshooter) (sgdrift: GF, was SF with deep-range-sniper)
-	["westbru01", 2025, "mid-range-slashing-cleaner"], // Russell Westbrook (arch16: a mid-range name needs a jumper; sgdrift: PG, his listed position, was G with slashing-playmaker)
+	["westbru01", 2025, "board-hunting-middy-slasher"], // Russell Westbrook (arch16: a mid-range name needs a jumper; sgdrift: PG, his listed position, was G with slashing-playmaker; sgpos: G again on lead playmaking, was PG with mid-range-slashing-cleaner)
 	["wembavi01", 2025, "paint-protecting-riser"], // Victor Wembanyama (archuser2k)
-	["doncilu01", 2025, "playmaking-3pt-slasher"], // Luka Dončić (arch13: his three fixed, 53 -> 71) (posaudit: PG, a 6'8" guard who runs the offense, his listed position; was GF with diming-3-level-scorer)
+	["doncilu01", 2025, "diming-3-level-scorer"], // Luka Dončić (arch13: his three fixed, 53 -> 71) (posaudit: PG, a 6'8" guard who runs the offense, his listed position; was GF with diming-3-level-scorer) (sgpos: G on lead playmaking, 44% assists on 36% usage; was PG with playmaking-3pt-slasher)
 	["bridgmi01", 2025, "crafty-mid-post-scorer"], // Mikal Bridges
 	["adamsst01", 2025, "physical-board-enforcer"], // Steven Adams
 	["allento01", 2018, "2-way-post-bully"], // Tony Allen (ratings audit R7: the mid dimension reads the mid-range make, not fg - oiq; his 2K archetype is 2-Way Bulldozer; was ball-hawking-mid-paint-scorer)

@@ -69,7 +69,12 @@ against the league" was not applied (it makes better players read bigger) and th
 stickiness. Existing players move the next time they develop (preseason), as before; no recompute on load. The position groups'
 noun tables (`nounGroups.data.ts`) were regenerated with `RUN_GATE_SCALE` for the new positions; the league-wide `GATE_REF` was
 left as it was (it does not read positions, and its regeneration moved fixture tests for reasons outside this review). Labels
-stored by reading 32 are re-read (version 33).
+stored by reading 32 are re-read (version 33). **sgpos** (after reading 33): within the guard band PG / G / SG read lead playmaking
+(assist% − 0.75 × usage%) instead of playmaking, so the scoring guards are SGs and Gs and the lead playmakers PGs (guards in
+generated leagues PG / G / SG 43.5 / 33.7 / 22.9% → 35.2 / 29.3 / 35.6%). The bands and the guard / wing / big groups are
+unchanged, so the noun tables and gates are not touched; "Two Guard" and "Point" names follow the new positions through
+`wordsFit` and `nameContradictsPosition`, and the classic reading's PG / SG buckets move with them. Three pinned classic builds
+follow (Curry, Westbrook, Dončić: now G).
 
 **Measured** (`archetypeAudit.script.test.ts`, 9 generated leagues × 4 seasons, 19,440 labels; the production check on 450 games of
 the last season, players with 300+ minutes; reading 32 / reading 33):
@@ -228,7 +233,10 @@ Entry points: `src/worker/core/player/archetype.ts` (`classifyPlayer`, `archetyp
   with their scouting error until revealed). The skill values read only the visible ones (`nouns.ts SKILL_TRAITS`: offBall, handle,
   defensiveVersatility, screen, motor, hustle); trait words and trait gates read any of them as scouted.
 - **Position** (`row.pos`: PG, G, SG, GF, SF, F, PF, FC, C), **age** (`season − born.year`), **ovr** and **pot** (fuzzed like the
-  ratings for a prospect).
+  ratings for a prospect). Since sgpos the guards' PG / G / SG split reads **lead playmaking** (assist% − 0.75 × usage%; from
+  ratings, passing and handle against the scoring tools), so a high-usage scoring guard is an SG or G and a PG is a lead
+  playmaker (docs/native-features.md "Improved positions"). The guard group and the bands are unchanged; which guards sit in the
+  classic reading's PG and SG buckets moves (the league's own stat norms follow; `DEFAULT_STAT_NORMS` was not regenerated).
 - **Not read**: box score, shot zones, Advanced Tracking play types. 2K badges are cited in the "why" text but never change the label.
 
 **Position groups.** The noun reading uses three (`nouns.ts groupOfPos`, `grammar.ts GROUP_OF`): **guard** PG/G/SG, **wing**

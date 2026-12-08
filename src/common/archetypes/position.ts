@@ -70,8 +70,12 @@ export const positionOf = (
 //   defensive more than offensive rebounding, interior defense and inside scoring push him up; speed and perimeter defense
 //   down). Strength and rebounding count far less than they used to, so a strong or rebounding guard stays a guard.
 // - BALL SKILLS: passing, dribbling, three, speed, offensive IQ and perimeter defense, against his overall level.
-// - PLAYMAKING ("who runs the offense"): with real minutes, his assist and usage rates (last and current season, by
-//   minutes); without, passing, dribbling, offensive IQ and ball security, against his overall level.
+// - PLAYMAKING ("who has the ball"): with real minutes, his assist and usage rates (last and current season, by
+//   minutes); without, passing, dribbling, offensive IQ and ball security, against his overall level. It sets his band
+//   and the tall-guard gates (a 6'6" shot creator handles the ball as much as a 6'6" passer).
+// - LEAD PLAYMAKING ("who sets up the others", sgpos): his assists beyond what his own usage brings (assist% minus 0.75 x
+//   usage%); without minutes, passing and handle against his scoring tools. It splits the guards into PG / G /
+//   SG, so a high-usage scorer who does not run the offense is a shooting guard.
 // The band (guard / wing / big) comes from length, moved toward the guards for a playmaker (a 6'8" point forward is a wing,
 // not a big), with hard limits: under 6'4" never a big, 7'0" or taller never a guard. Within the band he gets the nearest
 // position centroid (length, playmaking, ball skills). Everything is on fixed scales (inches, percentiles against generated
@@ -135,6 +139,29 @@ export const WINGSPAN_CAP_INCHES = 0.5;
 // Share of his overall level taken out of ball skills and playmaking (a star is good at everything)
 const LEVEL_K = 0.464;
 
+// sgpos: lead playmaking (see above). LEAD.usgK: assist points one usage point is worth (real NBA guards' assist% rises
+// about 0.5-0.6 a usage point within each listed position; separating listed PGs from SGs by assist% - k x usage% is best
+// at k 0.75, AUC 0.971, against 0.95 for assist% + usage%/10). LEAD.w: the share read from his stats at 1,500 minutes
+// (the ratings reading of lead playmaking is weaker than playmaking's: real listed PG vs SG AUC 0.87). Objects so the
+// offline fits can try other values.
+export const LEAD = { usgK: 0.75, w: 0.95, ratingsPlay: 0.5 };
+export const leadStat = (st: { astp: number; usgp: number }) =>
+	st.astp - LEAD.usgK * st.usgp;
+// Without minutes: the least-squares fit of that stat on the ratings, for the guards and wings of full-engine random
+// leagues (posAudit dumps, 500+ minutes; R 0.80), each rating against his overall level: passing, handle, offensive IQ and
+// ball security up, the scoring tools (three, jumper, inside, dunk) and speed down
+const leadFromLevel = (r: PosRatings, lvl: number) =>
+	0.15 * (r.pss - lvl) +
+	0.125 * (r.drb - lvl) +
+	0.04 * (r.oiq - lvl) +
+	0.09 * ((r.bsc ?? r.drb) - lvl) -
+	0.075 * (r.tp - lvl) -
+	0.09 * (r.fg - lvl) -
+	0.1 * (r.ins - lvl) -
+	0.125 * (r.dnk - lvl) -
+	0.06 * (r.spd - lvl);
+export const leadRaw = (r: PosRatings) => leadFromLevel(r, level(r));
+
 export const positionRaw = (r: PosRatings) => {
 	const lvl = level(r);
 	const wng = r.wng ?? r.hgt;
@@ -169,6 +196,7 @@ export const positionRaw = (r: PosRatings) => {
 				0.3 * pdef) /
 				4 -
 			LEVEL_K * lvl,
+		lead: leadFromLevel(r, lvl),
 		playmaking:
 			(1.4 * r.pss + 0.9 * r.drb + 0.4 * r.oiq + 0.3 * (r.bsc ?? r.drb)) / 3 -
 			LEVEL_K * lvl,
@@ -188,6 +216,17 @@ const PLAY_KNOTS = [
 const PLAY_STAT_KNOTS = [
 	1.55, 5.8, 6.88, 7.79, 8.55, 9.21, 9.93, 10.65, 11.43, 12.25, 13.18, 14.42,
 	15.76, 17.27, 19.09, 21.25, 24.02, 26.79, 30.08, 35.07, 61.47,
+];
+
+// sgpos: lead playmaking from ratings (leadRaw) of generated players (rostered at a new league's creation, 3 leagues), and
+// the lead stat (assist% - 0.75 x usage%) of real NBA players with 500+ minutes, 2000-2025
+const LEAD_KNOTS = [
+	-10.89, -5.12, -3.7, -2.87, -2.09, -1.35, -0.66, -0.04, 0.44, 0.99, 1.57,
+	2.17, 2.78, 3.49, 4.16, 5.01, 5.97, 7.13, 8.99, 11.29, 18.8,
+];
+const LEAD_STAT_KNOTS = [
+	-17.05, -9.77, -8.5, -7.47, -6.65, -5.88, -5.13, -4.47, -3.75, -3.1, -2.35,
+	-1.55, -0.65, 0.53, 1.93, 3.82, 6.02, 8.64, 11.85, 16.35, 38.4,
 ];
 
 const percentile = (knots: number[], x: number) => {
@@ -221,6 +260,8 @@ export type PositionAxes = {
 	play: number;
 	// How much of playmaking comes from his stats, 0..1 (0: read from his ratings alone)
 	fromStats?: number;
+	// sgpos: lead playmaking, a percentile (the guards' PG / G / SG split; play stands in without it)
+	lead?: number;
 };
 
 // The quantiles (0%, 5%, ..., 100%) of assist% + usage%/10 among a league's players with PLAY_KNOTS_MIN_MINUTES or more
@@ -253,8 +294,10 @@ export const positionAxes = (
 	statKnots?: number[],
 	// posaudit: his listed height in inches (p.hgt), for the height gates; without it, his hgt rating's inches
 	listedInches?: number,
+	// sgpos: league quantiles of the lead playmaking stat (playStatKnots of leadStat); the real NBA's without
+	leadKnots?: number[],
 ): PositionAxes => {
-	const a = axesFromRaw(positionRaw(r), stats, statKnots);
+	const a = axesFromRaw(positionRaw(r), stats, statKnots, leadKnots);
 	return listedInches !== undefined && Number.isFinite(listedInches)
 		? { ...a, inches: listedInches }
 		: a;
@@ -265,8 +308,12 @@ export const axesFromRaw = (
 	raw: ReturnType<typeof positionRaw>,
 	stats?: PositionStats,
 	statKnots?: number[],
+	leadKnots?: number[],
 ): PositionAxes => {
 	let play = percentile(PLAY_KNOTS, raw.playmaking);
+	let lead =
+		(1 - LEAD.ratingsPlay) * percentile(LEAD_KNOTS, raw.lead) +
+		LEAD.ratingsPlay * percentile(PLAY_KNOTS, raw.playmaking);
 	let fromStats = 0;
 	if (
 		stats &&
@@ -279,6 +326,10 @@ export const axesFromRaw = (
 			(1 - w) * play +
 			w *
 				percentile(statKnots ?? PLAY_STAT_KNOTS, stats.astp + 0.1 * stats.usgp);
+		const wl = LEAD.w * Math.min(1, stats.min / PLAY_STATS_FULL_MIN);
+		lead =
+			(1 - wl) * lead +
+			wl * percentile(leadKnots ?? LEAD_STAT_KNOTS, leadStat(stats));
 		fromStats = w / PLAY_STATS.w;
 	}
 	return {
@@ -287,6 +338,7 @@ export const axesFromRaw = (
 		skill: percentile(SKILL_KNOTS, raw.ballSkills),
 		play,
 		fromStats,
+		lead,
 	};
 };
 
@@ -445,7 +497,41 @@ const SKILL_WEIGHT = 0.299;
 // reading and on the average of this and last season's
 export const POSITION_STICKINESS = 0.3;
 
-const posDistance = (a: PositionAxes, pos: Pos) => {
+// sgpos: the guard band's roles (PG, G, SG) are read on lead playmaking instead of playmaking: nearest of these centroids
+// [length in inches, lead playmaking, ball skills] with these biases (the ratings-only PG bias applies as above). Before,
+// playmaking counted his usage with his assists, so the best scoring guards read PG or G and SG was the label of the
+// low-usage guards who did neither (of the top 20 scoring guards each season, about 20 of 240 were SGs). Fitted on full-engine
+// random leagues (posAudit dumps: guard shares, the top scorers' positions, role stats) and the real players' listed
+// positions and stars (POS_AUDIT_DUMP, sgposDump.script.test.ts). Objects so the offline fits can try other values.
+type GuardRole = "PG" | "G" | "SG";
+export const GUARD_ROLE_CENTROIDS: Record<GuardRole, [number, number, number]> =
+	{
+		PG: [74.8, 0.978, 0.565],
+		G: [75.257, 0.693, 0.644],
+		SG: [75.834, 0.437, 0.937],
+	};
+export const GUARD_ROLE_BIAS: Record<GuardRole, number> = {
+	PG: -0.025,
+	G: 0,
+	SG: 0.79,
+};
+// Distance scales: inches of length; weights of lead playmaking and ball skills (per 0.25)
+export const GUARD_ROLE_WEIGHTS = { length: 1.391, lead: 1.305, skill: 0.478 };
+
+const isGuardRole = (pos: Pos): pos is GuardRole =>
+	pos === "PG" || pos === "G" || pos === "SG";
+
+const posDistance = (a: PositionAxes, pos: Pos, band = sizeBand(a)) => {
+	if (band === "guard" && isGuardRole(pos)) {
+		const [l, p, k] = GUARD_ROLE_CENTROIDS[pos];
+		return (
+			((a.length - l) / GUARD_ROLE_WEIGHTS.length) ** 2 +
+			GUARD_ROLE_WEIGHTS.lead * (((a.lead ?? a.play) - p) / 0.25) ** 2 +
+			GUARD_ROLE_WEIGHTS.skill * ((a.skill - k) / 0.25) ** 2 -
+			GUARD_ROLE_BIAS[pos] -
+			(pos === "PG" ? -(1 - (a.fromStats ?? 0)) * RATINGS_ONLY_PG : 0)
+		);
+	}
 	const [l, p, k] = POSITION_CENTROIDS[pos];
 	return (
 		((a.length - l) / LENGTH_SCALE) ** 2 +
@@ -459,8 +545,9 @@ const posDistance = (a: PositionAxes, pos: Pos) => {
 const nearestPosition = (a: PositionAxes): Pos => {
 	let best: Pos = "F";
 	let bestD = Infinity;
+	const band = sizeBand(a);
 	for (const pos of bandPositions(a)) {
-		const d = posDistance(a, pos);
+		const d = posDistance(a, pos, band);
 		if (d < bestD) {
 			bestD = d;
 			best = pos;
@@ -475,6 +562,7 @@ const averageAxes = (a: PositionAxes, b: PositionAxes): PositionAxes => ({
 	skill: (a.skill + b.skill) / 2,
 	play: (a.play + b.play) / 2,
 	fromStats: ((a.fromStats ?? 0) + (b.fromStats ?? 0)) / 2,
+	lead: ((a.lead ?? a.play) + (b.lead ?? b.play)) / 2,
 });
 
 // `previous`: his current position, kept unless the new one is clearly better now and over two seasons (`previousAxes`: last
@@ -516,6 +604,8 @@ export type PositionContext = {
 	statKnots?: number[];
 	// posaudit: his listed height in inches (p.hgt), for the height gates
 	listedInches?: number;
+	// sgpos: the league's quantiles of the lead playmaking stat (playStatKnots of leadStat), when known
+	leadKnots?: number[];
 };
 
 // Position for ratings: the improved model when on (sticky to `previous`), else BBGM's formula
@@ -536,6 +626,7 @@ export const positionFor = (
 		season === undefined ? undefined : positionStats(context?.stats, season),
 		context?.statKnots,
 		context?.listedInches,
+		context?.leadKnots,
 	);
 	const prev = context?.previousRatings;
 	const prevAxes =
@@ -547,6 +638,7 @@ export const positionFor = (
 						: positionStats(context?.stats, prev.season),
 					context?.statKnots,
 					context?.listedInches,
+					context?.leadKnots,
 				)
 			: undefined;
 	return improvedPosition(axes, previous, prevAxes);
