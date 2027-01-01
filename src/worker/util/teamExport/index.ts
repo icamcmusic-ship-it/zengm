@@ -8,6 +8,8 @@ import { PHASE, PHASE_TEXT, PLAYER } from "../../../common/constants.ts";
 import { shotZones, sumAdv } from "../../../common/advStats.ts";
 import { DEFENSE_NAMES, OFFENSE_NAMES } from "../../../common/coachSystems.ts";
 import { getCols } from "../../../common/getCols.ts";
+import { formatPlayerAwardName } from "../../../common/awards.ts";
+import { getGroupPrefix } from "../../core/awards/prefixes.ts";
 import { MAX_BADGES } from "../../../common/tieredBadges/definitions.ts";
 import {
 	GM_TRAIT_INFO,
@@ -53,6 +55,13 @@ import { formatCoach } from "../../views/staffShared.ts";
 import { g, helpers } from "../index.ts";
 import { featureOn } from "../nativeFeatures.ts";
 import { getPlayersForExport } from "../playerExport.ts";
+
+// (awards from the award settings have a name, no type)
+const awardText = (award: any) =>
+	formatPlayerAwardName(award, {
+		groupPrefix: award.groupPrefix ?? getGroupPrefix(award, award.season),
+		includeIndividualRank: true,
+	});
 
 const runView = async (
 	view: { load: (args: any) => unknown },
@@ -411,7 +420,7 @@ export const getTeamSeasonExport = async (
 				p.injury?.gamesRemaining > 0
 					? `${p.injury.type} (${p.injury.gamesRemaining} games)`
 					: "";
-			const awards = (p.awards ?? []).map((a: any) => a.type).join(", ");
+			const awards = (p.awards ?? []).map(awardText).join(", ");
 			rows.push([
 				p.name ?? `${p.firstName} ${p.lastName}`,
 				p.ratings.pos,
@@ -446,7 +455,7 @@ export const getTeamSeasonExport = async (
 				badges: show && __SPORT === "basketball" ? badges : undefined,
 				skills: show && __SPORT !== "basketball" ? badges : undefined,
 				ratings: show ? card!.ratings : undefined,
-				awards: (p.awards ?? []).map((a: any) => a.type),
+				awards: (p.awards ?? []).map(awardText),
 				stats: Object.fromEntries(
 					[...statKeys, ...(hasKeyStats ? ["keyStats"] : [])].map((key) => [
 						key,
@@ -1255,7 +1264,10 @@ export const getTeamSeasonExport = async (
 		const awardRows: (string | number)[][] = [];
 		for (const p of players) {
 			for (const a of p.awards ?? []) {
-				awardRows.push([p.name ?? `${p.firstName} ${p.lastName}`, a.type]);
+				awardRows.push([
+					p.name ?? `${p.firstName} ${p.lastName}`,
+					awardText(a),
+				]);
 			}
 		}
 		const awardsDoc: any = await idb.merged.awards.get(season);

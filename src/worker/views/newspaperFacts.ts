@@ -142,7 +142,12 @@ export const honorsBefore = (
 			out.titles += 1;
 		} else if (a.type === "All-Star") {
 			out.allStar += 1;
-		} else if (a.group === undefined && a.numTeams === undefined) {
+		} else if (
+			a.group === undefined &&
+			a.numTeams === undefined &&
+			// (the runners-up in the voting have the award too)
+			(a.rank === undefined || a.rank === 1)
+		) {
 			if (name === "Most Valuable Player") {
 				out.mvp += 1;
 			} else if (name === "Defensive Player of the Year") {

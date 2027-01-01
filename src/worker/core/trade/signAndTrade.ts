@@ -6,7 +6,8 @@ import { idb } from "../../db/index.ts";
 import { g } from "../../util/index.ts";
 import { featureOn } from "../../util/nativeFeatures.ts";
 import { contractNegotiation, player } from "../index.ts";
-import { getContractDemand, getContractSummary } from "../contract/index.ts";
+import { getContractDemand } from "../contract/index.ts";
+import { getPriorSalary } from "../freeAgents/faRealism.ts";
 import get from "./get.ts";
 import updatePlayers from "./updatePlayers.ts";
 
@@ -24,7 +25,7 @@ export const signAndTrade = async (pid: number) => {
 	if (!negotiation || negotiation.tid !== userTid || !p) {
 		return "He's not one of your players to re-sign.";
 	}
-	const prevAmount = getContractSummary(p)?.amount ?? g.get("minContract");
+	const prevAmount = getPriorSalary(p);
 	const demand = getContractDemand(p);
 	const mood = await player.moodInfo(p, userTid, {
 		contractAmount: demand.amount,

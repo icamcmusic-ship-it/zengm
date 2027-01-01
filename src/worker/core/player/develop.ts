@@ -13,6 +13,7 @@ import {
 } from "./developSeason.ts";
 import ovr from "./ovr.ts";
 import pos from "./pos.ts";
+import { rawHeight } from "./rawHeight.ts";
 import { refreshSkills } from "./skills.ts";
 import { g, helpers } from "../../util/index.ts";
 import type {
@@ -440,7 +441,7 @@ const develop = async (
 				// (posaudit: and his listed height, for the height gates)
 				const listedInches =
 					typeof (p as { hgt?: unknown }).hgt === "number"
-						? ((p as { hgt?: unknown }).hgt as number)
+						? rawHeight((p as { hgt?: unknown }).hgt as number)
 						: undefined;
 				ratings.pos = newPlayer
 					? pos(ratings, undefined, {

@@ -165,7 +165,7 @@ const getKey = async () => {
 	// The playoff format (series lengths, reseeding) changes the odds too
 	const formatKey = `${g.get("numGamesPlayoffSeries", "current").join(",")}|${!!g.get("playoffsReseed")}`;
 
-	return `${season}|${g.get("phase")}|${schedule.length}|${playoffKey}|${rosterHash}|${formatKey}`;
+	return `${g.get("lid")}|${season}|${g.get("phase")}|${schedule.length}|${playoffKey}|${rosterHash}|${formatKey}`;
 };
 
 // Cached until a game day, a roster move or an injury changes things

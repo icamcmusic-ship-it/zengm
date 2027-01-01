@@ -130,9 +130,17 @@ export default defineView({
 					});
 				}
 			} else {
-				draftedRaw = (
-					await idb.cache.players.indexGetAll("playersByTid", [0, Infinity])
-				).filter((p) => p.draft.year === g.get("season"));
+				// (picks stashed overseas are not on a roster)
+				draftedRaw = [
+					...(await idb.cache.players.indexGetAll("playersByTid", [
+						0,
+						Infinity,
+					])),
+					...(await idb.cache.players.indexGetAll(
+						"playersByTid",
+						PLAYER.STASHED,
+					)),
+				].filter((p) => p.draft.year === g.get("season"));
 				draftedRaw.sort(
 					(a, b) =>
 						100 * a.draft.round +

@@ -94,6 +94,8 @@ const toFreeAgent = (
 		endContractBeforeNewSeason(p, currentContract, newSeason);
 	}
 	p.tid = PLAYER.FREE_AGENT;
+	delete p.twoWay;
+	delete p.hardship;
 };
 
 // For repeat season, a player on a team has the same contract as when the repeated season started, with the same number of seasons remaining. Usually that's his current contract extended by a season. But if he signed a different contract (like re-signing at a new amount), that's replaced.

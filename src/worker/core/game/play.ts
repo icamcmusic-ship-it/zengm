@@ -321,8 +321,13 @@ const play = async (
 			await college.afterGames(results, dayOver);
 		}
 
-		// Coaching audit S1: AI in-season head coach firings at the All-Star break checkpoint (staff/index.ts midseasonHotSeat)
-		if (__SPORT === "basketball" && g.get("phase") === PHASE.REGULAR_SEASON) {
+		// Coaching audit S1: AI in-season head coach firings at the All-Star break checkpoint (staff/index.ts midseasonHotSeat). The
+		// default All-Star break is after the trade deadline
+		if (
+			__SPORT === "basketball" &&
+			(g.get("phase") === PHASE.REGULAR_SEASON ||
+				g.get("phase") === PHASE.AFTER_TRADE_DEADLINE)
+		) {
 			await staff.midseasonHotSeat();
 		}
 

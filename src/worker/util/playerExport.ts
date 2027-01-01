@@ -22,6 +22,7 @@ import {
 } from "../../common/playerExport.ts";
 import { PLAYER_GAME_STATS } from "../../common/constants.ts";
 import { getCols } from "../../common/getCols.ts";
+import { formatPlayerAwardName } from "../../common/awards.ts";
 import getWinner from "../../common/getWinner.ts";
 import { processPlayerStats } from "./processPlayerStats.ts";
 import { ratingsKeysForView } from "../core/player/expandedRatings.ts";
@@ -30,6 +31,13 @@ import { getPlayer } from "../views/player.ts";
 import { g } from "./index.ts";
 import { getTraitViewContext, getTraitsForView } from "./playerTraitsView.ts";
 import { getPreDraftSchool } from "../../common/preDraft.ts";
+
+// (awards from the award settings have a name, no type)
+const awardText = (award: any) =>
+	formatPlayerAwardName(award, {
+		groupPrefix: award.groupPrefix,
+		includeIndividualRank: true,
+	});
 
 const SUMMARY_STATS = Object.values(PLAYER_SUMMARY)[0]?.stats ?? [];
 
@@ -343,10 +351,7 @@ export const getPlayersForExport = async ({
 				section: "Awards",
 				title: "Awards",
 				cols: ["Year", "Award"],
-				rows: p.awards.map((a: any) => [
-					a.season,
-					`${a.groupPrefix ? `${a.groupPrefix} ` : ""}${a.type}`,
-				]),
+				rows: p.awards.map((a: any) => [a.season, awardText(a)]),
 			});
 		}
 
@@ -428,8 +433,7 @@ export const getPlayersForExport = async ({
 			seasonStats: pickStats(statsRow as any),
 			careerStats: pickStats(p.careerStats as any),
 			awards: p.awards.map(
-				(award: any) =>
-					`${award.season} ${award.groupPrefix ? `${award.groupPrefix} ` : ""}${award.type}`,
+				(award: any) => `${award.season} ${awardText(award)}`,
 			),
 			preDraft: lastPreDraft
 				? {

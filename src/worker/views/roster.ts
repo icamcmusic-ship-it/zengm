@@ -362,7 +362,8 @@ export default defineView({
 						inputs.tid === g.get("userTid") &&
 						(g.get("phase") !== PHASE.PLAYOFFS ||
 							(g.get("phase") === PHASE.PLAYOFFS &&
-								players.length > g.get("minRosterSize"))) &&
+								getRosterCount(playersAll, inputs.tid) >
+									g.get("minRosterSize"))) &&
 						!g.get("gameOver") &&
 						!g.get("otherTeamsWantToHire") &&
 						g.get("phase") !== PHASE.FANTASY_DRAFT &&

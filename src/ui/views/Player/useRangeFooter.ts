@@ -141,7 +141,7 @@ export const useRangeFooter = (pid: number, playerStats: PlayerStats) => {
 				!seasons.includes(state.seasonRange[1])
 			) {
 				// If loading/open in an invalid state, set to valid state
-				const newSeasonRange: [number, number] = [0, 0];
+				const newSeasonRange: [number, number] = [...state.seasonRange];
 				if (!seasons.includes(state.seasonRange[0])) {
 					newSeasonRange[0] = seasons[0]!;
 				}

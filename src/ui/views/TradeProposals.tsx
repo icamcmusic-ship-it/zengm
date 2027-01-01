@@ -186,7 +186,7 @@ const TradeProposals = ({ offers, seed }: View<"tradeProposals">) => {
 					challengeNoRatings={challengeNoRatings}
 					handleNegotiate={handleNegotiate}
 					handleRemove={(i) => {
-						const tid = offers[i]!.tid;
+						const tid = filteredOffers[i]!.tid;
 						setRemovedTids((prevTids) => [...prevTids, tid]);
 					}}
 					offers={filteredOffers}

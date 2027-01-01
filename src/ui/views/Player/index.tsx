@@ -451,6 +451,7 @@ const Player2 = ({
 					<HideableSection title="Injuries">
 						<Injuries injuries={player.injuries} showRatings={showRatings} />
 						<InjuryHealth
+							key={player.pid}
 							info={player.healthInfo}
 							injury={player.injury}
 							pid={player.pid}

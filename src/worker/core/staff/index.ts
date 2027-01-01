@@ -1261,7 +1261,8 @@ export const midseasonHotSeat = async () => {
 		!coachSystemsEnabled() ||
 		!coachMarketOn() ||
 		isCollege() ||
-		g.get("phase") !== PHASE.REGULAR_SEASON
+		(g.get("phase") !== PHASE.REGULAR_SEASON &&
+			g.get("phase") !== PHASE.AFTER_TRADE_DEADLINE)
 	) {
 		return 0;
 	}

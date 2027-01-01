@@ -2,6 +2,7 @@ import { PHASE, PLAYER } from "../../../common/constants.ts";
 import { idb } from "../../db/index.ts";
 import { g } from "../../util/index.ts";
 import type { TradeTeams } from "../../../common/types.ts";
+import { countsTowardRoster } from "../team/rosterCount.ts";
 
 // Roster limits for AI trades. A trade that leaves a team over the maximum makes the next day's roster check release its
 // lowest value players, whose contracts become dead money, so AI teams don't make such trades. During the season the
@@ -42,17 +43,28 @@ export const rosterLimitProblem = ({
 	}
 };
 
-// Players on the active roster (rights to stashed players abroad are not on it, two-way players don't take a roster spot)
+// Players on the active roster (rights to stashed players abroad are not on it, two-way players and an AI team's hardship signings
+// don't take a roster spot)
 export const getRosterCount = async (tid: number) =>
-	(await idb.cache.players.indexGetAll("playersByTid", tid)).filter(
-		(p) => !p.twoWay,
+	(await idb.cache.players.indexGetAll("playersByTid", tid)).filter((p) =>
+		countsTowardRoster(p, tid),
 	).length;
 
-const countOnRoster = async (pids: number[]) => {
+// How many of these players take (type "in") or free up (type "out") a roster spot on team tid. They differ for a hardship signing: he
+// doesn't count against his own AI team, but does against the team that gets him
+export const countRosterSpots = async (
+	pids: number[],
+	tid: number,
+	type: "in" | "out",
+) => {
 	let count = 0;
 	for (const pid of pids) {
 		const p = await idb.cache.players.get(pid);
-		if (p && p.tid !== PLAYER.STASHED && !p.twoWay) {
+		if (
+			p &&
+			p.tid !== PLAYER.STASHED &&
+			(type === "in" ? !p.twoWay : countsTowardRoster(p, tid))
+		) {
 			count += 1;
 		}
 	}
@@ -81,12 +93,15 @@ export const getRosterLimitProblem = async (flows: RosterFlow[]) => {
 export const tradeRosterFlows = async (
 	teams: TradeTeams,
 ): Promise<[RosterFlow, RosterFlow]> => {
-	const out0 = await countOnRoster(teams[0].pids);
-	const out1 = await countOnRoster(teams[1].pids);
-	return [
-		{ tid: teams[0].tid, playersIn: out1, playersOut: out0 },
-		{ tid: teams[1].tid, playersIn: out0, playersOut: out1 },
-	];
+	const getFlow = async (i: 0 | 1): Promise<RosterFlow> => {
+		const { tid, pids } = teams[i];
+		return {
+			tid,
+			playersIn: await countRosterSpots(teams[i === 0 ? 1 : 0].pids, tid, "in"),
+			playersOut: await countRosterSpots(pids, tid, "out"),
+		};
+	};
+	return [await getFlow(0), await getFlow(1)];
 };
 
 // For a 2-team trade

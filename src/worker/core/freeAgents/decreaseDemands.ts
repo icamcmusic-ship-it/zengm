@@ -54,7 +54,10 @@ export const getDemandMarket = async (freeAgents: Player[]) => {
 		if (t.disabled) {
 			continue;
 		}
-		const roster = await idb.cache.players.indexGetAll("playersByTid", t.tid);
+		// (two-way players don't take a roster spot)
+		const roster = (
+			await idb.cache.players.indexGetAll("playersByTid", t.tid)
+		).filter((p) => !p.twoWay);
 		const values = roster.map((p) => p.value).sort((a, b) => b - a);
 		const index = Math.min(values.length, minRosterSize) - 1;
 		if (index >= 0) {

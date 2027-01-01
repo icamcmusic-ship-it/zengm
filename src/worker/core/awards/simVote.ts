@@ -1,6 +1,6 @@
 // Simulated media vote for a season's awards (League extras: Award Vote, basketball). Built from processAwards' output so
 // the candidates and scores are exactly the ones BBGM decides awards with. See common/awardVote.
-import { awardActive } from "./trackingAwards.ts";
+import { awardActive, awardMinGpFrac } from "./trackingAwards.ts";
 import {
 	simulateVote,
 	type SimVote,
@@ -100,8 +100,17 @@ export const voteInputs = async ({
 			pids = teams.flat();
 			// Near misses, for awards without eligibility filters
 			if (!award.rookie && !award.bench && !award.mip) {
+				// (processAwards leaves players who missed too many games out of the teams, but still scores them)
+				const minGpFrac = awardMinGpFrac(award);
 				const extra = players
 					.filter((p) => !pids.includes(p.pid))
+					.filter((p) => {
+						const cs = p.currentStats.regularSeason;
+						return (
+							minGpFrac === 0 ||
+							(cs !== undefined && cs.gp >= minGpFrac * cs.teamGp - 1e-9)
+						);
+					})
 					.filter((p) => Number.isFinite(p.scores[award.shortName]))
 					.sort(
 						(a, b) => b.scores[award.shortName]! - a.scores[award.shortName]!,

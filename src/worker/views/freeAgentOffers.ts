@@ -6,6 +6,7 @@ import { AGENT_STYLES, BIRD_TIERS } from "../../common/faRealism.ts";
 import { orderBy, last } from "../../common/utils.ts";
 import type { Player } from "../../common/types.ts";
 import { getContractDemand } from "../core/contract/index.ts";
+import { player } from "../core/index.ts";
 import {
 	agentsOn,
 	faRealismOn,
@@ -26,8 +27,12 @@ const row = (p: Player) => {
 		pid: p.pid,
 		name: `${p.firstName} ${p.lastName}`,
 		age: season - p.born.year,
-		ovr: ratings.ovr,
-		pot: ratings.pot,
+		...(g.get("challengeNoRatings")
+			? {}
+			: {
+					ovr: player.fuzzRating(ratings.ovr, ratings.fuzz),
+					pot: player.fuzzRating(ratings.pot, ratings.fuzz),
+				}),
 		pos: ratings.pos,
 		ask: demand.amount / 1000,
 		exp: demand.exp,
@@ -99,7 +104,7 @@ export default defineView({
 
 		return {
 			offerSheets,
-			yours: orderBy(yours, "ovr", "desc"),
+			yours: orderBy(yours, (p) => p.ovr ?? 0, "desc"),
 			market,
 			offerSheetDays: OFFER_SHEET_DAYS,
 			phase: g.get("phase"),

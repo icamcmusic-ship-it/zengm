@@ -18,8 +18,11 @@ export const BUYOUT_GIVEBACK = 0.15;
 const DAILY_CHANCE = 0.12;
 const MIN_AGE = 30;
 
+// (his season's market only: in free agency after the season, any team can bid for him)
 export const isBuyoutPlayer = (p: Pick<Player, "buyout">) =>
-	p.buyout !== undefined && p.buyout.season === g.get("season");
+	p.buyout !== undefined &&
+	p.buyout.season === g.get("season") &&
+	g.get("phase") <= PHASE.PLAYOFFS;
 
 export const buyoutPass = async () => {
 	if (!buyoutsOn() || g.get("phase") !== PHASE.AFTER_TRADE_DEADLINE) {
@@ -44,7 +47,10 @@ export const buyoutPass = async () => {
 		if (t.disabled || userRunsTeam(t.tid) || t.strategy !== "rebuilding") {
 			continue;
 		}
-		const roster = await idb.cache.players.indexGetAll("playersByTid", t.tid);
+		// (two-way players don't count toward the roster limits)
+		const roster = (
+			await idb.cache.players.indexGetAll("playersByTid", t.tid)
+		).filter((p) => !p.twoWay);
 		if (roster.length <= g.get("minRosterSize")) {
 			continue;
 		}
@@ -53,7 +59,6 @@ export const buyoutPass = async () => {
 			const contract = getCurrentContract(p);
 			return (
 				contract &&
-				!p.twoWay &&
 				season - p.born.year >= MIN_AGE &&
 				contract.amounts.at(-1)! >= 2 * minContract &&
 				contract.start + contract.amounts.length - 1 <= season + 1 &&

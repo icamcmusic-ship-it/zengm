@@ -474,6 +474,11 @@ const Staff = ({
 		const c = pending.candidate;
 		const old = pending.replace;
 		const o = c.outlook;
+		// What he is paid with the offer above his asking price (like the worker, core/staff/market.ts)
+		const salary =
+			market && premium > 0
+				? Math.round((c.demand * (1 + premium)) / 10) * 10
+				: c.demand;
 		return {
 			title: old ? `Replace ${old.name} with ${c.name}?` : `Hire ${c.name}?`,
 			ok: old ? `Fire ${old.name} and hire ${c.name}` : `Hire ${c.name}`,
@@ -512,9 +517,9 @@ const Staff = ({
 						<li>
 							{c.name} becomes your {roleNoun(pending.role)} on a{" "}
 							<b>
-								{years}-season contract at {formatSalary(c.demand)} per season
+								{years}-season contract at {formatSalary(salary)} per season
 							</b>{" "}
-							({formatSalary(c.demand * years)} in all), paid as a coaching
+							({formatSalary(salary * years)} in all), paid as a coaching
 							expense, not against the salary cap.
 						</li>
 						{old ? (

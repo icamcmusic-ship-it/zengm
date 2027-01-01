@@ -57,6 +57,7 @@ import {
 	UNTOUCHABLE_VALUE_FACTOR,
 } from "../../../common/untouchables.ts";
 import { featureOn } from "../../util/nativeFeatures.ts";
+import { countsTowardRoster } from "./rosterCount.ts";
 
 type Asset =
 	| {
@@ -1930,8 +1931,13 @@ const getRosterSpotCost = async (
 	const maxRosterSize = g.get("maxRosterSize");
 	const roster = (
 		await idb.cache.players.indexGetAll("playersByTid", tid)
-	).filter((p) => !pidsRemove.includes(p.pid));
-	const values = roster.map((p) => p.value);
+	).filter((p) => countsTowardRoster(p, tid));
+	// (two-way players and hardship signings don't take a roster spot)
+	const numBefore = roster.length;
+	const values = roster
+		.filter((p) => !pidsRemove.includes(p.pid))
+		.map((p) => p.value);
+	const numOutgoing = numBefore - values.length;
 	let numIncoming = 0;
 	for (const pid of pidsAdd) {
 		const p = await idb.cache.players.get(pid);
@@ -1941,11 +1947,11 @@ const getRosterSpotCost = async (
 		}
 	}
 	const numCut = values.length - maxRosterSize;
-	if (numCut <= 0 || numIncoming <= pidsRemove.length) {
+	if (numCut <= 0 || numIncoming <= numOutgoing) {
 		return 0;
 	}
 	// Only the cuts this trade causes (a roster already over the limit isn't this trade's fault)
-	const numCutByTrade = Math.min(numCut, numIncoming - pidsRemove.length);
+	const numCutByTrade = Math.min(numCut, numIncoming - numOutgoing);
 	values.sort((a, b) => a - b);
 	let cost = 0;
 	for (const value of values.slice(0, numCutByTrade)) {

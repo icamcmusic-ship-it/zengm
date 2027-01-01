@@ -1693,8 +1693,9 @@ const migrate = async ({
 					.openCursor(IDBKeyRange.bound([t.tid], [t.tid, []]), "prev");
 				const teamSeason = cursor2?.value;
 
-				t.pop = teamSeason?.pop ?? 1;
-				t.stadiumCapacity = teamSeason?.pop ?? DEFAULT_STADIUM_CAPACITY;
+				t.pop ??= teamSeason?.pop ?? 1;
+				t.stadiumCapacity ??=
+					teamSeason?.stadiumCapacity ?? DEFAULT_STADIUM_CAPACITY;
 				await cursor.update(t);
 			}
 		}

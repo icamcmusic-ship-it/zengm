@@ -1041,6 +1041,13 @@ const deleteOldData = async (options: {
 	pageCache?: boolean;
 	wrappedCache?: boolean;
 }) => {
+	if (lock.get("gameSim") || lock.get("newPhase")) {
+		return "Wait until the games or the phase change in progress are finished.";
+	}
+
+	// The data is deleted in the database and the cache is loaded from it again below, so changes only in the cache would be lost
+	await idb.cache.flush();
+
 	const tx = idb.league.transaction(
 		[
 			"allStars",

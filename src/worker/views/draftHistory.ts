@@ -97,11 +97,16 @@ export default defineView({
 		} as const);
 
 		const playersRaw = await idb.merged.players.getAll(
-			g.get("season") === inputs.season
-				? // This is guaranteed to work (ignoring God Mode) because no player this season has had a chance to die or retire
-					{ tid: [PLAYER.FREE_AGENT, Infinity] }
-				: { draftYear: inputs.season },
-			{ filter: (p) => p.draft.year === inputs.season },
+			{ draftYear: inputs.season },
+			// This season's class: drafted players and free agents, including ones stashed overseas, but not prospects still in the draft
+			// pool (ignoring God Mode, nobody in it has had a chance to die or retire)
+			{
+				filter: (p) =>
+					p.draft.year === inputs.season &&
+					(g.get("season") !== inputs.season ||
+						p.tid >= PLAYER.FREE_AGENT ||
+						p.tid === PLAYER.STASHED),
+			},
 		);
 		// Frozen pre-draft ranks of the class (undefined when the setting is off, or for classes with no snapshot or scout grades)
 		const preDraftRanks = await getPreDraftRanks(inputs.season, playersRaw);

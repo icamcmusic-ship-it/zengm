@@ -279,6 +279,7 @@ const updatePlayoffSeries = async (
 									seed: matchupTeam.seed,
 									won: 0,
 									pts: undefined,
+									sPts: undefined,
 									pendingPlayIn: undefined,
 								};
 							}

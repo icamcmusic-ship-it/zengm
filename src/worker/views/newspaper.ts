@@ -1048,6 +1048,7 @@ export const getNewsFacts = async (
 					(a) =>
 						"shortName" in a &&
 						a.shortName === "MVP" &&
+						a.rank === 1 &&
 						!("group" in a && a.group),
 				).length,
 				allStars: p.awards.filter((a) => a.type === "All-Star").length,

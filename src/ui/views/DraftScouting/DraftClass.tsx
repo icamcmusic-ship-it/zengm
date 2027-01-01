@@ -510,6 +510,7 @@ const DraftClass = ({
 						}}
 						onDone={async (output) => {
 							if (output instanceof Error) {
+								setStatus(undefined);
 								return;
 							}
 

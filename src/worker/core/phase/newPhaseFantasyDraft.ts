@@ -37,6 +37,17 @@ const newPhaseFantasyDraft = async (
 	for (const p of players) {
 		p.tid = PLAYER.UNDRAFTED;
 
+		// Rights, offers and special contracts end, like when signing (player/sign.ts)
+		delete p.capHold;
+		delete p.rfa;
+		delete p.faOffers;
+		delete p.twoWay;
+		delete p.hardship;
+		const contract = p.contracts.at(-1);
+		if (contract?.twoWay) {
+			delete contract.twoWay;
+		}
+
 		// Delete empty stats row in preseason
 		if (g.get("phase") === PHASE.PRESEASON) {
 			const lastStats = p.stats.at(-1);
@@ -51,13 +62,15 @@ const newPhaseFantasyDraft = async (
 	}
 	await idb.cache.players.putAll(players);
 
-	// Return traded draft picks to original teams
+	// Return traded draft picks to original teams, without the protections and swaps from those trades
 	const draftPicks = (await idb.cache.draftPicks.getAll()).filter(
-		(dp) => dp.tid !== dp.originalTid,
+		(dp) => dp.tid !== dp.originalTid || dp.protection || dp.swap,
 	);
 
 	for (const dp of draftPicks) {
 		dp.tid = dp.originalTid;
+		delete dp.protection;
+		delete dp.swap;
 	}
 	await idb.cache.draftPicks.putAll(draftPicks);
 

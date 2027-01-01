@@ -62,7 +62,7 @@ const useSeasonsFreeAgents = () => {
 		if (freeAgencySeason >= -10 && freeAgencySeason < 10) {
 			label = `${freeAgencySeason}-${freeAgencySeason + 1}`;
 		} else {
-			label = `${freeAgencySeason}-${String((freeAgencySeason + 1) % 100).padStart(2)}`;
+			label = `${freeAgencySeason}-${String((freeAgencySeason + 1) % 100).padStart(2, "0")}`;
 		}
 
 		return {

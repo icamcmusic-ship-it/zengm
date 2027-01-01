@@ -306,7 +306,7 @@ const processGameAttributes = async (
 	}
 
 	const prevAllStarType = g.get("allStarType");
-	if (info.draftType !== undefined && info.allStarType !== prevAllStarType) {
+	if (info.allStarType !== undefined && info.allStarType !== prevAllStarType) {
 		if (info.allStarType === "draft") {
 			texts.push("All-Star teams will now be selected by a draft.");
 		} else if (info.allStarType === "byConf") {

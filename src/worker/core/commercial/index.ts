@@ -31,7 +31,6 @@ import { idb } from "../../db/index.ts";
 import { g, helpers, local, logEvent, toUI } from "../../util/index.ts";
 import { featureOn, featureOption } from "../../util/nativeFeatures.ts";
 import getLevelLastThree from "../finances/getLevelLastThree.ts";
-import { getFacilitiesBonus } from "../ownerOffice/index.ts";
 import { resetOwnerProfile } from "../ownerOffice/owner.ts";
 import { gmDealStyle } from "../gm/finance.ts";
 
@@ -102,10 +101,8 @@ const fairValues = async (tid: number) => {
 		}),
 	);
 	const star = own ? 0.7 * own.hype + 0.3 * market : 0.5;
-	const t = await idb.cache.teams.get(tid);
-	const facilitiesLevel =
-		(await getLevelLastThree("facilities", { tid })) +
-		(t ? getFacilitiesBonus(t) : 0);
+	// (includes the bonus from a finished facilities project)
+	const facilitiesLevel = await getLevelLastThree("facilities", { tid });
 	const facilities = (facilitiesLevel - 1) / (MAX_LEVEL - 1);
 	const out = {} as Record<DealKind, number>;
 	for (const kind of DEAL_KINDS) {

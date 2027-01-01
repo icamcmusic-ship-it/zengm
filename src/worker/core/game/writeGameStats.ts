@@ -761,7 +761,8 @@ const writeGameStats = async (
 		}
 
 		clutchPlay.text += ` in ${
-			results.team[indTeam].stat.pts.toString().charAt(0) === "8" ? "an" : "a"
+			// (the score as shown, winner first: "an 85-80", "a 110-85")
+			score.startsWith("8") ? "an" : "a"
 		} <a href="${helpers.leagueUrl([
 			"game_log",
 			allStarGame
@@ -808,7 +809,7 @@ const writeGameStats = async (
 			allStars.gid = results.gid;
 			allStars.score = [results.team[0].stat.pts, results.team[1].stat.pts];
 			if (results.team[0].stat.sPts !== undefined) {
-				allStars.sPts = [results.team[0].stat.sPts, results.team[0].stat.sPts];
+				allStars.sPts = [results.team[0].stat.sPts, results.team[1].stat.sPts];
 			}
 			allStars.overtimes = results.overtimes;
 			await idb.cache.allStars.put(allStars);

@@ -555,7 +555,11 @@ export const processTeam = async (
 				age: p2.age,
 			});
 			// League discipline (technicalFouls setting): his technicals this regular season, for "his 9th technical of the season"
-			if (g.get("technicalFouls") && g.get("phase") === PHASE.REGULAR_SEASON) {
+			if (
+				g.get("technicalFouls") &&
+				(g.get("phase") === PHASE.REGULAR_SEASON ||
+					g.get("phase") === PHASE.AFTER_TRADE_DEADLINE)
+			) {
 				(p2 as any).pbpRatings.stf =
 					p.discipline?.season === g.get("season") ? p.discipline.tf : 0;
 			}

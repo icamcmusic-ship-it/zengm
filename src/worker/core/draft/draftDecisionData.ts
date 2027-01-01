@@ -243,7 +243,8 @@ export const buildTeamDraftContext = async ({
 		youngCore,
 		teamSkills,
 		strategy: t?.strategy,
-		rosterSize: teamPlayers.length,
+		// (two-way players don't take a roster spot)
+		rosterSize: teamPlayers.filter((p) => !p.twoWay).length,
 		maxRosterSize: g.get("maxRosterSize"),
 		gm: weights
 			? {
