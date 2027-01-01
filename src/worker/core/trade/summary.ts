@@ -22,7 +22,8 @@ import { pickTradeDisabledPlayerException } from "../contract/capExceptions.ts";
 import { PHASE_TEXT } from "../../../common/constants.ts";
 import { reacquireBanUntil } from "./isUntradable.ts";
 import { pickTradeException } from "./tradeExceptions.ts";
-import { rosterLimitsInSeason } from "./rosterLimits.ts";
+import { getRosterCount, rosterLimitsInSeason } from "./rosterLimits.ts";
+import { countsTowardRoster } from "../team/rosterCount.ts";
 
 // Sign-and-Trade (League Extras): base year compensation. A player re-signed to be traded counts, in the trade's salary matching
 // for the team sending him, as the larger of his previous salary and half his new one. Thousands
@@ -91,6 +92,8 @@ const summary = async (teams: TradeTeams): Promise<TradeSummary> => {
 	};
 
 	// Calculate properties of the trade
+	// Crosswise, like ovrBefore/ovrAfter (the UI reads them from the other side's summary): playersAfter[0] is teams[1]'s roster after
+	// the trade, playersAfter[1] is teams[0]'s
 	const playersAfter: [Player[], Player[]] = [[], []];
 	// Outgoing salary as it counts for salary matching (sign-and-trade), and notes per team
 	const matchingOut: [number, number] = [0, 0];
@@ -339,12 +342,12 @@ const summary = async (teams: TradeTeams): Promise<TradeSummary> => {
 		const inSeason = rosterLimitsInSeason(g.get("phase"));
 		const maxRosterSize = g.get("maxRosterSize");
 		for (const j of [0, 1] as const) {
-			const rosterBefore = (
-				await idb.cache.players.indexGetAll("playersByTid", tids[j])
-			).length;
 			// (rights to stashed players abroad aren't on the roster, before or after)
-			// (two-way players don't take a roster spot)
-			const rosterAfter = playersAfter[j].filter((p) => !p.twoWay).length;
+			// (two-way players and an AI team's hardship signings don't take a roster spot, before or after)
+			const rosterBefore = await getRosterCount(tids[j]);
+			const rosterAfter = playersAfter[j === 0 ? 1 : 0].filter((p) =>
+				countsTowardRoster(p, tids[j]),
+			).length;
 			if (!inSeason || rosterAfter <= maxRosterSize) {
 				continue;
 			}

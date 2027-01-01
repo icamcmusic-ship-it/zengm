@@ -44,7 +44,10 @@ export const buyoutPass = async () => {
 		if (t.disabled || userRunsTeam(t.tid) || t.strategy !== "rebuilding") {
 			continue;
 		}
-		const roster = await idb.cache.players.indexGetAll("playersByTid", t.tid);
+		// (two-way players don't count toward the roster limits)
+		const roster = (
+			await idb.cache.players.indexGetAll("playersByTid", t.tid)
+		).filter((p) => !p.twoWay);
 		if (roster.length <= g.get("minRosterSize")) {
 			continue;
 		}
@@ -53,7 +56,6 @@ export const buyoutPass = async () => {
 			const contract = getCurrentContract(p);
 			return (
 				contract &&
-				!p.twoWay &&
 				season - p.born.year >= MIN_AGE &&
 				contract.amounts.at(-1)! >= 2 * minContract &&
 				contract.start + contract.amounts.length - 1 <= season + 1 &&

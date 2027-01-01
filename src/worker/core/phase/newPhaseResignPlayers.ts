@@ -57,7 +57,10 @@ const keepVeteranOnMinimum = async (p: Player, payroll: number | undefined) => {
 	const roster = (
 		await idb.cache.players.indexGetAll("playersByTid", p.tid)
 	).filter(
-		(p2) => p2.pid !== p.pid && getContractSummaryOrThrow(p2).exp > season,
+		(p2) =>
+			p2.pid !== p.pid &&
+			!p2.twoWay &&
+			getContractSummaryOrThrow(p2).exp > season,
 	);
 	if (roster.length >= g.get("maxRosterSize")) {
 		return false;

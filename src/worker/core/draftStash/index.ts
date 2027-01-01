@@ -47,6 +47,7 @@ import { developTraits, getTraitDevelopment } from "../player/traits.ts";
 import { DEFAULT_LEVEL } from "../../../common/budgetLevels.ts";
 import getPayroll from "../team/getPayroll.ts";
 import rosterAutoSort from "../team/rosterAutoSort.ts";
+import { getRosterCount } from "../team/rosterCount.ts";
 import { userRunsTeam } from "../../util/userRunsTeam.ts";
 import { Rng } from "../../../common/ratingsBuilds/rng.ts";
 import { leagueSeed } from "../scoutingReports/input.ts";
@@ -112,7 +113,7 @@ export const getStashBlockedReason = (p: Player) => {
 };
 
 const rosterSize = async (tid: number) =>
-	(await idb.cache.players.indexGetAll("playersByTid", tid)).length;
+	getRosterCount(await idb.cache.players.indexGetAll("playersByTid", tid), tid);
 
 /**
  * The contract and buyout he would get if brought over now.
@@ -414,8 +415,9 @@ export const aiStashAfterDraft = async () => {
 		// Next season's roster: contracts running past this season (expiring ones may leave), and this draft's picks
 		let size = roster.filter(
 			(p2) =>
-				p2.draft.year === season ||
-				(getContractSummary(p2)?.exp ?? season) > season,
+				!p2.twoWay &&
+				(p2.draft.year === season ||
+					(getContractSummary(p2)?.exp ?? season) > season),
 		).length;
 		const bar = await teamRotationOvr(tid, roster);
 		let stashed = 0;
@@ -471,7 +473,7 @@ export const stashFreeAgencyStart = async () => {
 				aiShouldBringOver({
 					ovr: p.ratings.at(-1)!.ovr,
 					teamRotationOvr: await teamRotationOvr(tid, roster),
-					rosterSize: roster.length,
+					rosterSize: getRosterCount(roster, tid),
 					maxRosterSize: g.get("maxRosterSize"),
 					lastChance: stashRightsLapse(p, season),
 				})

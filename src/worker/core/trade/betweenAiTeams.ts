@@ -28,7 +28,11 @@ import {
 	type MultiTeamTrade,
 } from "./multiTeam.ts";
 import get from "./get.ts";
-import { getRosterLimitProblem, tradeRosterProblem } from "./rosterLimits.ts";
+import {
+	countRosterSpots,
+	getRosterLimitProblem,
+	tradeRosterProblem,
+} from "./rosterLimits.ts";
 import getPayrolls from "../team/getPayrolls.ts";
 import getPayroll from "../team/getPayroll.ts";
 import {
@@ -758,11 +762,13 @@ const threeTeamAttempt = async ({
 	// doesn't apply (no 3-team trades then)
 	if (
 		(await getRosterLimitProblem(
-			getTeamFlows(trade).map((flow) => ({
-				tid: flow.tid,
-				playersIn: flow.pidsIn.length,
-				playersOut: flow.pidsOut.length,
-			})),
+			await Promise.all(
+				getTeamFlows(trade).map(async (flow) => ({
+					tid: flow.tid,
+					playersIn: await countRosterSpots(flow.pidsIn, flow.tid, "in"),
+					playersOut: await countRosterSpots(flow.pidsOut, flow.tid, "out"),
+				})),
+			),
 		)) ||
 		!(await parityMultiOk(trade))
 	) {

@@ -22,6 +22,8 @@ import {
 } from "../../../common/draftPickConditions.ts";
 import { featureOn } from "../../util/nativeFeatures.ts";
 import { getNumPicksPerRound } from "./getPickValues.ts";
+import { countsTowardRoster } from "../team/rosterCount.ts";
+import { countRosterSpots } from "./rosterLimits.ts";
 
 // Trades with more than 2 teams (the UI does 3), where any team can send assets to any other team. Processed as one 2-team trade event per pair of teams that exchange something, so all the existing trade pages, transactions and trade summaries keep working.
 
@@ -367,7 +369,8 @@ export const summaryMulti = async (trade: MultiTeamTrade) => {
 			payrollAfter: (payrollBefore + salaryIn - salaryOut) / 1000,
 			ovrBefore: await getTeamOvr(before),
 			ovrAfter: await getTeamOvr(after),
-			rosterAfter: after.length,
+			// (two-way players and an AI team's hardship signings don't take a roster spot)
+			rosterAfter: after.filter((p) => countsTowardRoster(p, flow.tid)).length,
 			receive: await describe(
 				flow.pidsIn,
 				flow.dpidsIn,
@@ -386,9 +389,10 @@ export const summaryMulti = async (trade: MultiTeamTrade) => {
 			payrollBefore,
 			salaryIn,
 			salaryOut,
-			rosterBefore: before.length,
-			playersIn: flow.pidsIn.length,
-			playersOut: flow.pidsOut.length,
+			rosterBefore: before.filter((p) => countsTowardRoster(p, flow.tid))
+				.length,
+			playersIn: await countRosterSpots(flow.pidsIn, flow.tid, "in"),
+			playersOut: await countRosterSpots(flow.pidsOut, flow.tid, "out"),
 			assetsIn: flow.pidsIn.length + flow.dpidsIn.length,
 			assetsOut: flow.pidsOut.length + flow.dpidsOut.length,
 		});

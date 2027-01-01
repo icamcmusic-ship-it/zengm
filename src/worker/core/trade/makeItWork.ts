@@ -22,6 +22,7 @@ import { expandedRatingsApply } from "../player/expandedRatings.ts";
 import { last } from "../../../common/utils.ts";
 import type { ValueChangeCalculator } from "../team/ValueChangeCalculator.ts";
 import {
+	countRosterSpots,
 	getRosterCount,
 	rosterLimitProblem,
 	rosterLimitsInSeason,
@@ -418,12 +419,14 @@ const tryAddAsset = async (
 			{
 				tid: teams[0].tid,
 				before: await getRosterCount(teams[0].tid),
-				out: teams[0].pids.length,
+				out: await countRosterSpots(teams[0].pids, teams[0].tid, "out"),
+				in: await countRosterSpots(teams[1].pids, teams[0].tid, "in"),
 			},
 			{
 				tid: teams[1].tid,
 				before: await getRosterCount(teams[1].tid),
-				out: teams[1].pids.length,
+				out: await countRosterSpots(teams[1].pids, teams[1].tid, "out"),
+				in: await countRosterSpots(teams[0].pids, teams[1].tid, "in"),
 			},
 		] as const;
 		const ok = (i: 0 | 1, extraIn: number, extraOut: number) => {
@@ -431,11 +434,10 @@ const tryAddAsset = async (
 			if (!rosterLimitTids.includes(t.tid)) {
 				return true;
 			}
-			const other = sizes[i === 0 ? 1 : 0];
 			return (
 				rosterLimitProblem({
 					before: t.before,
-					playersIn: other.out + extraIn,
+					playersIn: t.in + extraIn,
 					playersOut: t.out + extraOut,
 					maxRosterSize: g.get("maxRosterSize"),
 					minRosterSize: g.get("minRosterSize"),

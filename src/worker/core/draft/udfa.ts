@@ -53,7 +53,10 @@ export const aiSignUndrafted = async () => {
 		if (signed.size >= UDFA_MAX) {
 			break;
 		}
-		const roster = await idb.cache.players.indexGetAll("playersByTid", t.tid);
+		// (two-way players don't take a roster spot)
+		const roster = (
+			await idb.cache.players.indexGetAll("playersByTid", t.tid)
+		).filter((p) => !p.twoWay);
 		if (roster.length >= g.get("maxRosterSize")) {
 			continue;
 		}
