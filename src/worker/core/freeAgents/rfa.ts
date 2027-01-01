@@ -141,6 +141,10 @@ export const aiMatches = async (
 	if (offer.amount > getPlayerMaxContract(p, true)) {
 		return false;
 	}
+	// (Bird rights don't go over a hard cap, same for the user in decideOfferSheet)
+	if (g.get("salaryCapType") === "hard" && payrollAfter > g.get("salaryCap")) {
+		return false;
+	}
 	if (rank < 3) {
 		return payrollAfter <= SECOND_APRON_FACTOR * g.get("luxuryPayroll");
 	}
@@ -151,7 +155,7 @@ export const aiMatches = async (
 // matched), "pending" leaves him unsigned while the user decides
 export const rfaOfferAccepted = async (
 	p: Player,
-	offer: Pick<FaOffer, "tid" | "amount" | "exp" | "exception">,
+	offer: Pick<FaOffer, "tid" | "amount" | "exp" | "exception" | "terms">,
 ): Promise<"proceed" | "matched" | "pending"> => {
 	if (!p.rfa || !rfaActive(p) || p.rfa.tid === offer.tid) {
 		return "proceed";
@@ -169,6 +173,7 @@ export const rfaOfferAccepted = async (
 			...(offer.exception?.exception
 				? { exception: offer.exception.exception.type }
 				: undefined),
+			...(offer.terms ? { terms: offer.terms } : undefined),
 		};
 		await idb.cache.players.put(p);
 		await logEvent({
@@ -215,7 +220,8 @@ const signSheet = async (
 	await player.sign(
 		p,
 		tid,
-		{ amount: sheet.amount, exp: sheet.exp },
+		// (the price of the terms is in the amount already)
+		{ amount: sheet.amount, exp: sheet.exp, terms: sheet.terms ?? {} },
 		g.get("phase"),
 		exception,
 	);
@@ -302,7 +308,7 @@ export const processOfferSheets = async (final: boolean = false) => {
 };
 
 // End of free agency (before the preseason): pending offer sheets are declined, restricted free agents nobody signed take their
-// qualifying offer (if his team has a roster spot, or it's an AI team, which cuts to the maximum), and cap holds end
+// qualifying offer (if his team has a roster spot, or it's an AI team, which cuts to the maximum, and it fits under a hard cap), and cap holds end
 export const endOfFreeAgency = async () => {
 	await processOfferSheets(true);
 	for (const p of await idb.cache.players.indexGetAll(
@@ -318,7 +324,9 @@ export const endOfFreeAgency = async () => {
 			if (
 				t &&
 				!t.disabled &&
-				(!userRunsTeam(tid) || rosterSize < g.get("maxRosterSize"))
+				(!userRunsTeam(tid) || rosterSize < g.get("maxRosterSize")) &&
+				(g.get("salaryCapType") !== "hard" ||
+					(await team.getPayroll(tid)) + p.rfa.qo <= g.get("salaryCap"))
 			) {
 				const qo = p.rfa.qo;
 				delete p.rfa;

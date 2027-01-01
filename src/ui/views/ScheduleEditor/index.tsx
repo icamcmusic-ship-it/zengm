@@ -651,6 +651,9 @@ const ScheduleEditor = ({
 		}
 	}
 
+	// (the first row isn't always day 1)
+	const dayOfRow = (index: number) => scheduleByDay[index]?.day ?? index + 1;
+
 	const teamsByTid = groupByUnique(teams, "tid");
 
 	const cols = [
@@ -932,15 +935,15 @@ const ScheduleEditor = ({
 								onChange: ({ oldIndex, newIndex }) => {
 									dispatch({
 										type: "dragDay",
-										oldDay: oldIndex + 1,
-										newDay: newIndex + 1,
+										oldDay: dayOfRow(oldIndex),
+										newDay: dayOfRow(newIndex),
 									});
 								},
 								onSwap: (index1, index2) => {
 									dispatch({
 										type: "swapDays",
-										day1: index1 + 1,
-										day2: index2 + 1,
+										day1: dayOfRow(index1),
+										day2: dayOfRow(index2),
 									});
 								},
 							}

@@ -20,6 +20,7 @@ import {
 	type Target,
 } from "../../common/hype/index.ts";
 import { clutchText } from "../../common/hype/util.ts";
+import { getProStats } from "../../common/preDraft.ts";
 import type { Game, Player } from "../../common/types.ts";
 import { player, season as seasonCore, team } from "../core/index.ts";
 import { idb } from "../db/index.ts";
@@ -56,7 +57,10 @@ const toRaw = (
 	name: `${p.firstName} ${p.lastName}`.trim(),
 	tid: p.tid,
 	draft: { year: p.draft.year, round: p.draft.round, pick: p.draft.pick },
-	rows: p.stats.filter((s) => !s.playoffs).map(toRow),
+	// (college and overseas seasons before the draft are not part of his career)
+	rows: getProStats(p)
+		.filter((s) => !s.playoffs)
+		.map(toRow),
 	ovrBySeason: Object.fromEntries(
 		p.ratings.map((r) => [r.season, player.fuzzRating(r.ovr, r.fuzz)]),
 	),
@@ -289,7 +293,9 @@ const loadBase = async (season: number): Promise<Base> => {
 			if (p) {
 				adds.set(
 					pid,
-					p.stats.filter((s) => !s.playoffs && s.season === season).map(toRow),
+					getProStats(p)
+						.filter((s) => !s.playoffs && s.season === season)
+						.map(toRow),
 				);
 			}
 		}

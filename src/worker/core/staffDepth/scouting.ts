@@ -819,8 +819,9 @@ export const runScoutCareers = async () => {
 			);
 			const allStar = p.awards.some(
 				(a: any) =>
-					typeof a.type === "string" &&
-					(a.type === "All-Star" || a.type.startsWith("All-League")),
+					a.type === "All-Star" ||
+					// (awards from the award settings have a name, no type)
+					String(a.type ?? a.name).includes("All-League"),
 			);
 			const verdict = ourGuyVerdict({
 				allStar,

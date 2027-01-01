@@ -4,11 +4,7 @@ import { pickAiContractTerms } from "../contract/options.ts";
 import type { Phase, Player, FlatContractInfo } from "../../../common/types.ts";
 import genJerseyNumber from "./genJerseyNumber.ts";
 import setJerseyNumber from "./setJerseyNumber.ts";
-import {
-	addContract,
-	createContract,
-	getContractSummary,
-} from "../contract/index.ts";
+import { addContract, createContract } from "../contract/index.ts";
 import { getProStats } from "../../../common/preDraft.ts";
 import { getContractStartSeason } from "../../util/getContractStartSeason.ts";
 import type { CapExceptionType } from "../../../common/capExceptions.ts";
@@ -19,7 +15,7 @@ import {
 	newPromise,
 } from "../staff/rolePromise.ts";
 import { userRunsTeam } from "../../util/userRunsTeam.ts";
-import { faRealismOn } from "../freeAgents/faRealism.ts";
+import { faRealismOn, getPriorSalary } from "../freeAgents/faRealism.ts";
 import { applyTermsToAmount } from "../contract/extension.ts";
 
 // Games a newly signed player can't be traded. Stock: 17% of the season (14 for basketball, 3 for football). Trade Restrictions
@@ -54,9 +50,12 @@ const sign = async (
 		p.draft.tid === tid;
 
 	// Trade Restrictions: a re-signing with a big raise is locked longer (read before the new contract replaces the old one)
+	// (an AI team's player is still on his team, the user's is a free agent by now. getContractSummary would give what he asks for)
 	const reSigningWithRaise =
-		p.tid === tid &&
-		contractInput.amount > 1.2 * (getContractSummary(p)?.amount ?? Infinity);
+		(p.tid === tid ||
+			(phase === PHASE.RESIGN_PLAYERS && p.draft.year !== g.get("season"))) &&
+		p.contracts.length > 0 &&
+		contractInput.amount > 1.2 * getPriorSalary(p);
 
 	p.tid = tid;
 	p.numDaysFreeAgent = 0;
@@ -111,7 +110,7 @@ const sign = async (
 		if (!terms && aiTeam) {
 			terms = pickAiContractTerms(p, contractSummary);
 			// Realistic Free Agency: the AI pays for the terms it picks, like the user does (+10% for a team option, the per-season
-			// guarantee premium). Free agent offers price them in already (freeAgents/offers.ts); this is for re-signings (Bird
+			// guarantee premium). Free agent offers price them in already (freeAgents/offers.ts), and pass {} for no terms; this is for re-signings (Bird
 			// rights, so no cap space needed), with a hard cap only when it still fits under the cap
 			if (terms && realism && g.get("salaryCapType") !== "hard") {
 				contractSummary.amount = applyTermsToAmount(
@@ -121,7 +120,7 @@ const sign = async (
 				);
 			}
 		}
-		if (terms) {
+		if (terms && Object.keys(terms).length > 0) {
 			contractSummary.terms = { ...terms };
 		}
 	}

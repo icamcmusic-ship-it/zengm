@@ -460,7 +460,8 @@ export const signOffer = async (p: Player, offer: FaOffer, tid = offer.tid) => {
 	const contract = {
 		amount: offer.amount,
 		exp: offer.exp,
-		...(offer.terms ? { terms: offer.terms } : undefined),
+		// (no terms in the offer: none, rather than letting sign pick some and raise the price of the offer)
+		terms: offer.terms ?? {},
 	};
 	const payroll = await team.getPayroll(tid);
 	// (an old team matching a restricted free agent's offer sheet uses his Bird rights, not cap space or an exception)

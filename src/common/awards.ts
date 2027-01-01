@@ -8,6 +8,28 @@ import type {
 	PlayerStatAttr,
 } from "./types.ts";
 
+// How many times he won an award. Individual awards from the award settings (MVP, DPOY...) have a name and no type, and the top of the
+// voting gets one each (rank 1 is the winner); manually added, All-Star and championship ones have only a type. Conference and division
+// awards don't count
+export const countAwardsWon = (
+	awards: readonly {
+		type?: string;
+		name?: string;
+		rank?: number;
+		numTeams?: number;
+		group?: unknown;
+	}[],
+	type: string,
+) =>
+	awards.filter((a) =>
+		a.type === undefined
+			? a.name === type &&
+				a.numTeams === undefined &&
+				a.group === undefined &&
+				(a.rank === undefined || a.rank === 1)
+			: a.type === type,
+	).length;
+
 export const formatTeamNumber = (rank: number) =>
 	`${helpers.ordinal(rank)} Team`;
 

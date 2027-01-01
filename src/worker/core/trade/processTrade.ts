@@ -192,6 +192,7 @@ const processTrade = async (
 			rosterOrder: number;
 			loadManagement?: true;
 			gamesUntilTradable: number;
+			signAndTrade?: Player["signAndTrade"];
 		}
 	>();
 	type UndoInfoTeams = {
@@ -359,6 +360,7 @@ const processTrade = async (
 				rosterOrder: p.rosterOrder,
 				...(p.loadManagement ? { loadManagement: true as const } : {}),
 				gamesUntilTradable: p.gamesUntilTradable,
+				...(p.signAndTrade ? { signAndTrade: p.signAndTrade } : {}),
 			});
 
 			// Trade Restrictions (League Extras): a player traded in season can't be flipped right away (the offseason lock is in

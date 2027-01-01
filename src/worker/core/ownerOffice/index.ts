@@ -57,10 +57,6 @@ const ensureOffice = (t: Team): OwnerOfficeTeam => {
 	return t.ownerOffice;
 };
 
-// Facilities levels from completed projects, added to the facilities level of the last three seasons (finances.getLevelLastThree)
-export const getFacilitiesBonus = (t: Pick<Team, "ownerOffice">) =>
-	ownerOfficeEnabled() ? (t.ownerOffice?.facilitiesBonus ?? 0) : 0;
-
 // One regular season game's project payment (thousands), recorded in teamSeason.projectExpenses. Caller takes it from cash. An AI
 // team in the red pauses its payments until it has cash again (the project then opens late, see completeProject)
 export const payGame = (t: Team, teamSeason: TeamSeasonWithoutKey) => {

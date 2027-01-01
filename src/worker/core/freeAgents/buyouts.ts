@@ -18,8 +18,11 @@ export const BUYOUT_GIVEBACK = 0.15;
 const DAILY_CHANCE = 0.12;
 const MIN_AGE = 30;
 
+// (his season's market only: in free agency after the season, any team can bid for him)
 export const isBuyoutPlayer = (p: Pick<Player, "buyout">) =>
-	p.buyout !== undefined && p.buyout.season === g.get("season");
+	p.buyout !== undefined &&
+	p.buyout.season === g.get("season") &&
+	g.get("phase") <= PHASE.PLAYOFFS;
 
 export const buyoutPass = async () => {
 	if (!buyoutsOn() || g.get("phase") !== PHASE.AFTER_TRADE_DEADLINE) {

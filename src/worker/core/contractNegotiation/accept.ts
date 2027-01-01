@@ -234,11 +234,25 @@ const accept = async <
 		return "Player is no longer willing to negotiate.";
 	}
 
+	// What signing takes away from a free agent, to give it back on undo (read before an offer sheet or the signing ends his old team's
+	// rights)
+	const rights = helpers.deepCopy({
+		capHold: p.capHold,
+		rfa: p.rfa,
+		faOffers: p.faOffers,
+		rolePromise: p.rolePromise,
+	});
+
 	// Restricted Free Agency (setting): signing another team's restricted free agent is an offer sheet, which it can match
 	if (!dryRun && p.rfa && rfaActive(p) && p.rfa.tid !== tid) {
 		const rfaTid = p.rfa.tid;
 		if (await aiMatches(p, { amount, exp }, rfaTid)) {
-			await player.sign(p, rfaTid, { amount, exp }, actualPhase());
+			await player.sign(
+				p,
+				rfaTid,
+				{ amount, exp, terms: terms ?? {} },
+				actualPhase(),
+			);
 			await idb.cache.players.put(p);
 			await cancel(negotiation.pid);
 			await team.rosterAutoSort(rfaTid);
@@ -316,6 +330,19 @@ const accept = async <
 			if (!p.holdout) {
 				delete p.holdout;
 			}
+			for (const key of [
+				"capHold",
+				"rfa",
+				"faOffers",
+				"rolePromise",
+			] as const) {
+				if (rights[key] === undefined) {
+					delete p[key];
+				} else {
+					Object.assign(p, { [key]: rights[key] });
+				}
+			}
+			delete p.signAndTrade;
 
 			if (phase === PHASE.RESIGN_PLAYERS) {
 				await idb.cache.negotiations.add({

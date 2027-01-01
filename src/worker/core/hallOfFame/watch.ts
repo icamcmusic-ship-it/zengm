@@ -171,7 +171,7 @@ export const seasonFracs = async () => {
 	if (phase < PHASE.REGULAR_SEASON) {
 		return { fracs, default: 0 };
 	}
-	if (phase > PHASE.REGULAR_SEASON) {
+	if (phase > PHASE.AFTER_TRADE_DEADLINE) {
 		return { fracs, default: 1 };
 	}
 	const teamSeasons = await idb.cache.teamSeasons.indexGetAll(

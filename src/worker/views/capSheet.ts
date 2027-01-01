@@ -13,7 +13,7 @@ import {
 import { BIRD_TIERS } from "../../common/faRealism.ts";
 import type { Contract } from "../../common/types.ts";
 import type { RouteParams } from "../../ui/router/types.ts";
-import { team } from "../core/index.ts";
+import { player, team } from "../core/index.ts";
 import {
 	capExceptionsEnabled,
 	getCapExceptionsSummary,
@@ -112,7 +112,9 @@ export default defineView({
 				pid: p.pid,
 				name: `${p.firstName} ${p.lastName}`,
 				age: season - p.born.year,
-				ovr: ratings.ovr,
+				ovr: g.get("challengeNoRatings")
+					? undefined
+					: player.fuzzRating(ratings.ovr, ratings.fuzz),
 				pos: ratings.pos,
 				type: contract.type,
 				amounts: bySeason(contract, seasons),
@@ -155,7 +157,9 @@ export default defineView({
 			});
 		}
 		players.sort(
-			(a, b) => (b.amounts[0] ?? 0) - (a.amounts[0] ?? 0) || b.ovr - a.ovr,
+			(a, b) =>
+				(b.amounts[0] ?? 0) - (a.amounts[0] ?? 0) ||
+				(b.ovr ?? 0) - (a.ovr ?? 0),
 		);
 
 		const deadMoney = [];

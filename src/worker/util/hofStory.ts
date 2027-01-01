@@ -7,6 +7,7 @@ import {
 	type HofTeam,
 } from "../../common/hofStory.ts";
 import { viewOf } from "../../common/archetypes/index.ts";
+import { countAwardsWon } from "../../common/awards.ts";
 import { idb } from "../db/index.ts";
 import g from "./g.ts";
 import { getTeamInfoBySeason } from "./getTeamInfoBySeason.ts";
@@ -139,8 +140,7 @@ export const careerFacts = async (
 	const tidIn = (season: number) =>
 		rows.filter((r) => r.season === season).at(-1)?.tid as number | undefined;
 
-	const count = (type: string) =>
-		p.awards.filter((a) => a.type === type).length;
+	const count = (type: string) => countAwardsWon(p.awards, type);
 	const titles = [];
 	for (const a of p.awards.filter((a) => a.type === "Won Championship")) {
 		const tid = tidIn(a.season);
@@ -418,7 +418,8 @@ const allStarStreakFacts = (p: Player) => {
 	};
 };
 
-export const HOF_STORY_VERSION = 1;
+// 2: MVP, Finals MVP, DPOY and ROY wins are counted
+export const HOF_STORY_VERSION = 2;
 
 type HofStory = NonNullable<Player["hofStory"]>;
 

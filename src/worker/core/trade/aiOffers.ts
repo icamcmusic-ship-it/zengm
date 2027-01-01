@@ -802,6 +802,7 @@ export const requestAiOffers = async (pids: number[], dpids: number[]) => {
 			dpidsAdd: teams[1].dpids,
 			dpidsRemove: teams[0].dpids,
 			tradingPartnerTid: tid,
+			pickConditions: getTradePickConditions(teams),
 		});
 		built.push({ tid, teams, dv });
 	}

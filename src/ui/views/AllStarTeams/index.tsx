@@ -521,4 +521,9 @@ const AllStars = ({
 	);
 };
 
-export default AllStars;
+// Start over in another season, so the progress of one season's draft isn't shown in another's
+const AllStarsOfSeason = (props: View<"allStarTeams">) => (
+	<AllStars key={props.season} {...props} />
+);
+
+export default AllStarsOfSeason;

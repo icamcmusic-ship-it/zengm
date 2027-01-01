@@ -27,7 +27,10 @@ export const isExtensionPhase = (phase = g.get("phase")) =>
 
 // Why a player can't be extended right now, or undefined if he can
 export const getExtensionIneligibleReason = (
-	p: Pick<PlayerWithoutKey, "contracts" | "tid" | "draft" | "holdout">,
+	p: Pick<
+		PlayerWithoutKey,
+		"contracts" | "tid" | "draft" | "holdout" | "twoWay"
+	>,
 	tid: number,
 ): string | undefined => {
 	if (!featureOn("contractExtensions")) {
@@ -42,6 +45,9 @@ export const getExtensionIneligibleReason = (
 	const contract = getCurrentContract(p);
 	if (!contract) {
 		return "He has no contract to extend.";
+	}
+	if (p.twoWay || contract.twoWay) {
+		return "He is on a two-way contract. Convert it to a standard contract first.";
 	}
 	const season = g.get("season");
 	const exp = getContractExp(contract);

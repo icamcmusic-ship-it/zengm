@@ -141,7 +141,6 @@ const genRatings = (
 					100,
 				);
 			}
-			syncExpandedToCompat(ratings);
 		}
 
 		for (const rtg of rtgsDevelopSlow) {
@@ -150,6 +149,11 @@ const genRatings = (
 				0,
 				100,
 			);
+		}
+
+		// (after the slow ones, reb is one of them)
+		if (__SPORT === "basketball" && typeof (ratings as any).pdef === "number") {
+			syncExpandedToCompat(ratings);
 		}
 	}
 

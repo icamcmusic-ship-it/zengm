@@ -2128,6 +2128,7 @@ export type PlayerWithoutKey<PlayerRatings = MinimalPlayerRatings> = {
 			exp: number;
 			deadline: number;
 			exception?: CapExceptionType;
+			terms?: ContractTerms;
 		};
 	};
 	// Offers AI teams made him on his last day on the market (amounts in thousands; mult is his mood price factor for that team)

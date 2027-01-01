@@ -21,6 +21,7 @@ import {
 	getContractExp,
 	getCurrentContract,
 } from "../../../common/contracts.ts";
+import { countAwardsWon } from "../../../common/awards.ts";
 import { getProStats } from "../../../common/preDraft.ts";
 import { Rng } from "../../../common/ratingsBuilds/rng.ts";
 import type { Conditions, Player } from "../../../common/types.ts";
@@ -41,7 +42,7 @@ const pr = (word: "he" | "He" | "his" | "His") =>
 	helpers.pronoun(g.get("gender"), word);
 
 const count = (p: Pick<Player, "awards">, type: string) =>
-	p.awards.filter((a) => a.type === type).length;
+	countAwardsWon(p.awards, type);
 
 export const careerSummary = (
 	p: Pick<

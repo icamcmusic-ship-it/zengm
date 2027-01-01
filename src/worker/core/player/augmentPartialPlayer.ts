@@ -11,6 +11,7 @@ import heightToRating from "./heightToRating.ts";
 import name from "./name.ts";
 import ovr from "./ovr.ts";
 import pos from "./pos.ts";
+import { rawHeight } from "./rawHeight.ts";
 import { refreshSkills } from "./skills.ts";
 import stats from "./stats.ts";
 import { g, helpers } from "../../util/index.ts";
@@ -375,7 +376,9 @@ const augmentPartialPlayer = async (
 			} else {
 				r.pos = pos(r, undefined, {
 					stats: p.stats,
-					...(typeof p.hgt === "number" ? { listedInches: p.hgt } : {}),
+					...(typeof p.hgt === "number"
+						? { listedInches: rawHeight(p.hgt) }
+						: {}),
 				});
 			}
 		}

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import clsx from "clsx";
 import useTitleBar from "../hooks/useTitleBar.tsx";
+import { useLocal } from "../util/local.ts";
 import { helpers } from "../util/helpers.ts";
 import { toWorker } from "../util/toWorker.ts";
 import { showNotification } from "../util/showNotification.ts";
@@ -34,6 +35,7 @@ const CapSheet = ({
 	twoWay,
 	userTeam,
 }: View<"capSheet">) => {
+	const { challengeNoRatings } = useLocal(["challengeNoRatings"]);
 	useTitleBar({
 		title: "Cap Sheet",
 		dropdown: {
@@ -152,7 +154,7 @@ const CapSheet = ({
 						<tr>
 							<th>Player</th>
 							<th>Age</th>
-							<th>Ovr</th>
+							{challengeNoRatings ? null : <th>Ovr</th>}
 							{seasons.map((season) => (
 								<th key={season} className="text-end">
 									{season}
@@ -191,7 +193,7 @@ const CapSheet = ({
 										) : null}
 									</td>
 									<td>{p.age}</td>
-									<td>{p.ovr}</td>
+									{challengeNoRatings ? null : <td>{p.ovr}</td>}
 									{seasons.map((season, i) => {
 										const amount = amounts[i] ?? null;
 										const option =

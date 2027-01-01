@@ -1,4 +1,5 @@
 import useTitleBar from "../hooks/useTitleBar.tsx";
+import { useLocal } from "../util/local.ts";
 import { helpers } from "../util/helpers.ts";
 import { toWorker } from "../util/toWorker.ts";
 import { showNotification } from "../util/showNotification.ts";
@@ -42,6 +43,7 @@ const FreeAgentOffers = ({
 	offersOn,
 	yours,
 }: View<"freeAgentOffers">) => {
+	const { challengeNoRatings } = useLocal(["challengeNoRatings"]);
 	useTitleBar({ title: "Free Agent Offers" });
 	const negotiationModal = useNegotiaionModal();
 
@@ -77,7 +79,7 @@ const FreeAgentOffers = ({
 						<tr>
 							<th>Player</th>
 							<th>Age</th>
-							<th>Ovr</th>
+							{challengeNoRatings ? null : <th>Ovr</th>}
 							<th>Offer sheet</th>
 							<th>Days left</th>
 							<th />
@@ -90,7 +92,7 @@ const FreeAgentOffers = ({
 									<a href={helpers.leagueUrl(["player", p.pid])}>{p.name}</a>
 								</td>
 								<td>{p.age}</td>
-								<td>{p.ovr}</td>
+								{challengeNoRatings ? null : <td>{p.ovr}</td>}
 								<td>
 									{p.sheet.region} {p.sheet.name}: {money(p.sheet.amount)}/yr
 									thru {p.sheet.exp}
@@ -128,7 +130,7 @@ const FreeAgentOffers = ({
 						<tr>
 							<th>Player</th>
 							<th>Age</th>
-							<th>Ovr</th>
+							{challengeNoRatings ? null : <th>Ovr</th>}
 							<th>Asking</th>
 							<th>Rights</th>
 							{offersOn ? <th>Competing offers</th> : null}
@@ -142,7 +144,7 @@ const FreeAgentOffers = ({
 									<a href={helpers.leagueUrl(["player", p.pid])}>{p.name}</a>
 								</td>
 								<td>{p.age}</td>
-								<td>{p.ovr}</td>
+								{challengeNoRatings ? null : <td>{p.ovr}</td>}
 								<td>
 									{money(p.ask)} thru {p.exp}
 								</td>
@@ -200,7 +202,7 @@ const FreeAgentOffers = ({
 								<tr>
 									<th>Player</th>
 									<th>Age</th>
-									<th>Ovr</th>
+									{challengeNoRatings ? null : <th>Ovr</th>}
 									<th>Asking</th>
 									<th>Days</th>
 									<th>Agent</th>
@@ -216,7 +218,7 @@ const FreeAgentOffers = ({
 											</a>
 										</td>
 										<td>{p.age}</td>
-										<td>{p.ovr}</td>
+										{challengeNoRatings ? null : <td>{p.ovr}</td>}
 										<td className="text-nowrap">
 											{money(p.ask)} thru {p.exp}
 										</td>

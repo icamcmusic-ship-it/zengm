@@ -174,6 +174,8 @@ const Playoffs = ({
 						className={clsx("btn", editing ? "btn-primary" : "btn-god-mode")}
 						onClick={async () => {
 							if (!editing) {
+								// (this page may have been opened in another season, or the teams changed since)
+								setTeamsEdited(teamsToEdit);
 								setEditing(true);
 							} else {
 								await toWorker("main", "updatePlayoffTeams", teamsEdited);

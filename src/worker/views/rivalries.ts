@@ -57,7 +57,11 @@ export default defineView({
 		) {
 			return;
 		}
-		if (!updateEvents.has("firstRun") && isBulkSimming()) {
+		if (
+			!updateEvents.has("firstRun") &&
+			inputs.pair === prevInputs?.pair &&
+			isBulkSimming()
+		) {
 			return;
 		}
 

@@ -53,7 +53,15 @@ const DeleteOldData = () => {
 		event.preventDefault();
 		setDeleting(true);
 
-		await toWorker("main", "deleteOldData", state);
+		const error = await toWorker("main", "deleteOldData", state);
+		if (error) {
+			showNotification({
+				type: "error",
+				text: error,
+			});
+			setDeleting(false);
+			return;
+		}
 
 		showNotification({
 			type: "success",

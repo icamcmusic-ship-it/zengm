@@ -76,6 +76,7 @@ const Trade = (props: View<"trade">) => {
 		setState((prevState) => ({
 			...prevState,
 			accepted: false,
+			counterOffers: undefined,
 			explanation: undefined,
 			message: null,
 			prevTeams: undefined,
@@ -176,6 +177,7 @@ const Trade = (props: View<"trade">) => {
 		setState((prevState) => ({
 			...prevState,
 			accepted: false,
+			counterOffers: undefined,
 			explanation: undefined,
 			message: null,
 			prevTeams: undefined,
@@ -202,6 +204,12 @@ const Trade = (props: View<"trade">) => {
 	};
 
 	const handleClickAsk = async () => {
+		// Undo needs the conditions on the picks too, even if there are none, or the ones the AI added would stay
+		const pickConditionsOf = (i: 0 | 1) =>
+			props.summary.teams[i].picks.flatMap((pick) =>
+				pick.condition ? [{ ...pick.condition, dpid: pick.dpid }] : [],
+			);
+
 		let newPrevTeams = [
 			{
 				tid: userTid,
@@ -209,6 +217,7 @@ const Trade = (props: View<"trade">) => {
 				pidsExcluded: props.userPidsExcluded,
 				dpids: props.userDpids,
 				dpidsExcluded: props.userDpidsExcluded,
+				pickConditions: pickConditionsOf(0),
 			},
 			{
 				tid: props.otherTid,
@@ -216,12 +225,14 @@ const Trade = (props: View<"trade">) => {
 				pidsExcluded: props.otherPidsExcluded,
 				dpids: props.otherDpids,
 				dpidsExcluded: props.otherDpidsExcluded,
+				pickConditions: pickConditionsOf(1),
 			},
 		] as TradeTeams | undefined;
 
 		setState((prevState) => ({
 			...prevState,
 			accepted: false,
+			counterOffers: undefined,
 			asking: true,
 			explanation: undefined,
 			message: null,
@@ -251,6 +262,7 @@ const Trade = (props: View<"trade">) => {
 		setState((prevState) => ({
 			...prevState,
 			accepted: false,
+			counterOffers: undefined,
 			explanation: undefined,
 			message: null,
 			prevTeams: undefined,
@@ -506,6 +518,7 @@ const Trade = (props: View<"trade">) => {
 											setState((prevState) => ({
 												...prevState,
 												accepted: false,
+												counterOffers: undefined,
 												explanation: undefined,
 												message: null,
 												prevTeams: undefined,
@@ -572,7 +585,11 @@ const Trade = (props: View<"trade">) => {
 																await toWorker(
 																	"main",
 																	"updateTrade",
-																	counter.teams,
+																	// (no conditions in the counter-offer means none, not the ones in the current trade)
+																	counter.teams.map((t) => ({
+																		...t,
+																		pickConditions: t.pickConditions ?? [],
+																	})) as TradeTeams,
 																);
 																setState((prevState) => ({
 																	...prevState,

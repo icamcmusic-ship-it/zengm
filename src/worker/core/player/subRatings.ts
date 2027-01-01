@@ -358,15 +358,18 @@ export const tiltRowSubKeys = (
 	}
 	const ex = expandedFromSubs(x);
 	const clamp = (v: number) => Math.max(0, Math.min(100, Math.round(v)));
+	// The first of a pair that adds up to sum, with both of them from 0 to 100
+	const firstOf = (sum: number, split: number) =>
+		Math.max(sum - 100, Math.min(sum, clamp((sum + split) / 2)));
 	if (bases.has("diq") && typeof r.pdef === "number") {
 		const sum = r.pdef + r.idef;
-		const pdef = clamp((sum + ex.defenseSplit) / 2);
+		const pdef = firstOf(sum, ex.defenseSplit);
 		r.pdef = pdef;
 		r.idef = sum - pdef;
 	}
 	if ((bases.has("tp") || bases.has("fg")) && typeof r.csh === "number") {
 		const sum = r.csh + r.dsh;
-		const csh = clamp((sum + ex.shootingSplit) / 2);
+		const csh = firstOf(sum, ex.shootingSplit);
 		r.csh = csh;
 		r.dsh = sum - csh;
 	}
