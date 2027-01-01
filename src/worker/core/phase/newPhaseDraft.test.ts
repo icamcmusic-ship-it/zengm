@@ -6,6 +6,7 @@ import { PLAYER } from "../../../common/constants.ts";
 import { makeSeededRandom } from "../../../common/random.ts";
 import { resetG } from "../../../test/helpers.ts";
 import { connectLeague, idb } from "../../db/index.ts";
+import { resetLivingRetired } from "../player/livingRetired.ts";
 import { getKillCandidates } from "./newPhaseDraft.ts";
 
 const IDB_GLOBALS = [
@@ -26,6 +27,8 @@ beforeAll(async () => {
 	}
 	globalThis.indexedDB = new fakeIndexedDB.IDBFactory();
 	resetG();
+	// (test files share modules: an earlier one may have left its own list of retired players)
+	resetLivingRetired();
 	idb.league = await connectLeague(7);
 });
 
