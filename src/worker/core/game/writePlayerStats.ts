@@ -443,7 +443,9 @@ const writePlayerStats = async (
 	let stopPlay = false;
 
 	const playoffs = g.get("phase") === PHASE.PLAYOFFS;
-	const regularSeason = g.get("phase") === PHASE.REGULAR_SEASON;
+	const regularSeason =
+		g.get("phase") === PHASE.REGULAR_SEASON ||
+		g.get("phase") === PHASE.AFTER_TRADE_DEADLINE;
 	const discipline = __SPORT === "basketball" && !!g.get("technicalFouls");
 
 	const playersByPid = await idb.cache.players.getAllByKey();
@@ -778,7 +780,10 @@ const writePlayerStats = async (
 						!p.injured &&
 						p.injury.gamesRemaining === 0
 					) {
-						ps.minAvailable += t.stat.min / 5;
+						// (team minutes are summed over the players on the court)
+						ps.minAvailable +=
+							t.stat.min /
+							(__SPORT === "basketball" ? g.get("numPlayersOnCourt") : 5);
 					}
 				}
 

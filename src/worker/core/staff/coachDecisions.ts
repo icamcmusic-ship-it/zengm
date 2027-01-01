@@ -28,6 +28,7 @@ import {
 } from "../../../common/coachDecisions.ts";
 import { PHASE } from "../../../common/constants.ts";
 import { nativeFeatureEnabled } from "../../../common/nativeFeatures.ts";
+import { isCollege } from "../college/isCollege.ts";
 import { coachAgeOffset } from "../../../common/staff.ts";
 import type {
 	CoachProfile,
@@ -193,7 +194,11 @@ export const applyCoachDecisions = async (
 	}
 	const season = g.get("season");
 	const phase = g.get("phase");
-	if (phase !== PHASE.REGULAR_SEASON && phase !== PHASE.PLAYOFFS) {
+	if (
+		phase !== PHASE.REGULAR_SEASON &&
+		phase !== PHASE.AFTER_TRADE_DEADLINE &&
+		phase !== PHASE.PLAYOFFS
+	) {
 		return;
 	}
 	const playoffs = phase === PHASE.PLAYOFFS;
@@ -396,6 +401,16 @@ export const applyCoachDecisions = async (
 	}
 };
 
+// The regular season, including the last part after the trade deadline (in college, that phase is the conference tournaments: nobody
+// rests or plays for next year then)
+const isRestPhase = () => {
+	const phase = g.get("phase");
+	return (
+		phase === PHASE.REGULAR_SEASON ||
+		(phase === PHASE.AFTER_TRADE_DEADLINE && !isCollege())
+	);
+};
+
 const restNights = (
 	t: any,
 	ps: Map<number, Player>,
@@ -415,7 +430,7 @@ const restNights = (
 		preset: boolean;
 	},
 ) => {
-	if (g.get("phase") !== PHASE.REGULAR_SEASON || t.backToBack) {
+	if (!isRestPhase() || t.backToBack) {
 		return;
 	}
 	const healthy = t.player.filter((p2: any) => !p2.injured);
@@ -645,7 +660,7 @@ export const REBUILD_YOUTH_AGE = 22;
 export const REBUILD_YOUTH_KEY = 1.15;
 export const applyRebuildYouth = async (teams: Record<number, any>) => {
 	if (
-		g.get("phase") !== PHASE.REGULAR_SEASON ||
+		!isRestPhase() ||
 		!nativeFeatureEnabled("realisticRotations", (key) => g.get(key as any))
 	) {
 		return;
